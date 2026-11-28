@@ -58,6 +58,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .dlg .choice span{font-size:13px;opacity:.75}
 .dlg .choice:hover,.dlg .choice:focus-visible{border-color:var(--accent);background:rgba(0,113,227,.06);outline:none}
 .btn[hidden]{display:none}
+.seg.iw{flex:none}.seg.iw button{flex:none;overflow:visible;padding:4px 9px;font-size:12px}
 .menu-pop button{font:inherit;text-align:left;border:0;background:none;padding:8px 12px;border-radius:7px;cursor:pointer;color:var(--text)}
 .menu-pop button:hover,.menu-pop button:focus-visible{background:var(--accent);color:#fff;outline:none}
 main{flex:1;min-height:0;display:flex;position:relative}
@@ -1141,7 +1142,7 @@ const TEMPLATES = {
     ['Gästezimmer', [[7, 6], [12, 6], [12, 9], [7, 9]]],
   ] },
 };
-function newFloor(name, wallHeight = 2.6) { return { id: 'f' + uid(), name, wallHeight, rooms: [], openings: [], items: [], sides: [], wallNames: [], exterior: null, roof: false, cellar: false, lines: [], balconies: [] }; }
+function newFloor(name, wallHeight = 2.6) { return { id: 'f' + uid(), name, wallHeight, rooms: [], openings: [], items: [], sides: [], wallNames: [], openWalls: [], exterior: null, roof: false, cellar: false, lines: [], balconies: [] }; }
 const ROOF_TYPES = { sattel: 'Satteldach', walm: 'Walmdach', pult: 'Pultdach', flach: 'Flachdach' };
 function defaultWorld() { return { env: 'garden', garden: 5, plot: null, hedge: false, access: { on: true, side: 's', pos: 0.5 }, night: false, facade: null, roof: { type: 'sattel', pitch: 38, knee: 1.0, turn: false, over: 0.45, attic: false, spec: { tex: 'ziegel', color: ROOF_TEX.ziegel.color } } }; }
 function normWorld(w) {
@@ -1199,6 +1200,7 @@ function normFloor(f, i) {
     wallHeight: clamp(+f.wallHeight || 2.6, 2, 5), rooms: normRooms(f.rooms),
     openings: (f.openings || []).map(normOpening).filter(Boolean), items: (f.items || []).map(normItem).filter(Boolean),
     sides: (f.sides || []).map(e => normSeg(e, true)).filter(Boolean), wallNames: (f.wallNames || []).map(e => normSeg(e, false)).filter(Boolean),
+    openWalls: (Array.isArray(f.openWalls) ? f.openWalls : []).map(e => normSeg(e, false)).filter(Boolean),
     exterior: normSpec('wall', f.exterior, null), roof: !!f.roof, cellar: !!f.cellar,
     lines: (Array.isArray(f.lines) ? f.lines : []).map(normLine).filter(Boolean),
     balconies: (Array.isArray(f.balconies) ? f.balconies : []).map(normBalcony).filter(Boolean) };
@@ -1314,7 +1316,7 @@ const roomColor = i => ROOM_COLORS[i % ROOM_COLORS.length];
    Wände aus den Räumen berechnen
    ========================================================= */
 const ptKey = p => `${p[0]},${p[1]}`;
-function computeWalls(rooms) {
+function computeWalls(rooms, open = null) { // open: herausgenommene Innenwände (offene Übergänge) einer Ebene
   const verts = []; rooms.forEach(r => r.points.forEach(p => verts.push(p)));
   const map = new Map();
   for (const room of rooms) {
@@ -1344,7 +1346,9 @@ function computeWalls(rooms) {
       }
     }
   }
-  const walls = [...map.values()];
+  let walls = [...map.values()], opened = [];
+  if (open?.length) { opened = walls.filter(w => w.L && w.R && open.some(e => segCovers(e, w))); opened.forEach(w => { w.open = true; }); walls = walls.filter(w => !w.open); }
+  walls.opened = opened;
   const at = new Map();
   for (const w of walls) for (const end of ['a', 'b']) {
     const p = w[end], q = w[end === 'a' ? 'b' : 'a'];
@@ -1391,6 +1395,33 @@ function setSideSpec(floor, w, side, spec) {
 }
 function clearSideEntries(floor, w, side) { const n = sideNormal(w, side); floor.sides = floor.sides.filter(e => !(dot2(e.n, n) > 0.99 && segCovers(e, w))); }
 function wallName(floor, w) { for (let i = floor.wallNames.length - 1; i >= 0; i--) { const e = floor.wallNames[i]; if (segCovers(e, w)) return e.name; } return ''; }
+const isWallOpen = (floor, w) => (floor.openWalls || []).some(e => segCovers(e, w));
+function setWallOpen(floor, w, open) {
+  floor.openWalls = (floor.openWalls || []).filter(e => !segCovers(e, w));
+  if (open) floor.openWalls.push({ a: [...w.a], b: [...w.b], name: '' });
+}
+// Innenwände eines Raums, nach Nachbarraum gruppiert (für "Wand herausnehmen")
+function roomInnerWalls(floor, room) {
+  const by = new Map();
+  for (const w of computeWalls(floor.rooms)) { if (!(w.L && w.R) || (w.L !== room.id && w.R !== room.id)) continue; const o = w.L === room.id ? w.R : w.L; if (!by.has(o)) by.set(o, []); by.get(o).push(w); }
+  return [...by].map(([other, ws]) => ({ other, ws, len: ws.reduce((s, w) => s + w.len, 0), open: ws.every(w => isWallOpen(floor, w)), some: ws.some(w => isWallOpen(floor, w)) }));
+}
+function innerWallsHTML(floor, room) {
+  const list = roomInnerWalls(floor, room); if (!list.length) return '';
+  return `<div class="field" style="margin-top:12px"><label>Wände zu Nachbarräumen</label><div class="list">${list.map((x, i) => `<div class="item"><span class="name">${esc(roomName(x.other))} <span class="meta">· ${fmtM(x.len)}</span></span>
+    <div class="seg iw" data-iw="${i}"><button data-v="wall" class="${x.open ? '' : 'active'}">Wand</button><button data-v="open" class="${x.open ? 'active' : ''}">Offen</button></div></div>`).join('')}</div>
+    <p class="hint" style="margin-top:6px">„Offen“ nimmt die Wand heraus (z. B. offene Küche). Die Räume bleiben im Grundriss getrennt, nur die Wand wird nicht gebaut.</p></div>`;
+}
+function bindInnerWalls(box, floor, room, after) {
+  const list = roomInnerWalls(floor, room);
+  box.querySelectorAll('[data-iw]').forEach(sg => sg.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+    const x = list[+sg.dataset.iw], open = b.dataset.v === 'open'; if (x.open === open && x.some === open) return;
+    checkpoint(); x.ws.forEach(w => setWallOpen(floor, w, open));
+    // Türen/Fenster in einer offenen Wand haben keinen Halt mehr
+    if (open) { const n = floor.openings.length; floor.openings = floor.openings.filter(o => !x.ws.some(w => distToSeg([o.x, o.y], w.a, w.b) < 0.05)); if (floor.openings.length < n) toast('Türen in dieser Wand wurden entfernt.'); }
+    after(); toast(open ? `Wand zu „${roomName(x.other)}“ herausgenommen.` : `Wand zu „${roomName(x.other)}“ wieder eingesetzt.`);
+  })));
+}
 function setWallName(floor, w, name) { floor.wallNames = floor.wallNames.filter(e => !sameSeg(e, w)); if (name) floor.wallNames.push({ a: [...w.a], b: [...w.b], name }); }
 
 /* Türen/Fenster: feste Position im Plan; werden bei jedem Aufbau
@@ -1648,6 +1679,16 @@ function drawPlan() {
   const wallPx = clamp(state.wallThickness * P.scale, 2, 12);
   ctx.lineWidth = wallPx;
   rooms().forEach(r => { path(r.points); ctx.stroke(); });
+  // offene Übergänge: Wand ausradieren, gestrichelte Linie als Raumgrenze
+  for (const w of computeWalls(rooms(), F().openWalls).opened) {
+    const a = W2S(...w.a), b = W2S(...w.b), L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L;
+    const a2 = [a[0] + ux * wallPx / 2, a[1] + uy * wallPx / 2], b2 = [b[0] - ux * wallPx / 2, b[1] - uy * wallPx / 2];
+    for (const rid of [w.L, w.R]) { // je Raum mit seiner Farbe übermalen (auf den Raum beschnitten)
+      const i = rooms().findIndex(x => x.id === rid); if (i < 0) continue; const rr = rooms()[i];
+      ctx.save(); path(rr.points); ctx.clip(); ctx.lineCap = 'butt'; ctx.strokeStyle = rr.id === P.sel ? '#cfe3fb' : roomColor(i); ctx.lineWidth = wallPx + 2; ctx.beginPath(); ctx.moveTo(...a2); ctx.lineTo(...b2); ctx.stroke(); ctx.restore();
+    }
+    ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = '#a1a1aa'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); ctx.restore();
+  }
   // Türen & Fenster
   for (const o of F().openings) {
     const hw = o.width / 2, a = W2S(o.x - o.dir[0] * hw, o.y - o.dir[1] * hw), b = W2S(o.x + o.dir[0] * hw, o.y + o.dir[1] * hw);
@@ -1848,7 +1889,7 @@ function buildingParts(b) {
   return [...byFloor].map(([f, rs]) => {
     const inB = q => rs.some(r => pointInPoly(q, r.points) || r.points.some((a, i) => distToSeg(q, a, r.points[(i + 1) % r.points.length]) < T));
     return { f, rooms: rs, openings: f.openings.filter(o => inB([o.x, o.y])), items: f.items.filter(it => inB([it.x, it.y])), lines: f.lines.filter(l => l.pts.some(inB)),
-      segs: [...f.sides, ...f.wallNames].filter(e => inB([(e.a[0] + e.b[0]) / 2, (e.a[1] + e.b[1]) / 2])),
+      segs: [...f.sides, ...f.wallNames, ...(f.openWalls || [])].filter(e => inB([(e.a[0] + e.b[0]) / 2, (e.a[1] + e.b[1]) / 2])),
       bals: (f.balconies || []).filter(bl => rectCorners(bl, 0.1).some(inB)) };
   });
 }
@@ -1857,7 +1898,7 @@ function roomParts(room) {
   const f = F(), T = state.wallThickness, rp = room.points, onEdge = q => rp.some((a, i) => distToSeg(q, a, rp[(i + 1) % rp.length]) < T);
   const inR = q => pointInPoly(q, rp) || onEdge(q);
   return [{ f, rooms: [room], openings: f.openings.filter(o => onEdge([o.x, o.y])), items: f.items.filter(it => pointInPoly([it.x, it.y], rp)), lines: f.lines.filter(l => l.pts.every(inR)),
-    segs: [...f.sides, ...f.wallNames].filter(e => onEdge([(e.a[0] + e.b[0]) / 2, (e.a[1] + e.b[1]) / 2])), bals: (f.balconies || []).filter(bl => rectCorners(bl, 0.1).some(onEdge)) }];
+    segs: [...f.sides, ...f.wallNames, ...(f.openWalls || [])].filter(e => onEdge([(e.a[0] + e.b[0]) / 2, (e.a[1] + e.b[1]) / 2])), bals: (f.balconies || []).filter(bl => rectCorners(bl, 0.1).some(onEdge)) }];
 }
 // Ausgangslage merken und die ganze Gruppe verschieben/drehen (Punkte, Richtungen, Drehwinkel)
 function groupOrig(parts) {
@@ -2637,7 +2678,9 @@ function renderPlanPanels() {
       ${roofFrame()?.rf === F() && roofFrame().type !== 'flach' ? `<div class="kv"><span>Wohnfläche (Dachschräge)</span><b>${fmtA(roomUsable(r, F()).usable)}</b></div>` : ''}
       <div class="kv"><span>Umfang</span><b>${fmtM(per)}</b></div>
       <div class="kv"><span>Ecken</span><b>${r.points.length}</b></div>
+      ${innerWallsHTML(F(), r)}
       <div class="row" style="margin-top:10px"><button class="btn small danger" id="room-del">Raum löschen</button></div>`;
+    bindInnerWalls(ed, F(), r, () => afterPlanChange());
     bindText($('#room-name'), v => { r.name = v; }, () => {
       const it = list.querySelector(`[data-id="${r.id}"] .name`); if (it) it.textContent = r.name; requestPlanDraw();
     });
@@ -3028,7 +3071,7 @@ function buildFloor(floor, idx, active) {
   const base = floorBase(idx), viewH = viewHeight(floor);
   const group = new THREE.Group(); group.position.y = base; group.userData = { floorId: floor.id, floorIdx: idx };
   T3.world.add(group);
-  const walls = computeWalls(floor.rooms);
+  const walls = computeWalls(floor.rooms, floor.openWalls);
   walls.forEach(w => { w.key = floor.id + '#' + w.seg; });
   const pl = placeOpenings(floor, walls);
   if (active) {
@@ -4925,8 +4968,13 @@ function renderWallProps(box, s) {
       <button class="btn small" id="p-reset" ${res.via === 'own' ? '' : 'disabled'}>Zurücksetzen</button>
       <button class="btn small" id="p-apply">${roomId ? `Auf alle Wände von „${esc(roomName(roomId))}“` : 'Auf alle Außenseiten'}</button>
     </div>
-    <div class="field" style="margin-top:12px"><label>Türen & Fenster in dieser Wand</label><div class="list" id="p-openings"></div></div>`;
+    <div class="field" style="margin-top:12px"><label>Türen & Fenster in dieser Wand</label><div class="list" id="p-openings"></div></div>
+    ${w.L && w.R ? `<button class="btn small" id="p-open" style="margin-top:4px">Wand herausnehmen (offener Übergang)</button>` : ''}`;
   bindText($('#p-name'), v => { setWallName(f, w, v); });
+  $('#p-open')?.addEventListener('click', () => {
+    checkpoint(); setWallOpen(f, w, true); f.openings = f.openings.filter(o => !(ops.some(p => p.o === o)));
+    T3.sel = null; rebuildAfterEdit(); toast('Wand herausgenommen. Wieder einsetzen: Boden des Raums antippen → „Wände zu Nachbarräumen“.');
+  });
   box.querySelectorAll('#p-side button').forEach(b => b.addEventListener('click', () => setSel({ ...s, side: b.dataset.side })));
   const picker = texPicker('wall', res.spec, spec => { checkpoint(); setSideSpec(f, w, s.side, spec); rebuildAfterEdit(); });
   $('#p-tex').append(picker);
@@ -4959,7 +5007,9 @@ function renderFloorProps(box, s) {
     <div class="field" style="margin-top:8px"><label>Boden ${r.floor ? '' : '(Standard)'}</label><div id="p-floor"></div></div>
     <div class="row"><button class="btn small" id="p-reset" ${r.floor ? '' : 'disabled'}>Standard verwenden</button></div>
     <div class="field" style="margin-top:14px"><label>Alle Wände in diesem Raum ${r.wallSpec ? '' : '(Standard)'}</label><div id="p-walls"></div></div>
-    <div class="btnrow"><button class="btn small" id="p-apply">Auf alle Wände anwenden</button><button class="btn small" id="p-wreset" ${r.wallSpec ? '' : 'disabled'}>Standard</button></div>`;
+    <div class="btnrow"><button class="btn small" id="p-apply">Auf alle Wände anwenden</button><button class="btn small" id="p-wreset" ${r.wallSpec ? '' : 'disabled'}>Standard</button></div>
+    ${innerWallsHTML(F(), r)}`;
+  bindInnerWalls(box, F(), r, () => { rebuildAfterEdit(); requestPlanDraw(); });
   bindText($('#p-name'), v => { r.name = v; }, () => { const el = T3.labelEls.get(r.id); if (el) el.innerHTML = labelHTML(r); renderRooms3d(); });
   $('#p-floor').append(texPicker('floor', r.floor || state.defaults.floor, spec => { checkpoint(); r.floor = spec; rebuildAfterEdit(); }));
   $('#p-reset').addEventListener('click', () => { checkpoint(); r.floor = null; rebuildAfterEdit(); });
