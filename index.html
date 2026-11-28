@@ -75,7 +75,7 @@ section.group{background:var(--card);border-radius:var(--radius);padding:14px;ma
 .field{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
 .field>label,.lbl{font-size:12px;color:var(--muted)}
 .toolgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-.toolgrid.four{grid-template-columns:1fr 1fr}
+.toolgrid.four{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.toolgrid.four .tool{padding:8px 2px 7px;font-size:10.5px}
 .tool{font:inherit;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border:0;border-radius:10px;background:var(--fill);cursor:pointer;font-size:12px;font-weight:500;color:var(--text);transition:background .15s,color .15s}
 .tool:hover{background:var(--fill-2)}
 .tool svg{width:20px;height:20px}
@@ -153,6 +153,8 @@ canvas#plan{position:absolute;inset:0;width:100%;height:100%;display:block;touch
   aside,aside.right{position:fixed;left:0;right:0;bottom:0;width:auto;max-height:75vh;z-index:35;border:0;border-radius:14px 14px 0 0;box-shadow:0 -8px 40px rgba(0,0,0,.18);transform:translateY(105%);transition:transform .3s cubic-bezier(.2,.8,.2,1);padding:0 12px calc(14px + env(safe-area-inset-bottom));visibility:hidden;background:var(--bg)}
   aside.open{transform:translateY(0);visibility:visible}
   .sheet-head{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--bg);padding:18px 2px 10px;margin-bottom:4px;z-index:2;font-weight:700;font-size:17px;letter-spacing:-.02em}
+  .ptop{top:0;margin:0 -12px 8px;padding:0 12px 6px}
+  .ptop .sheet-head{position:relative;margin-bottom:0}
   .sheet-head:before{content:"";position:absolute;top:6px;left:50%;width:36px;height:5px;margin-left:-18px;border-radius:3px;background:rgba(60,60,67,.3)}
   .sheet-head .btn{background:none;color:var(--accent);font-weight:600;font-size:15px;padding:4px 0}
   .backdrop{display:block;position:fixed;inset:0;background:rgba(0,0,0,.2);z-index:34;opacity:0;pointer-events:none;transition:opacity .25s}
@@ -193,7 +195,22 @@ canvas#plan{position:absolute;inset:0;width:100%;height:100%;display:block;touch
 .warnbox .item{padding:5px 0 !important}
 .warnbox .item .name{white-space:normal}
 .btnrow{display:flex;gap:6px;flex-wrap:wrap}
-.toolgrid.five{grid-template-columns:repeat(3,1fr)}
+.toolgrid.five{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.toolgrid.five .tool{padding:8px 2px 7px;font-size:10.5px;gap:3px}
+.toolgrid.five .tool svg{width:19px;height:19px}
+section.toolbox{padding:6px}
+/* Reiter im Seitenpanel (Apple-Segmente mit Symbol und Text) */
+.ptop{position:sticky;top:-12px;z-index:3;background:var(--bg);margin:-12px -12px 10px;padding:12px 12px 2px}
+.ptabs{display:flex;gap:2px;background:var(--fill-2);border-radius:11px;padding:2px}
+.ptabs button{font:inherit;flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:none;border-radius:9px;padding:6px 2px 5px;font-size:11px;font-weight:500;color:var(--muted);cursor:pointer;transition:background .18s,color .18s,box-shadow .18s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ptabs button svg{width:18px;height:18px}
+.ptabs button:hover{color:var(--text)}
+.ptabs button[aria-selected="true"]{background:var(--card);color:var(--accent);box-shadow:0 1px 3px rgba(0,0,0,.1),0 0 0 .5px rgba(0,0,0,.04)}
+.ptabs button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.ptabs .dot{position:absolute;width:6px;height:6px;border-radius:50%;background:var(--accent);transform:translate(9px,-1px)}
+aside [data-tab].tab-off{display:none !important}
+aside .tab-in{animation:tabIn .22s ease}
+@keyframes tabIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 #view-3d .statusbar{max-width:calc(100% - 200px)}
 @media (max-width: 820px){
   .floorbar{top:52px;right:8px;max-width:120px}
@@ -344,9 +361,9 @@ body.booting>header,body.booting>main{animation:appIn 1.25s cubic-bezier(.2,.8,.
 
   <!-- ===================== GRUNDRISS ===================== -->
   <div class="view" id="view-plan">
-    <aside id="plan-left">
+    <aside id="plan-left" data-tabs="floors:Ebenen:layers,draw:Zeichnen:pencil,defaults:Standard:sliders">
       <div class="sheet-head"><span>Einstellungen</span><button class="btn small" data-close-sheet>Schließen</button></div>
-      <section class="group">
+      <section class="group" data-tab="floors">
         <h3>Ebenen</h3>
         <div class="list" id="floor-list"></div>
         <div class="field" style="margin-top:10px"><label for="floor-name">Name dieser Ebene</label><input type="text" id="floor-name"></div>
@@ -357,12 +374,7 @@ body.booting>header,body.booting>main{animation:appIn 1.25s cubic-bezier(.2,.8,.
         </div>
         <div class="btnrow"><button class="btn small" id="floor-add">+ Neue Ebene …</button><button class="btn small" id="floor-add-cellar">+ Keller</button></div>
       </section>
-      <section class="group">
-        <h3>Grundriss-Vorlage</h3>
-        <div class="row"><select id="tpl" class="grow"></select><button class="btn" id="tpl-load">Laden</button></div>
-        <p class="hint">Ersetzt die Räume der aktuellen Ebene. Oder zeichne deine Räume selbst.</p>
-      </section>
-      <section class="group">
+      <section class="group" data-tab="draw">
         <h3>Zeichnen</h3>
         <div class="toolgrid" id="tools2d"></div>
         <div class="row" style="margin-top:10px"><span class="lbl grow">Raster / Fangen</span>
@@ -370,7 +382,12 @@ body.booting>header,body.booting>main{animation:appIn 1.25s cubic-bezier(.2,.8,.
         </div>
         <p class="hint" id="tool-hint"></p>
       </section>
-      <section class="group">
+      <section class="group" data-tab="draw">
+        <h3>Grundriss-Vorlage</h3>
+        <div class="row"><select id="tpl" class="grow"></select><button class="btn" id="tpl-load">Laden</button></div>
+        <p class="hint">Ersetzt die Räume der aktuellen Ebene. Oder zeichne deine Räume selbst.</p>
+      </section>
+      <section class="group" data-tab="defaults">
         <h3>Voreinstellungen (für alles)</h3>
         <div class="field"><label for="def-thick">Wandstärke (cm)</label><input type="number" id="def-thick" min="5" max="50" step="1"></div>
         <div class="field"><label>Wände</label><div id="def-wall"></div></div>
@@ -430,23 +447,22 @@ body.booting>header,body.booting>main{animation:appIn 1.25s cubic-bezier(.2,.8,.
       <div class="statusbar" id="status-3d"></div>
       <div class="mobilebar" id="mobilebar-3d"></div>
     </div>
-    <aside class="right" id="panel-3d">
-      <div class="sheet-head"><span>Eigenschaften</span><button class="btn small" data-close-sheet>Schließen</button></div>
-      <section class="group hide-mobile">
-        <h3>Werkzeuge</h3>
-        <div class="toolgrid five" id="tools3d"></div>
+    <aside class="right" id="panel-3d" data-tabs="edit:Auswahl:props,add:Möbel:sofa,house:Haus:house,view:Ansicht:eye">
+      <div class="sheet-head"><span>Details</span><button class="btn small" data-close-sheet>Schließen</button></div>
+      <section class="group hide-mobile toolbox">
+        <div class="toolgrid five" id="tools3d" role="toolbar" aria-label="Werkzeuge"></div>
       </section>
-      <section class="group" id="props"></section>
-      <section class="group" id="catalog-box"></section>
-      <section class="group" id="house-box"></section>
-      <section class="group">
+      <section class="group" id="props" data-tab="edit"></section>
+      <section class="group" id="catalog-box" data-tab="add"></section>
+      <section class="group" id="house-box" data-tab="house"></section>
+      <section class="group" data-tab="view">
         <h3>Ansicht</h3>
         <div class="field"><label for="cut">Wände abschneiden: <b id="cut-val">aus</b></label><input type="range" id="cut" min="0.3" max="2.6" step="0.05" value="2.6"></div>
         <label class="check"><input type="checkbox" id="show-labels" checked> Raumnamen anzeigen</label>
         <label class="check"><input type="checkbox" id="show-lines" checked> Leitungen durch die Wände zeigen</label>
         <div class="row" style="margin-top:10px"><button class="btn small" id="fit-3d">Ansicht zentrieren</button></div>
       </section>
-      <section class="group">
+      <section class="group" data-tab="view">
         <h3 id="rooms3d-title">Räume</h3>
         <div class="list" id="rooms3d"></div>
       </section>
@@ -4036,6 +4052,7 @@ function applyHighlight() {
 }
 function setSel(s) {
   T3.dirty = true; T3.sel = s; applyHighlight(); renderProps(); renderRooms3d();
+  if (s) setPanelTab('panel-3d', 'edit', true);
   if (s && isMobile()) openSheet('panel-3d');
 }
 
@@ -4612,9 +4629,10 @@ function renderCatalog() {
 function revealSection(box) {
   const mobile = isMobile(); if (mobile) openSheet('panel-3d');
   const panel = box.closest('aside');
+  if (box.dataset.tab) setPanelTab(panel.id, box.dataset.tab, true);
   setTimeout(() => {
     const head = mobile ? (panel.querySelector('.sheet-head')?.offsetHeight || 0) + 4 : 12;
-    const top = box.getBoundingClientRect().top - panel.getBoundingClientRect().top + panel.scrollTop - head;
+    const top = box.dataset.tab ? 0 : box.getBoundingClientRect().top - panel.getBoundingClientRect().top + panel.scrollTop - head; // im eigenen Reiter steht der Abschnitt oben
     panel.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
     box.classList.remove('flash'); void box.offsetWidth; box.classList.add('flash');
   }, mobile ? 340 : 0);
@@ -4929,6 +4947,12 @@ function stairInfoHTML(it) {
    ========================================================= */
 let mode = 'plan';
 const ICONS = {
+  layers: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 8l10 5 10-5z"/><path d="m2 13 10 5 10-5"/></svg>',
+  pencil: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>',
+  sliders: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>',
+  sofa: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11V8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v3"/><path d="M3 13a2 2 0 0 1 4 0v1h10v-1a2 2 0 0 1 4 0v4H3z"/><path d="M5 17v2M19 17v2"/></svg>',
+  house: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></svg>',
+  eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
   select: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 3l14 8-6 2-3 6z"/></svg>',
   rect: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="5" width="16" height="14" rx="1"/></svg>',
   poly: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 7l7-3 9 5-3 11H6z"/></svg>',
@@ -4957,7 +4981,7 @@ const PLAN_TOOLS = {
 };
 function renderPlanTools() {
   const t2 = PLAN_TOOLS[P.layer];
-  $('#tools2d').className = 'toolgrid' + (t2.length > 4 ? ' four' : '');
+  $('#tools2d').className = 'toolgrid' + (t2.length > 6 ? ' four' : '');
   $('#tools2d').innerHTML = t2.map(([k, n, key]) => `<button class="tool" data-tool2d="${k}" title="${n} (${key})">${ICONS[k]}${n}</button>`).join('');
   $('#plan-mobilebar').classList.toggle('scroll', t2.length > 4);
   $('#plan-mobilebar').innerHTML = t2.map(([k, n]) => `<button data-tool2d="${k}">${ICONS[k]}${k === 'select' ? 'Wählen' : n}</button>`).join('') +
@@ -4969,7 +4993,7 @@ function renderPlanTools() {
 function buildToolbars() {
   renderPlanTools();
   const t3 = [['select', 'Auswählen'], ['door', 'Tür'], ['window', 'Fenster'], ['furniture', 'Möbel'], ['walk', 'Begehen']];
-  $('#tools3d').innerHTML = t3.map(([k, n]) => `<button class="tool" data-tool3d="${k}" title="${n} (${{ select: 'V', door: 'T', window: 'F', furniture: 'M', walk: 'B' }[k]})">${ICONS[k]}${n}</button>`).join('');
+  $('#tools3d').innerHTML = t3.map(([k, n]) => `<button class="tool" data-tool3d="${k}" title="${n} (${{ select: 'V', door: 'T', window: 'F', furniture: 'M', walk: 'B' }[k]})">${ICONS[k]}${k === 'select' ? 'Wählen' : n}</button>`).join('');
   $('#mobilebar-3d').innerHTML = t3.map(([k, n]) => `<button data-tool3d="${k}">${ICONS[k]}${k === 'select' ? 'Wählen' : n}</button>`).join('') +
     `<button data-sheet="panel-3d">${ICONS.props}Details</button><button id="m-back">${ICONS.plan}Plan</button>`;
   document.querySelectorAll('[data-tool3d]').forEach(b => b.addEventListener('click', () => {
@@ -4985,6 +5009,39 @@ function openSheet(id) {
   if (!isMobile()) return;
   document.querySelectorAll('aside').forEach(a => a.classList.toggle('open', a.id === id));
   $('#backdrop').classList.add('show');
+}
+// Reiter im Seitenpanel: Abschnitte mit data-tab werden nach Reiter gefiltert, der Rest bleibt immer sichtbar
+const panelTab = {};
+function setupPanelTabs() {
+  document.querySelectorAll('aside[data-tabs]').forEach(aside => {
+    const tabs = aside.dataset.tabs.split(',').map(t => t.split(':'));
+    const top = document.createElement('div'); top.className = 'ptop';
+    const head = aside.querySelector('.sheet-head'); if (head) top.append(head);
+    const bar = document.createElement('div'); bar.className = 'ptabs'; bar.setAttribute('role', 'tablist');
+    bar.innerHTML = tabs.map(([k, n, ic]) => `<button role="tab" data-ptab="${k}" aria-selected="false" title="${n}">${ICONS[ic] || ''}<span>${n}</span></button>`).join('');
+    top.append(bar);
+    aside.prepend(top);
+    const tools = aside.querySelector('section.toolbox'); if (tools) aside.prepend(tools); // Werkzeuge über den Reitern (nur Desktop)
+    bar.addEventListener('click', e => { const b = e.target.closest('[data-ptab]'); if (b) setPanelTab(aside.id, b.dataset.ptab, true); });
+    bar.addEventListener('keydown', e => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+      const bs = [...bar.children], i = bs.indexOf(document.activeElement); if (i < 0) return;
+      const j = e.key === 'Home' ? 0 : e.key === 'End' ? bs.length - 1 : (i + (e.key === 'ArrowRight' ? 1 : -1) + bs.length) % bs.length;
+      e.preventDefault(); bs[j].focus(); setPanelTab(aside.id, bs[j].dataset.ptab, true);
+    });
+    let saved = null; try { saved = localStorage.getItem('rp-tab-' + aside.id); } catch (e) {}
+    setPanelTab(aside.id, tabs.some(t => t[0] === saved) ? saved : tabs[0][0]);
+  });
+}
+function setPanelTab(id, tab, user) {
+  const aside = document.getElementById(id); if (!aside) return;
+  const changed = panelTab[id] !== tab; panelTab[id] = tab;
+  aside.querySelectorAll('[data-ptab]').forEach(b => { const on = b.dataset.ptab === tab; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; });
+  aside.querySelectorAll('[data-tab]').forEach(sec => {
+    const on = sec.dataset.tab === tab; sec.classList.toggle('tab-off', !on);
+    if (on && changed && user) { sec.classList.remove('tab-in'); void sec.offsetWidth; sec.classList.add('tab-in'); }
+  });
+  if (changed && user) { aside.scrollTop = 0; try { localStorage.setItem('rp-tab-' + id, tab); } catch (e) {} }
 }
 function closeSheets() { document.querySelectorAll('aside.open').forEach(a => a.classList.remove('open')); $('#backdrop').classList.remove('show'); }
 
@@ -5028,6 +5085,7 @@ function afterStateReplaced() {
 
 function initUI() {
   buildToolbars();
+  setupPanelTabs();
   const tpl = $('#tpl'); for (const [k, t] of Object.entries(TEMPLATES)) { const o = document.createElement('option'); o.value = k; o.textContent = t.name; tpl.append(o); }
   tpl.value = 'wohnung';
   $('#tpl-load').addEventListener('click', () => {
