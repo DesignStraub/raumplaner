@@ -13,6 +13,7 @@
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
+html{overflow:hidden;overscroll-behavior:none}
 body{display:flex;flex-direction:column;overflow:hidden;font:14px/1.42 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif;letter-spacing:-.01em;color:var(--text);background:var(--bg);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
 header{flex:none;height:52px;display:flex;align-items:center;gap:10px;padding:0 14px;background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:.5px solid var(--sep);position:relative;z-index:40}
 .brand{font-weight:600;font-size:15px;display:flex;align-items:center;gap:8px;white-space:nowrap;letter-spacing:-.02em}
@@ -62,7 +63,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 main{flex:1;min-height:0;display:flex;position:relative}
 .view{flex:1;display:flex;min-height:0;min-width:0}
 .view[hidden]{display:none}
-aside{flex:none;width:280px;background:var(--bg);border-right:.5px solid var(--sep);overflow-y:auto;padding:12px;display:flex;flex-direction:column}
+aside{flex:none;width:280px;background:var(--bg);border-right:.5px solid var(--sep);overflow-y:auto;overflow-x:hidden;padding:12px;display:flex;flex-direction:column}
 aside.right{width:310px;border-right:0;border-left:.5px solid var(--sep)}
 .sheet-head{display:none}
 .stage{flex:1;position:relative;min-width:0;overflow:hidden}
@@ -182,7 +183,8 @@ canvas#plan{position:absolute;inset:0;width:100%;height:100%;display:block;touch
 .floorbar button:hover{background:rgba(0,0,0,.05)}
 .floorbar button.active{background:var(--accent);color:#fff}
 .floorbar button.add{color:var(--accent);text-align:center;font-weight:600}
-.catalog{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.catalog{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
+.catalog button{min-width:0}.catalog .ct,.catalog .cs{max-width:100%;min-width:0;overflow-wrap:anywhere;hyphens:auto}
 .catalog button{font:inherit;display:flex;align-items:center;gap:8px;padding:9px 10px;border:0;border-radius:10px;background:var(--fill);cursor:pointer;font-size:12.5px;font-weight:500;color:var(--text);text-align:left}
 .catalog button:hover{background:var(--fill-2)}
 .catalog .sw{width:14px;height:14px;border-radius:4px;flex:none;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.2)}
@@ -216,7 +218,7 @@ h3 .thin{font-weight:200;color:#6e6e73;letter-spacing:-.015em}
 .label3d .thin{font-weight:300;opacity:.75;margin-left:5px}
 .statusbar{font-weight:400}
 /* ---------- Möbel-Katalog ---------- */
-.cat-chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;margin:0 0 10px;scrollbar-width:none}
+.cat-chips{display:flex;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;padding-bottom:2px;margin:0 0 10px;scrollbar-width:none}
 .cat-chips::-webkit-scrollbar{display:none}
 .cat-chips button{font:inherit;flex:none;border:0;border-radius:980px;padding:6px 12px;font-size:12.5px;font-weight:500;background:var(--fill);color:var(--text);cursor:pointer;white-space:nowrap}
 .cat-chips button.active{background:var(--text);color:#fff}
@@ -3710,7 +3712,9 @@ function buildCity({ px0, px1, pz0, pz1, cx, cz, night, R, lights }) {
   const colors = ['#9a948b', '#b8ae9e', '#7d858f', '#c2b8a6', '#8b7f72', '#a8a29a', '#6f7884', '#b59c86', '#d0c7b8', '#8f9a8c'];
   const roofM = plainMat(nightCol('#3b3e43'), { roughness: 1 }), parapetM = plainMat(nightCol('#5c5f64'), { roughness: 1 }), techM = plainMat(nightCol('#8a8d91'), { roughness: 0.7, metalness: 0.3 });
   const awnings = ['#b8433a', '#2f5d8a', '#3b7a57', '#c99a2e', '#5a4a7a'].map(c => plainMat(nightCol(c), { roughness: 0.9 }));
-  const building = (x0, x1, z0, z1, face, dist) => {
+  const building = (x0, x1, z0, z1, face, dist, e) => {
+    // Jedes Haus steht um e etwas vor der Baulinie, Nachbarn mit verschiedenem e: keine deckungsgleichen Fassaden oder Kanten, die flimmern
+    x0 -= e; x1 += e; z0 -= e; z1 += e;
     const w = x1 - x0, d = z1 - z0, floors = 2 + Math.floor(R() * 3 + Math.min(5, dist / 35) + R() * 2), h = 4.2 + floors * 3.1;
     const ci = Math.floor(R() * colors.length), wm = windowMat(colors[ci], night, ci * 3 + Math.floor(R() * 3)), sm = shopMat(night, Math.floor(R() * 4));
     const shop = worldUV(new THREE.BoxGeometry(w, 4.2, d).translate((x0 + x1) / 2, 2.1, (z0 + z1) / 2)); batch.add(sm, shop);
@@ -3735,11 +3739,11 @@ function buildCity({ px0, px1, pz0, pz1, cx, cz, night, R, lights }) {
   const fillBlock = (bx0, bx1, bz0, bz1) => {
     const dist = Math.hypot((bx0 + bx1) / 2 - cx, (bz0 + bz1) / 2 - cz);
     const D = 11 + R() * 3;
-    const row = (a0, a1, mk) => { let a = a0; while (a1 - a > 6) { let w = 8 + R() * 9; if (a1 - a - w < 7) w = a1 - a; mk(a, a + w); a += w; } };
-    row(bx0, bx1, (a, b) => building(a, b, bz0, bz0 + D, 'n', dist));
-    row(bx0, bx1, (a, b) => building(a, b, bz1 - D, bz1, 's', dist));
-    row(bz0 + D, bz1 - D, (a, b) => building(bx0, bx0 + D, a, b, 'w', dist));
-    row(bz0 + D, bz1 - D, (a, b) => building(bx1 - D, bx1, a, b, 'e', dist));
+    const row = (a0, a1, mk) => { let a = a0, i = 0; while (a1 - a > 6) { let w = 8 + R() * 9; if (a1 - a - w < 7) w = a1 - a; mk(a, a + w, i++ % 2); a += w; } };
+    row(bx0, bx1, (a, b, k) => building(a, b, bz0, bz0 + D, 'n', dist, k ? 0.05 : 0.02));
+    row(bx0, bx1, (a, b, k) => building(a, b, bz1 - D, bz1, 's', dist, k ? 0.05 : 0.02));
+    row(bz0 + D, bz1 - D, (a, b, k) => building(bx0, bx0 + D, a, b, 'w', dist, k ? 0.065 : 0.035));
+    row(bz0 + D, bz1 - D, (a, b, k) => building(bx1 - D, bx1, a, b, 'e', dist, k ? 0.065 : 0.035));
   };
   for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < zs.length - 1; j++) {
     const ax0 = xs[i] + RW / 2, ax1 = xs[i + 1] - RW / 2, az0 = zs[j] + RW / 2, az1 = zs[j + 1] - RW / 2;
