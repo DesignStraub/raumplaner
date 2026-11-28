@@ -1143,13 +1143,14 @@ const TEMPLATES = {
 };
 function newFloor(name, wallHeight = 2.6) { return { id: 'f' + uid(), name, wallHeight, rooms: [], openings: [], items: [], sides: [], wallNames: [], exterior: null, roof: false, cellar: false, lines: [], balconies: [] }; }
 const ROOF_TYPES = { sattel: 'Satteldach', walm: 'Walmdach', pult: 'Pultdach', flach: 'Flachdach' };
-function defaultWorld() { return { env: 'garden', garden: 5, plot: null, hedge: true, night: false, facade: null, roof: { type: 'sattel', pitch: 38, knee: 1.0, turn: false, over: 0.45, attic: false, spec: { tex: 'ziegel', color: ROOF_TEX.ziegel.color } } }; }
+function defaultWorld() { return { env: 'garden', garden: 5, plot: null, hedge: false, access: { on: true, side: 's', pos: 0.5 }, night: false, facade: null, roof: { type: 'sattel', pitch: 38, knee: 1.0, turn: false, over: 0.45, attic: false, spec: { tex: 'ziegel', color: ROOF_TEX.ziegel.color } } }; }
 function normWorld(w) {
   const d = defaultWorld(); if (!w || typeof w !== 'object') return d;
   const r = w.roof || {};
   const plot = Array.isArray(w.plot) ? cleanPolygon(w.plot.filter(isVec2).map(q => [+q[0], +q[1]])) : null;
   return { env: w.env === 'city' ? 'city' : 'garden', garden: clamp(isFinite(+w.garden) && w.garden !== null ? +w.garden : d.garden, 1, 30), night: !!w.night,
-    plot: plot && plot.length >= 3 && isSimple(plot) ? plot : null, hedge: w.hedge !== false,
+    plot: plot && plot.length >= 3 && isSimple(plot) ? plot : null, hedge: w.hedge === true && w.hedgeOpt === true, hedgeOpt: true,
+    access: { on: w.access?.on !== false, side: ['s', 'n', 'e', 'w'].includes(w.access?.side) ? w.access.side : 's', pos: clamp(isFinite(+w.access?.pos) && w.access?.pos !== null ? +w.access.pos : 0.5, 0, 1) },
     facade: normSpec('wall', w.facade, null),
     roof: { type: ROOF_TYPES[r.type] ? r.type : 'sattel', pitch: clamp(+r.pitch || 38, 10, 65), knee: clamp(isFinite(+r.knee) && r.knee !== null && r.knee !== '' ? +r.knee : 1.0, 0, 2.5), turn: !!r.turn, over: clamp(isFinite(+r.over) && r.over !== null && r.over !== '' ? +r.over : 0.45, 0, 1.5), attic: !!r.attic, spec: normSpec('roof', r.spec, d.roof.spec) } };
 }
@@ -1921,6 +1922,8 @@ function endRotate(a) {
 function drawSite(path) {
   const plot = plotPoly(), sel = P.gsel ? gardenById(P.gsel) : null;
   path(plot); ctx.fillStyle = '#e4f0dc'; ctx.fill(); ctx.strokeStyle = '#3f7d3a'; ctx.lineWidth = 2; ctx.stroke();
+  const ac = autoAccess(); // automatischer Zugangsweg
+  if (ac) { const n = [-ac.dir[1] * 0.7, ac.dir[0] * 0.7]; path([[ac.a[0] + n[0], ac.a[1] + n[1]], [ac.b[0] + n[0], ac.b[1] + n[1]], [ac.b[0] - n[0], ac.b[1] - n[1]], [ac.a[0] - n[0], ac.a[1] - n[1]]]); ctx.fillStyle = '#cfc9bd'; ctx.fill(); }
   if (state.world.hedge) { ctx.save(); path(plot); ctx.clip(); ctx.strokeStyle = 'rgba(47,107,42,.35)'; ctx.lineWidth = Math.max(4, 1.4 * P.scale); ctx.stroke(); ctx.restore(); }
   // Gebäude als Fußabdruck (unterste Ebene über der Erde, darüber liegende Ebenen gestrichelt)
   const bs = buildings(), bsel = P.bsel ? bs.find(b => b.ids.has(P.bsel)) : null;
@@ -1987,6 +1990,33 @@ function setLayer(l) {
   if (l === 'site') toast('Grundstück & Garten: Gebäude verschieben, Grenze formen, Wege und Beete zeichnen.');
 }
 function ensurePlot() { if (!state.world.plot) state.world.plot = autoPlot(); return state.world.plot; }
+// Automatischer Zugangsweg: von einer Hausseite (Position entlang der Seite einstellbar) gerade bis zur Grundstücksgrenze
+const ACCESS_SIDES = { s: ['Unten', [0, 1]], n: ['Oben', [0, -1]], e: ['Rechts', [1, 0]], w: ['Links', [-1, 0]] };
+function autoAccess() {
+  const A = state.world.access; if (!A?.on || state.garden.some(g => g.type === 'path')) return null;
+  const bb = houseBBox(), plot = plotPoly(), dir = ACCESS_SIDES[A.side][1], horiz = dir[0] === 0;
+  const lo = horiz ? bb.x0 : bb.z0, hi = horiz ? bb.x1 : bb.z1, t = lo + 0.8 + A.pos * Math.max(0, hi - lo - 1.6);
+  const a = horiz ? [t, dir[1] > 0 ? bb.z1 : bb.z0] : [dir[0] > 0 ? bb.x1 : bb.x0, t];
+  let best = Infinity; // Strahl a + k·dir gegen die Grenzkanten
+  plot.forEach((p, i) => {
+    const q = plot[(i + 1) % plot.length], ex = q[0] - p[0], ez = q[1] - p[1], den = dir[0] * ez - dir[1] * ex; if (Math.abs(den) < 1e-9) return;
+    const k = ((p[0] - a[0]) * ez - (p[1] - a[1]) * ex) / den, u = ((p[0] - a[0]) * dir[1] - (p[1] - a[1]) * dir[0]) / den;
+    if (k > 0 && u >= -1e-6 && u <= 1 + 1e-6) best = Math.min(best, k);
+  });
+  if (!isFinite(best) || best < 0.3) return null;
+  return { a, b: [a[0] + dir[0] * best, a[1] + dir[1] * best], dir, len: best };
+}
+function accessHTML() {
+  const A = state.world.access;
+  return `<div class="field"><label>Zugangsweg zum Haus</label><div class="seg" id="acc-side"><button data-v="off" class="${A.on ? '' : 'active'}">Keiner</button>${Object.entries(ACCESS_SIDES).map(([k, [n]]) => `<button data-v="${k}" class="${A.on && A.side === k ? 'active' : ''}">${n}</button>`).join('')}</div></div>
+    ${A.on ? `<div class="field"><label for="acc-pos">Position entlang der Hauswand</label><input type="range" id="acc-pos" min="0" max="1" step="0.01" value="${A.pos}"></div>` : ''}
+    <p class="hint" style="margin-top:-4px">Seiten wie im Grundriss. Zeichnest du selbst einen Weg, ersetzt er diesen.</p>`;
+}
+function bindAccess(box, rerender) {
+  const A = state.world.access, redo = () => { scheduleSave(); requestPlanDraw(); if (mode === '3d') build3D(); };
+  box.querySelectorAll('#acc-side [data-v]').forEach(b => b.addEventListener('click', () => { checkpoint(); if (b.dataset.v === 'off') A.on = false; else { A.on = true; A.side = b.dataset.v; } redo(); rerender(); }));
+  const r = box.querySelector('#acc-pos'); if (r) { r.addEventListener('pointerdown', () => checkpoint(), { once: true }); r.addEventListener('input', () => { A.pos = +r.value; requestPlanDraw(); }); r.addEventListener('change', redo); }
+}
 function gardenChanged(save = true) { if (save) scheduleSave(); if (P.gsel && !gardenById(P.gsel)) P.gsel = null; renderPlanPanels(); requestPlanDraw(); }
 function addGarden(el) {
   const g = normGarden({ id: uid(), ...el }); if (!g) return;
@@ -2032,7 +2062,8 @@ function renderSitePanels() {
       <div class="grid2"><div class="field"><label for="plot-w">Breite (m)</label><input type="number" id="plot-w" min="4" max="300" step="0.5" value="${r3(pb.w)}"></div>
       <div class="field"><label for="plot-d">Tiefe (m)</label><input type="number" id="plot-d" min="4" max="300" step="0.5" value="${r3(pb.d)}"></div></div>
       <div class="row"><span class="lbl grow">Rechteck ums Haus, Abstand</span><input type="number" id="plot-m" min="1" max="60" step="0.5" value="${state.world.garden}" style="width:70px"><button class="btn small" id="plot-auto">Anwenden</button></div>
-      <label class="check" style="margin-top:8px"><input type="checkbox" id="plot-hedge" ${state.world.hedge ? 'checked' : ''}> Hecke an der Grenze</label>
+      <label class="check" style="margin-top:8px"><input type="checkbox" id="plot-hedge" ${state.world.hedge ? 'checked' : ''}> Büsche entlang der Grenze</label>
+      <div style="margin-top:12px">${accessHTML()}</div>
       <p class="hint">Ecken ziehen zum Verformen. Doppelklick auf eine Kante fügt eine Ecke ein, auf eine Ecke löscht sie.</p>`;
     const setSize = () => {
       const w = parseFloat(String($('#plot-w').value).replace(',', '.')), d = parseFloat(String($('#plot-d').value).replace(',', '.'));
@@ -2043,7 +2074,8 @@ function renderSitePanels() {
     };
     $('#plot-w').addEventListener('change', setSize); $('#plot-d').addEventListener('change', setSize);
     $('#plot-auto').addEventListener('click', () => { const m = parseFloat(String($('#plot-m').value).replace(',', '.')); if (!(m >= 1 && m <= 60)) { toast('Abstand zwischen 1 und 60 m.', 'error'); return; } checkpoint(); state.world.garden = m; state.world.plot = autoPlot(m); gardenChanged(); fitPlan(); });
-    $('#plot-hedge').addEventListener('change', e => { checkpoint(); state.world.hedge = e.target.checked; gardenChanged(); });
+    $('#plot-hedge').addEventListener('change', e => { checkpoint(); state.world.hedge = e.target.checked; state.world.hedgeOpt = true; gardenChanged(); });
+    bindAccess(ed, renderPlanPanels);
     return;
   }
   const d = GARDEN_TYPES[g.type];
@@ -2148,7 +2180,8 @@ cv.addEventListener('pointerdown', e => {
   const [wx, wy] = S2W(sx, sy);
   if (e.button === 1 || e.button === 2 || P.spaceDown) { P.action = { type: 'pan', sx, sy, ox: P.ox, oy: P.oy, sx0: sx, sy0: sy }; return; }
   if (e.button !== 0) return;
-  if (P.tool === 'select') { const rt = rotHandleAt(sx, sy); if (rt) { startRotate(rt, wx, wy, sx, sy); return; } }
+  // Drehring an den Ecken nur mit Maus/Stift: am Handy trifft der Finger sonst beim Eckenziehen den Ring (dort dreht man mit zwei Fingern)
+  if (P.tool === 'select' && e.pointerType !== 'touch') { const rt = rotHandleAt(sx, sy); if (rt) { startRotate(rt, wx, wy, sx, sy); return; } }
   if (P.layer === 'site') { siteDown(sx, sy, wx, wy, e); return; }
   if (P.tool === 'line') { P.action = { type: 'polytap', sx0: sx, sy0: sy, ox: P.ox, oy: P.oy, shift: e.shiftKey }; return; }
   if (P.tool === 'balcony') { const q = snapPoint(wx, wy); P.action = { type: 'balrect', a: q, b: q, sx0: sx, sy0: sy }; requestPlanDraw(); return; }
@@ -3305,7 +3338,7 @@ function allBBox() {
   if (!isFinite(x0)) return { x0: -5, z0: -5, x1: 5, z1: 5, cx: 0, cz: 0, size: 10 };
   return { x0, z0, x1, z1, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, size: Math.max(x1 - x0, z1 - z0, 4) };
 }
-const nightCol = c => state.world.night ? shadeHex(c, -0.6) : c;
+const nightCol = c => state.world.night ? shadeHex(c, -0.5) : c;
 const envTexCache = new Map();
 // Kleine Helfer für prozedurale Texturen der Umgebung (gecacht, mit Mipmaps + Anisotropie gegen Flimmern)
 function envTex(key, w, h, draw, repeat = [1, 1], srgb = true) {
@@ -3332,8 +3365,8 @@ function makeBatch() {
     },
   };
 }
-function windowMat(color, night, seed) {
-  return envMat(`win|${color}|${night}|${seed}`, () => {
+function windowMat(color, night, seed, vil = false) {
+  return envMat(`win|${color}|${night}|${seed}|${vil}`, () => {
     const S = 512, N = 8, cell = S / N, R = mulberry32(seed);
     const c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d');
     const e = document.createElement('canvas'); e.width = e.height = S; const ex = e.getContext('2d');
@@ -3360,7 +3393,7 @@ function windowMat(color, night, seed) {
       x.fillStyle = shadeHex(base, night ? 0.02 : 0.3); x.fillRect(wx + ww / 2 - 1.5, wy, 3, wh); // Sprosse
       if (style === 2) { x.fillStyle = shadeHex(base, night ? -0.2 : -0.25); x.fillRect(wx - 6, wy + wh * 0.62, ww + 12, wh * 0.38 + 4); }
     }
-    const mk = cv => { const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / 22.4, 1 / 24.8); t.offset.set(0, -4.2 / 24.8); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+    const mk = cv => { const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / 22.4, 1 / 24.8); t.offset.set(0, vil ? 0 : -4.2 / 24.8); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
     return new THREE.MeshStandardMaterial({ map: mk(c), roughness: 0.85, emissive: night ? '#ffffff' : '#000000', emissiveMap: night ? mk(e) : null, emissiveIntensity: night ? 1.0 : 0 });
   });
 }
@@ -3485,7 +3518,7 @@ function leafMat(color) {
 }
 function buildEnvironment() {
   const bb = allBBox(), W = state.world, plot = plotPoly(), pb = polyBBox(plot);
-  const key = [bb.x0, bb.z0, bb.x1, bb.z1].map(v => v.toFixed(1)).join() + `|${W.env}|${W.night}|${W.hedge}|${JSON.stringify(plot)}|${JSON.stringify(state.garden)}`;
+  const key = [bb.x0, bb.z0, bb.x1, bb.z1].map(v => v.toFixed(1)).join() + `|${W.env}|${W.night}|${W.hedge}|${JSON.stringify(W.access)}|${JSON.stringify(plot)}|${JSON.stringify(state.garden)}`;
   if (T3.envKey === key) return; T3.envKey = key;
   disposeTree(T3.env); T3.env.clear(); T3.anims = [];
   const { size } = bb, city = W.env === 'city', night = W.night;
@@ -3504,10 +3537,13 @@ function buildEnvironment() {
   const userPaths = state.garden.filter(g => g.type === 'path');
   let gate = null;
   if (!userPaths.length) {
-    const hx = (bb.x0 + bb.x1) / 2; let zEdge = pz1;
-    plot.forEach((a, i) => { const b = plot[(i + 1) % plot.length]; if ((a[0] - hx) * (b[0] - hx) <= 0 && a[0] !== b[0]) { const z = a[1] + (b[1] - a[1]) * (hx - a[0]) / (b[0] - a[0]); if (z > bb.z1 && z < zEdge + 1e-6) zEdge = z; } });
-    const len = zEdge - bb.z1;
-    if (len > 0.3) { add(new THREE.BoxGeometry(1.4, 0.03, len), plainMat(nightCol('#6a665f'), { roughness: 1 }), hx, -0.011, bb.z1 + len / 2); gate = [hx, zEdge]; lights.push(addLantern(hx - 1.4, zEdge - 0.3, T3.env), addLantern(hx + 1.4, zEdge - 0.3, T3.env)); }
+    const ac = autoAccess();
+    if (ac) {
+      const { a, b, dir, len } = ac, horiz = dir[0] === 0, n = [-dir[1], dir[0]];
+      add(new THREE.BoxGeometry(horiz ? 1.4 : len, 0.03, horiz ? len : 1.4), plainMat(nightCol('#6a665f'), { roughness: 1 }), (a[0] + b[0]) / 2, -0.011, (a[1] + b[1]) / 2);
+      gate = b; const e = [b[0] - dir[0] * 0.3, b[1] - dir[1] * 0.3];
+      lights.push(addLantern(e[0] - n[0] * 1.4, e[1] - n[1] * 1.4, T3.env), addLantern(e[0] + n[0] * 1.4, e[1] + n[1] * 1.4, T3.env));
+    }
   } else {
     // Laternen an den Wegenden, die nicht am Haus liegen
     const hb = houseBBox(), nearHouse = q => q[0] > hb.x0 - 1.2 && q[0] < hb.x1 + 1.2 && q[1] > hb.z0 - 1.2 && q[1] < hb.z1 + 1.2;
@@ -3535,13 +3571,16 @@ function buildEnvironment() {
   buildGarden(T3.env, leafMats);
   if (night) for (const p of lights) lightPool(T3.env, p.x, p.z, 4.5, px0, px1, pz0, pz1, -0.004);
   const r1 = Math.hypot(pw, pd) / 2 + 4;
-  if (city) buildCity({ px0, px1, pz0, pz1, cx, cz, night, R, lights });
+  if (city) buildCity({ px0, px1, pz0, pz1, cx, cz, night, R, lights, gate });
   else {
     T3.ground.position.y = -0.03;
     T3.ground.material = getMaterial('env', { tex: 'grass', color: nightCol(ENV_TEX.grass.color) });
-    const r2 = r1 + size * 1.5 + 35, trunkMat = plainMat(nightCol('#3b2c22'), { roughness: 1 });
-    for (let i = 0; i < (LITE ? 45 : 90); i++) {
+    const occ = buildVillage({ px0, px1, pz0, pz1, night, R, lights, gate, leafMats });
+    const free = (x, z, pad = 1.5) => !occ.some(o => x > o[0] - pad && x < o[1] + pad && z > o[2] - pad && z < o[3] + pad);
+    const r2 = r1 + size * 1.5 + 55, trunkMat = plainMat(nightCol('#3b2c22'), { roughness: 1 });
+    for (let i = 0; i < (LITE ? 60 : 120); i++) {
       const a = R() * Math.PI * 2, r = r1 + (r2 - r1) * Math.sqrt(R()), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
+      if (!free(x, z)) continue;
       const s = 0.8 + R() * 0.9, mat = leafMats[Math.floor(R() * leafMats.length)];
       add(trunk, trunkMat, x, 0.6 * s, z, s, 1.2 * s, s);
       if (R() < 0.55) { add(cone, mat, x, 2.8 * s, z, 1.4 * s, 3.4 * s, 1.4 * s); add(cone, mat, x, 4.0 * s, z, 1.0 * s, 2.4 * s, 1.0 * s); }
@@ -3550,6 +3589,7 @@ function buildEnvironment() {
     const rockMat = plainMat(nightCol('#4a4e52'), { roughness: 1, flatShading: true });
     for (let i = 0; i < 14; i++) {
       const a = R() * Math.PI * 2, r = r1 + R() * (r2 - r1) * 0.5, s = 0.3 + R() * 0.7;
+      if (!free(cx + Math.cos(a) * r, cz + Math.sin(a) * r)) continue;
       const o = add(ball, rockMat, cx + Math.cos(a) * r, s * 0.3, cz + Math.sin(a) * r, s * 1.4, s * 0.8, s); o.rotation.y = R() * 3;
     }
     const hillMat = plainMat(nightCol('#22302a'), { roughness: 1, flatShading: true });
@@ -3561,7 +3601,7 @@ function buildEnvironment() {
   }
   // Die nächsten Lampen bekommen echte Lichter (feste Anzahl → kein Shader-Neubau)
   lights.sort((a, b) => Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz));
-  T3.lamps.forEach((l, i) => { const p = lights[i]; if (p) l.position.copy(p); l.intensity = night && p ? (i < 2 ? 22 : 30) : 0; });
+  T3.lamps.forEach((l, i) => { const p = lights[i]; if (p) l.position.copy(p); l.intensity = night && p ? (i < 2 ? 30 : 42) : 0; });
   applyTimeOfDay();
 }
 function distToPolyline(p, pts) { let d = Infinity; for (let i = 0; i < pts.length - 1; i++) d = Math.min(d, distToSeg(p, pts[i], pts[i + 1])); return d; }
@@ -3689,7 +3729,95 @@ function buildLines(floor, group, active) {
     const m = new THREE.Mesh(geo, mat); m.renderOrder = 20; m.raycast = () => {}; m.userData = { kind: 'line', id: l.id }; group.add(m);
   }
 }
-function buildCity({ px0, px1, pz0, pz1, cx, cz, night, R, lights }) {
+// Dorf statt freier Natur: Dorfstraße an der Seite des Zugangswegs, Nachbarhäuser mit Satteldach, Hecken, Laternen, Felder
+function buildVillage({ px0, px1, pz0, pz1, night, R, lights, gate, leafMats }) {
+  const env = T3.env, batch = makeBatch(), occ = [];
+  const A = state.world.access, side = gate && !state.garden.some(g => g.type === 'path') && A?.on ? A.side : 's';
+  const alongX = side === 's' || side === 'n', U0 = alongX ? px0 : pz0, U1 = alongX ? px1 : pz1, um = (U0 + U1) / 2;
+  // lokale Koordinaten: u entlang der Straße, v vom Grundstück nach außen
+  const W = (u, v) => side === 's' ? [u, pz1 + v] : side === 'n' ? [u, pz0 - v] : side === 'e' ? [px1 + v, u] : [px0 - v, u];
+  const rect = (u0, u1, v0, v1) => { const a = W(u0, v0), b = W(u1, v1); return [Math.min(a[0], b[0]), Math.max(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[1], b[1])]; };
+  const flatR = (r, mat, y, uvScale = 0) => {
+    const g = new THREE.PlaneGeometry(r[1] - r[0], r[3] - r[2]); g.rotateX(-Math.PI / 2); g.translate((r[0] + r[1]) / 2, y, (r[2] + r[3]) / 2);
+    if (uvScale) { const pos = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / uvScale, pos.getZ(i) / uvScale); }
+    const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.raycast = () => {}; env.add(m); return m;
+  };
+  const V = 2.5, RW = 5.5, LEN = 170;
+  // Straße
+  const roadMat = envMat(`vroad|${night}`, () => new THREE.MeshStandardMaterial({ roughness: 0.95, map: envTex(`vasph|${night}`, 256, 256, (x, w) => {
+    const c = night ? '#2a2c2f' : '#55585c'; fill(x, w, c); speckle(x, w, c, 9000, 1.5, 0.25, 61); blotches(x, w, c, 14, 20, 70, 0.08, 63);
+  }, [1, 1]) }));
+  const road = rect(um - LEN, um + LEN, V, V + RW); flatR(road, roadMat, -0.02, 6); occ.push(road);
+  const verge = plainMat(nightCol('#77736b'), { roughness: 1 }); // Bankett aus Schotter an beiden Rändern
+  flatR(rect(um - LEN, um + LEN, V - 0.35, V), verge, -0.024); flatR(rect(um - LEN, um + LEN, V + RW, V + RW + 0.35), verge, -0.024);
+  // Querstraße auf der anderen Seite
+  const qu = U0 - 26 - R() * 10, cross = rect(qu - RW / 2, qu + RW / 2, V + RW, V + RW + 140); flatR(cross, roadMat, -0.0201, 6); occ.push(cross);
+  // Zugang vom Gartentor zur Straße
+  if (gate) { const gu = alongX ? gate[0] : gate[1]; flatR(rect(gu - 0.7, gu + 0.7, 0, V), plainMat(nightCol('#6a665f'), { roughness: 1 }), -0.012); }
+  // Nachbarhäuser
+  const walls = ['#e8e0d0', '#efe9dc', '#d9cbb3', '#f1ece2', '#cfd6d2', '#e6d3c0', '#d8d2c8', '#c9b9a3'];
+  const roofs = ['#8a3b2c', '#7a3326', '#3d4045', '#4a3a33', '#9a4a32', '#55595e'].map(c => plainMat(nightCol(c), { roughness: 0.9, flatShading: true }));
+  const hedgeM = leafMats[2], chimM = plainMat(nightCol('#7b5a4a'), { roughness: 1 }), doorM = plainMat(nightCol('#5a4232'), { roughness: 0.8 });
+  const doorLit = night ? plainMat('#ffd9a0', { emissive: '#ffb860', emissiveIntensity: 1.4 }) : null;
+  const house = (u0, u1, v0, v1, faceSign) => { // faceSign: Richtung zur Straße in v
+    const lu = u1 - u0, lv = v1 - v0, um2 = (u0 + u1) / 2, vm = (v0 + v1) / 2, floors = R() < 0.55 ? 2 : 1, h = floors * 3.1;
+    const ci = Math.floor(R() * walls.length), wm = windowMat(walls[ci], night, 100 + ci * 3 + Math.floor(R() * 2) * 2, true);
+    const r = rect(u0, u1, v0, v1); occ.push(r);
+    batch.add(wm, worldUV(new THREE.BoxGeometry(r[1] - r[0], h, r[3] - r[2]).translate((r[0] + r[1]) / 2, h / 2, (r[2] + r[3]) / 2)));
+    // Satteldach, First parallel zur Straße
+    const o = 0.4, span = lv + 2 * o, rh = span / 2 * Math.tan((35 + R() * 12) * Math.PI / 180), len = lu + 2 * o;
+    const sh = new THREE.Shape([new THREE.Vector2(-span / 2, 0), new THREE.Vector2(span / 2, 0), new THREE.Vector2(0, rh)]);
+    const g = new THREE.ExtrudeGeometry(sh, { depth: len, bevelEnabled: false }); g.translate(0, 0, -len / 2);
+    if (alongX) g.rotateY(Math.PI / 2); // Querschnitt in v-Richtung, Länge entlang u
+    const c = W(um2, vm); g.translate(c[0], h - 0.12, c[1]); batch.add(roofs[Math.floor(R() * roofs.length)], g);
+    if (R() < 0.6) { const q = W(u0 + lu * (0.2 + R() * 0.6), vm + (R() - 0.5) * lv * 0.3); batch.box(chimM, 0.6, rh + 0.8, 0.6, q[0], h + rh / 2 + 0.2, q[1]); }
+    // Haustür zur Straße
+    const du = um2 + (R() - 0.5) * lu * 0.4, dv = faceSign > 0 ? v1 + 0.03 : v0 - 0.03, d = W(du, dv), dw = alongX ? [1.0, 0.06] : [0.06, 1.0];
+    batch.box(doorLit && R() < 0.5 ? doorLit : doorM, dw[0], 2.1, dw[1], d[0], 1.05, d[1]);
+    return du;
+  };
+  const hedge = (u0, u1, v) => { if (u1 - u0 < 0.5) return; const a = W(u0, v), b = W(u1, v); batch.box(hedgeM, alongX ? u1 - u0 : 0.7, 1.1, alongX ? 0.7 : u1 - u0, (a[0] + b[0]) / 2, 0.55, (a[1] + b[1]) / 2); };
+  // eigene Straßenseite: links und rechts vom Grundstück
+  for (const dirU of [-1, 1]) {
+    let u = dirU > 0 ? U1 + 2 : U0 - 2;
+    for (let k = 0; k < 6; k++) {
+      const lw = 17 + R() * 8, a = dirU > 0 ? u : u - lw, b = dirU > 0 ? u + lw : u;
+      if (Math.abs((a + b) / 2 - um) > LEN - 10) break;
+      const hl = 8 + R() * 4, hd = 8 + R() * 3, sb = 5 + R() * 3, hu0 = a + (lw - hl) / 2 + (R() - 0.5) * 3;
+      const du = house(hu0, hu0 + hl, -sb - hd, -sb, 1);
+      hedge(a + 0.5, du - 1.5, -0.6); hedge(du + 1.5, b - 0.5, -0.6);
+      u = dirU > 0 ? b : a;
+    }
+  }
+  // gegenüberliegende Straßenseite
+  const far = V + RW;
+  for (let u = um - LEN + 10; u < um + LEN - 25;) {
+    const lw = 17 + R() * 8, a = u, b = u + lw; u = b;
+    if (b > qu - RW / 2 - 1 && a < qu + RW / 2 + 1) continue; // Querstraße freilassen
+    const hl = 8 + R() * 4, hd = 8 + R() * 3, sb = 5 + R() * 3, hu0 = a + (lw - hl) / 2 + (R() - 0.5) * 3;
+    const du = house(hu0, hu0 + hl, far + sb, far + sb + hd, -1);
+    hedge(a + 0.5, du - 1.5, far + 1); hedge(du + 1.5, b - 0.5, far + 1);
+  }
+  batch.flush(env, true);
+  // Felder hinter den Häusern
+  const fieldCols = night ? ['#2a2a1c', '#1f2a1a', '#2c2419', '#24301d'] : ['#b8a75c', '#7f9a4a', '#8b6e4a', '#a3b05e', '#6f8f45'];
+  for (let i = 0; i < 6; i++) {
+    const col = fieldCols[i % fieldCols.length], fm = envMat(`field|${col}|${i % 2}`, () => new THREE.MeshStandardMaterial({ roughness: 1, map: envTex(`field|${col}|${i % 2}`, 128, 128, (x, w) => {
+      fill(x, w, col); x.strokeStyle = shadeHex(col, -0.18); x.lineWidth = 3; for (let k = 0; k < w; k += 8) { x.beginPath(); if (i % 2) { x.moveTo(k, 0); x.lineTo(k, w); } else { x.moveTo(0, k); x.lineTo(w, k); } x.stroke(); }
+    }, [1, 1]) }));
+    const u0 = um - 140 + i * 48 + R() * 6, v0 = far + 24 + R() * 4, fr = rect(u0, u0 + 42, v0, v0 + 60 + R() * 30);
+    if (fr[1] > cross[0] - 2 && fr[0] < cross[1] + 2 && fr[3] > cross[2] && fr[2] < cross[3]) continue;
+    flatR(fr, fm, -0.026, 12); occ.push(fr);
+  }
+  // Straßenlaternen abwechselnd an beiden Rändern, nachts mit Lichtfleck
+  for (let u = um - 110, k = 0; u < um + 110; u += 18, k++) {
+    if (u > qu - RW && u < qu + RW) continue;
+    const v = k % 2 ? V - 0.7 : V + RW + 0.7, q = W(u, v), p = addLantern(q[0], q[1], env); lights.push(p);
+    if (night) { const rr = rect(u - 6, u + 6, V - 2.5, V + RW + 2.5); lightPool(env, q[0], q[1], 6, rr[0], rr[1], rr[2], rr[3], -0.008); }
+  }
+  return occ;
+}
+function buildCity({ px0, px1, pz0, pz1, cx, cz, night, R, lights, gate }) {
   const SW = 3.2, RW = 10, P = 46, K = LITE ? 2 : 3, CURB = 0.12, Y0 = -CURB;
   const batch = makeBatch(), env = T3.env;
   // Asphalt als Gelände
@@ -3782,7 +3910,15 @@ function buildCity({ px0, px1, pz0, pz1, cx, cz, night, R, lights }) {
   pm.receiveShadow = true; pm.raycast = () => {}; env.add(pm);
   // Zaun am eigenen Grundstück
   const fenceM = plainMat(nightCol('#2e3135'), { roughness: 0.5, metalness: 0.5 });
-  for (const [a, b] of [[[px0, pz0], [px1, pz0]], [[px1, pz0], [px1, pz1]], [[px0, pz1], [cx - 1, pz1]], [[cx + 1, pz1], [px1, pz1]], [[px0, pz0], [px0, pz1]]]) {
+  // Zaun ums Grundstück, Lücke am Zugangsweg
+  const fence = [];
+  for (const [a, b] of [[[px0, pz0], [px1, pz0]], [[px1, pz0], [px1, pz1]], [[px1, pz1], [px0, pz1]], [[px0, pz1], [px0, pz0]]]) {
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
+    const t = gate ? (gate[0] - a[0]) * u[0] + (gate[1] - a[1]) * u[1] : -1, off = gate ? Math.abs((gate[0] - a[0]) * u[1] - (gate[1] - a[1]) * u[0]) : 1;
+    if (gate && off < 0.05 && t > 0 && t < L) { if (t > 1.1) fence.push([a, [a[0] + u[0] * (t - 1), a[1] + u[1] * (t - 1)]]); if (L - t > 1.1) fence.push([[a[0] + u[0] * (t + 1), a[1] + u[1] * (t + 1)], b]); }
+    else fence.push([a, b]);
+  }
+  for (const [a, b] of fence) {
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]), alongX = Math.abs(b[0] - a[0]) > 0.01, mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
     batch.box(fenceM, alongX ? L : 0.04, 0.04, alongX ? 0.04 : L, mx, 0.95, mz); batch.box(fenceM, alongX ? L : 0.04, 0.04, alongX ? 0.04 : L, mx, 0.15, mz);
     const n = Math.max(1, Math.round(L / 0.14));
@@ -3915,14 +4051,14 @@ function applyTimeOfDay() {
   const n = state.world.night, city = state.world.env === 'city', L = T3.lights;
   T3.scene.background = n ? (city ? T3.skyNightCity : T3.skyNight) : T3.skyDay;
   T3.scene.fog.color.set(n ? (city ? '#151826' : '#0a1020') : '#2c3746');
-  L.hemi.color.set(n ? '#6a7ca6' : '#d6e0ee'); L.hemi.groundColor.set(n ? '#151a16' : '#3a4636'); L.hemi.intensity = n ? 0.55 : 0.75;
+  L.hemi.color.set(n ? '#7f92c2' : '#d6e0ee'); L.hemi.groundColor.set(n ? '#1f261f' : '#3a4636'); L.hemi.intensity = n ? 0.85 : 0.75; // nachts heller Mond, damit man alles erkennt
   updateEnvMap();
-  T3.sun.color.set(n ? '#b8c6ff' : '#fff1dc'); T3.sun.intensity = n ? 0.6 : 2.5;
-  L.fill.intensity = n ? 0.7 : 0;
+  T3.sun.color.set(n ? '#b8c6ff' : '#fff1dc'); T3.sun.intensity = n ? 0.85 : 2.5;
+  L.fill.intensity = n ? 0.9 : 0;
   T3.stars.visible = n; T3.stars.material.opacity = city ? 0.35 : 0.85;
   GLASS_MAT.emissive.set(n ? '#ffcf87' : '#000000'); GLASS_MAT.emissiveIntensity = n ? 0.7 : 0;
   if (T3.bloom) { T3.bloom.strength = n ? 0.55 : 0.18; T3.bloom.threshold = n ? 0.85 : 1.15; T3.bloom.radius = n ? 0.6 : 0.4; T3.vignette.uniforms.amount.value = n ? 0.45 : 0.3; }
-  T3.renderer.toneMappingExposure = n ? 1.3 : 1.1;
+  T3.renderer.toneMappingExposure = n ? 1.4 : 1.1;
 }
 
 function cameraPose() {
@@ -4686,6 +4822,9 @@ function renderHouse() {
     <div class="field"><label>Umgebung</label>${seg('env', [['garden', 'Garten'], ['city', 'Großstadt']], W.env)}</div>
     ${W.plot ? `<div class="field"><label>Grundstück</label><p class="sub" style="margin:0 0 8px">${fmtA(Math.abs(polyArea(W.plot)))} · eigene Grenze</p><button class="btn small" data-act="site">Grundstück & Garten bearbeiten</button></div>`
       : `<div class="field"><div class="valrow"><span class="lbl">Gartengröße (Abstand zur Grenze)</span><b data-out="garden">${fmtM(W.garden)}</b></div><input type="range" data-range="garden" min="1" max="30" step="0.5" value="${W.garden}"><button class="btn small" data-act="site" style="margin-top:8px">Grundstück & Garten gestalten</button></div>`}
+    <div class="field"><button class="btn small" data-act="movehouse">Haus auf dem Grundstück verschieben</button></div>
+    <label class="check" style="margin:-4px 0 12px"><input type="checkbox" data-act="hedge" ${W.hedge ? 'checked' : ''}> Büsche entlang der Grundstücksgrenze</label>
+    ${accessHTML()}
     <div class="field" style="margin-bottom:0"><label>Tageszeit</label>${seg('time', [['day', 'Tag'], ['night', 'Nacht']], W.night ? 'night' : 'day')}</div>`;
   const change = fn => { checkpoint(); fn(); scheduleSave(); build3D(); renderHouse(); renderFloorUI(); };
   box.querySelectorAll('[data-seg] button').forEach(b => b.addEventListener('click', () => {
@@ -4737,6 +4876,13 @@ function renderHouse() {
   const fh = box.querySelector('[data-range="fh"]');
   if (fh) bindRange(fh, v => { F().wallHeight = clamp(r3(v), 2, 5); T3.cut = null; }, () => { box.querySelector('[data-out="fh"]').textContent = fmtM(F().wallHeight); });
   box.querySelectorAll('[data-act="site"]').forEach(b => b.addEventListener('click', () => { setMode('plan'); setLayer('site'); }));
+  bindAccess(box, renderHouse);
+  box.querySelector('[data-act="hedge"]').addEventListener('change', e => change(() => { W.hedge = e.target.checked; W.hedgeOpt = true; }));
+  box.querySelector('[data-act="movehouse"]').addEventListener('click', () => {
+    setMode('plan'); setLayer('site');
+    const b = buildings()[0]; if (b) { P.bsel = b.nodes[0].r.id; renderPlanPanels(); requestPlanDraw(); }
+    toast(isMobile() ? 'Haus antippen und ziehen zum Verschieben.' : 'Haus ziehen zum Verschieben – alles geht mit.');
+  });
   if (box.querySelector('[data-range="garden"]')) bindRange(box.querySelector('[data-range="garden"]'), v => { W.garden = clamp(v, 1, 30); }, () => { box.querySelector('[data-out="garden"]').textContent = fmtM(W.garden); });
   box.querySelector('[data-act="turn"]')?.addEventListener('click', () => change(() => { R.turn = !R.turn; }));
   box.querySelector('[data-act="noroof"]')?.addEventListener('click', () => { change(() => { topF.roof = false; R.attic = false; }); if (T3.sel?.kind === 'roof') setSel(null); toast('Dach entfernt.'); });
