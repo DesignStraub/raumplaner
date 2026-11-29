@@ -1218,12 +1218,24 @@ function normRooms(list) {
     floor: normSpec('floor', r.floor, null), wallSpec: normSpec('wall', r.wallSpec, null),
   })).filter(r => r.points.length >= 3);
 }
+// Durchgänge (offen, mit Bogenform und Rahmen), Fensterarten, Sonnenschutz
+const PASS_SHAPES = { rect: 'Eckig', round: 'Rundbogen', segment: 'Flachbogen', chamfer: 'Abgeschrägt', pointed: 'Spitzbogen' };
+const PASS_FRAMES = { none: ['Ohne (verputzt)', null], weiss: ['Weiß', '#f4f4f2'], holz: ['Holz', '#9a6c45'], schwarz: ['Schwarz', '#2b2c2e'] };
+const WIN_STYLES = { auto: 'Automatisch', dreh: 'Einflügelig', zwei: 'Zweiflügelig', drei: 'Dreiflügelig', fest: 'Festverglast', sprossen: 'Sprossen', oberlicht: 'Mit Oberlicht' };
+const WIN_FRAMES = { weiss: ['Weiß', '#f4f4f2'], anthrazit: ['Anthrazit', '#3b3e43'], holz: ['Holz', '#8a5d3b'] };
+const SHADES = { none: 'Keiner', rollladen: 'Rollladen', raffstore: 'Raffstore (außen)', jalousie: 'Jalousie (innen)', plissee: 'Plissee', vorhang: 'Vorhänge' };
+const SHADE_COLS = { rollladen: '#a3a7ab', raffstore: '#5a5e63', jalousie: '#ecebe7', plissee: '#efe7d8', vorhang: '#d9cbb5' };
+const SHADE_AMT = { rollladen: 0.35, raffstore: 0.45, jalousie: 0.5, plissee: 0.4, vorhang: 0 };
+const OPEN_NAMES = { door: 'Tür', window: 'Fenster', passage: 'Durchgang' };
 function normOpening(o) {
-  if (!o || (o.type !== 'door' && o.type !== 'window') || !isFinite(o.x) || !isFinite(o.y) || !isFinite(o.width) || !isFinite(o.height)) return null;
+  if (!o || !OPEN_NAMES[o.type] || !isFinite(o.x) || !isFinite(o.y) || !isFinite(o.width) || !isFinite(o.height)) return null;
   const dir = isVec2(o.dir) ? unit2(o.dir) : [1, 0];
-  return { id: String(o.id || uid()), type: o.type, name: String(o.name ?? (o.type === 'door' ? 'Tür' : 'Fenster')),
+  const out = { id: String(o.id || uid()), type: o.type, name: String(o.name ?? OPEN_NAMES[o.type]),
     x: +o.x, y: +o.y, dir, width: +o.width, height: +o.height, sill: o.type === 'window' ? (+o.sill || 0) : 0,
     face: isVec2(o.face) ? unit2(o.face) : [-dir[1], dir[0]], hingeVec: isVec2(o.hingeVec) ? unit2(o.hingeVec) : neg2(dir), open: !!o.open, glass: o.type === 'door' && !!o.glass };
+  if (o.type === 'passage') Object.assign(out, { shape: PASS_SHAPES[o.shape] ? o.shape : 'rect', rise: clamp(+o.rise || 0.3, 0.05, 2), angle: clamp(+o.angle || 45, 10, 80), frame: PASS_FRAMES[o.frame] ? o.frame : 'none' });
+  if (o.type === 'window') Object.assign(out, { style: WIN_STYLES[o.style] ? o.style : 'auto', fcol: WIN_FRAMES[o.fcol] ? o.fcol : 'weiss', shade: SHADES[o.shade] ? o.shade : 'none', shadeAmt: clamp(isFinite(+o.shadeAmt) ? +o.shadeAmt : 0.3, 0, 1), shadeCol: isHex(o.shadeCol) ? o.shadeCol : null });
+  return out;
 }
 function normItem(it) {
   if (!it || !FURN[it.type] || !isFinite(it.x) || !isFinite(it.y)) return null;
@@ -1494,7 +1506,7 @@ function setWallName(floor, w, name) { floor.wallNames = floor.wallNames.filter(
 
 /* Türen/Fenster: feste Position im Plan; werden bei jedem Aufbau
    an die nächstgelegene passende Wand gesetzt. */
-const openingBottom = o => o.type === 'door' ? 0 : o.sill;
+const openingBottom = o => o.type === 'window' ? o.sill : 0;
 const OPEN_GAP = 0.05;
 function freeAt(list, o, t) { return list.every(p => p.o.id === o.id || Math.abs(p.pos - t) >= (p.o.width + o.width) / 2 + OPEN_GAP - 1e-6); }
 function fitOnWall(w, o, pos, list) {
@@ -1768,7 +1780,11 @@ function drawPlan() {
     const hw = o.width / 2, a = W2S(o.x - o.dir[0] * hw, o.y - o.dir[1] * hw), b = W2S(o.x + o.dir[0] * hw, o.y + o.dir[1] * hw);
     ctx.lineCap = 'butt'; ctx.strokeStyle = '#fbfbfd'; ctx.lineWidth = wallPx + 1; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke();
     if (o.type === 'window') { ctx.strokeStyle = '#5ac8fa'; ctx.lineWidth = Math.max(2, wallPx * 0.45); ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); }
-    else {
+    else if (o.type === 'passage') { // Durchgang: Laibungen als kurze Striche, Mitte gestrichelt
+      const n = [-o.dir[1] * wallPx / 2, o.dir[0] * wallPx / 2]; ctx.strokeStyle = '#8e8e93'; ctx.lineWidth = 1.5;
+      for (const q of [a, b]) { ctx.beginPath(); ctx.moveTo(q[0] - n[0], q[1] - n[1]); ctx.lineTo(q[0] + n[0], q[1] + n[1]); ctx.stroke(); }
+      ctx.save(); ctx.setLineDash([4, 4]); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); ctx.restore();
+    } else {
       const H = [o.x + o.hingeVec[0] * hw, o.y + o.hingeVec[1] * hw], F0 = [o.x - o.hingeVec[0] * hw, o.y - o.hingeVec[1] * hw];
       const leaf = [H[0] + o.face[0] * o.width, H[1] + o.face[1] * o.width];
       const [hx, hy] = W2S(...H), [lx, ly] = W2S(...leaf);
@@ -3369,12 +3385,12 @@ function buildWall(w, viewH, floor, parent, ops, rf) {
     // Sonst blitzen an den Stoßkanten die Stirnseiten durch feine Rasterlücken (flimmernde Linien neben Fenstern).
     addPart(cur, x0, 0, null); addPart(x0 - 0.001, x1 + 0.001, 0, bottom); addPart(x0 - 0.001, x1 + 0.001, top, null);
     cur = x1;
-    buildOpening(g, w, o, x0, x1, bottom, top, viewH, H);
+    buildOpening(g, w, o, x0, x1, bottom, top, viewH, H, [mL, mR, rev]);
   }
   addPart(cur, L / 2 + eB, 0, null);
   parent.add(g); T3.wallGroups.set(w.key, g);
 }
-function buildOpening(g, w, o, x0, x1, bottom, top, viewH, H) {
+function buildOpening(g, w, o, x0, x1, bottom, top, viewH, H, mats) {
   if (bottom >= viewH - 0.01) return;
   const T = state.wallThickness;
   const og = new THREE.Group(); og.userData = { kind: 'opening', id: o.id }; g.add(og); T3.openingGroups.set(o.id, og);
@@ -3408,14 +3424,123 @@ function buildOpening(g, w, o, x0, x1, bottom, top, viewH, H) {
       }
       if (1.05 < bottom + lh) for (const zs of [1, -1]) { const k = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.025, 0.025), HANDLE_MAT); k.position.set(dir * (lw - 0.1), 1.05, zs * 0.04); pivot.add(k); }
     }
-  } else {
-    const fw = 0.06, fd = Math.min(0.1, T);
-    box(FRAME_MAT, x0 + fw / 2, bottom + h / 2, 0, fw, h, fd);
-    box(FRAME_MAT, x1 - fw / 2, bottom + h / 2, 0, fw, h, fd);
-    box(FRAME_MAT, (x0 + x1) / 2, bottom + fw / 2, 0, x1 - x0, fw, fd);
-    box(FRAME_MAT, (x0 + x1) / 2, top - fw / 2, 0, x1 - x0, fw, fd);
-    if (x1 - x0 > 1.0) box(FRAME_MAT, (x0 + x1) / 2, bottom + h / 2, 0, fw, h, fd);
-    box(GLASS_MAT, (x0 + x1) / 2, bottom + h / 2, 0, x1 - x0 - 2 * fw, h - 2 * fw, 0.012, og, false);
+  } else if (o.type === 'passage') buildPassage(og, w, o, x0, x1, bottom, top, viewH, mats, box);
+  else buildWindow(og, w, o, x0, x1, bottom, top, viewH, box);
+}
+// Durchgang: Umriss als offener Linienzug von unten links über den Bogen nach unten rechts (x um die Mitte, y ab Unterkante)
+function passOutline(o, W, Hh) {
+  const hw = W / 2, P = [[-hw, 0]];
+  const arc = (cx, cy, rx, ry, a0, a1, n) => { for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; P.push([cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]); } };
+  const room = Math.max(0.05, Hh - 0.4); // mindestens 40 cm gerade Laibung
+  if (o.shape === 'round') { const ry = Math.min(hw, room); arc(0, Hh - ry, hw, ry, Math.PI, 0, 24); }
+  else if (o.shape === 'segment') { const s = Math.min(o.rise, hw * 0.95, room), R = (hw * hw + s * s) / (2 * s), a = Math.asin(Math.min(1, hw / R)); arc(0, Hh - R, R, R, Math.PI / 2 + a, Math.PI / 2 - a, 24); }
+  else if (o.shape === 'chamfer') { const c = Math.min(o.rise, hw - 0.02), v = Math.min(c * Math.tan(o.angle * Math.PI / 180), room); P.push([-hw, Hh - v], [-hw + c, Hh], [hw - c, Hh], [hw, Hh - v]); }
+  else if (o.shape === 'pointed') { // Spitzbogen aus zwei Kreisbögen (Radius = Breite), bei Bedarf gestaucht
+    const r0 = hw * Math.sqrt(3), k = Math.min(r0, room) / r0, sp = Hh - r0 * k;
+    for (let i = 0; i <= 12; i++) { const a = Math.PI - (Math.PI / 3) * i / 12; P.push([hw + Math.cos(a) * W, sp + Math.sin(a) * W * k]); }
+    for (let i = 1; i <= 12; i++) { const a = Math.PI / 3 - (Math.PI / 3) * i / 12; P.push([-hw + Math.cos(a) * W, sp + Math.sin(a) * W * k]); }
+  } else P.push([-hw, Hh], [hw, Hh]);
+  P.push([hw, 0]);
+  return P;
+}
+// Linienzug um d nach außen (links der Laufrichtung) versetzen
+function offsetOpen(pts, d) {
+  const nrm = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1; return [-dy / L, dx / L]; };
+  return pts.map((p, i) => {
+    const n1 = i > 0 ? nrm(pts[i - 1], p) : null, n2 = i < pts.length - 1 ? nrm(p, pts[i + 1]) : null;
+    if (!n1 || !n2) { const n = n1 || n2; return [p[0] + n[0] * d, p[1] + n[1] * d]; }
+    const k = 1 + n1[0] * n2[0] + n1[1] * n2[1];
+    return k < 0.05 ? [p[0] + n1[0] * d, p[1] + n1[1] * d] : [p[0] + (n1[0] + n2[0]) * d / k, p[1] + (n1[1] + n2[1]) * d / k];
+  });
+}
+const SLAT_TEX = () => envTex('slats', 16, 64, (x, w, h) => { x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h); x.fillStyle = '#b9b9b9'; x.fillRect(0, h - 6, w, 6); x.fillStyle = '#e2e2e2'; x.fillRect(0, 0, w, 4); });
+const PLEAT_TEX = () => envTex('pleats', 16, 64, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#ffffff'); g.addColorStop(0.5, '#d6d6d6'); g.addColorStop(1, '#ffffff'); x.fillStyle = g; x.fillRect(0, 0, w, h); });
+const shadeMat = (kind, color) => envMat(`shade|${kind}|${color}`, () => new THREE.MeshStandardMaterial({ color, roughness: kind === 'vorhang' ? 0.95 : 0.6, metalness: kind === 'raffstore' ? 0.3 : 0, map: kind === 'rollladen' ? SLAT_TEX() : kind === 'plissee' ? PLEAT_TEX() : null, side: kind === 'vorhang' || kind === 'plissee' ? THREE.DoubleSide : THREE.FrontSide }));
+const scaleUV = (g, su, sv) => { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * su, uv.getY(i) * sv); return g; };
+function buildPassage(og, w, o, x0, x1, bottom, top, viewH, mats, box) {
+  const T = state.wallThickness, W = x1 - x0, cx = (x0 + x1) / 2, Hh = top - bottom, pts = passOutline(o, W, Hh);
+  const showTop = viewH >= top - 0.001;
+  // Zwickel über dem Bogen (Wandmaterial der jeweiligen Seite)
+  if (showTop && o.shape !== 'rect') {
+    const inner = pts.slice(1, -1);
+    for (const lobe of [[...inner.filter(p => p[0] <= 1e-6), [-W / 2, Hh]], [...inner.filter(p => p[0] >= -1e-6), [W / 2, Hh]]]) {
+      if (Math.abs(polyArea(lobe)) < 1e-4) continue;
+      for (const [z0, mat] of [[0, mats[0]], [-T / 2, mats[1]]]) {
+        const g = new THREE.ExtrudeGeometry(new THREE.Shape(lobe.map(p => new THREE.Vector2(cx + p[0], bottom + p[1]))), { depth: T / 2, bevelEnabled: false, curveSegments: 1 });
+        g.translate(0, 0, z0); boxUV(g);
+        const m = new THREE.Mesh(g, [mat, mats[2]]); m.castShadow = true; m.receiveShadow = true; og.add(m);
+      }
+    }
+  }
+  const fc = PASS_FRAMES[o.frame]?.[1]; if (!fc) return;
+  const fm = plainMat(fc, { roughness: o.frame === 'holz' ? 0.7 : 0.5 }), ft = 0.02, fw = 0.07;
+  // Laibung: Brett entlang des Umrisses (innen), über die ganze Wandstärke
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p = pts[i], q = pts[i + 1], dx = q[0] - p[0], dy = q[1] - p[1], L = Math.hypot(dx, dy); if (L < 1e-4) continue;
+    const my = bottom + (p[1] + q[1]) / 2; if (my > viewH) continue;
+    const nx = dy / L, ny = -dx / L, m = new THREE.Mesh(new THREE.BoxGeometry(L + 0.004, ft, T + 0.024), fm);
+    m.position.set(cx + (p[0] + q[0]) / 2 + nx * ft / 2, my + ny * ft / 2, 0); m.rotation.z = Math.atan2(dy, dx); m.castShadow = true; m.receiveShadow = true; og.add(m);
+  }
+  // Zierbekleidung auf beiden Wandseiten
+  if (!showTop) return;
+  const poly = [...offsetOpen(pts, fw), ...pts.slice().reverse()].map(p => new THREE.Vector2(cx + p[0], bottom + p[1]));
+  for (const z0 of [T / 2, -T / 2 - 0.016]) { const g = new THREE.ExtrudeGeometry(new THREE.Shape(poly), { depth: 0.016, bevelEnabled: false, curveSegments: 1 }); g.translate(0, 0, z0); const m = new THREE.Mesh(g, fm); m.castShadow = true; m.receiveShadow = true; og.add(m); }
+}
+function buildWindow(og, w, o, x0, x1, bottom, top, viewH, box) {
+  const T = state.wallThickness, W = x1 - x0, cx = (x0 + x1) / 2, h = top - bottom, fw = 0.06, fd = Math.min(0.1, T);
+  const fm = plainMat(WIN_FRAMES[o.fcol]?.[1] || '#f4f4f2', { roughness: o.fcol === 'holz' ? 0.7 : 0.55 }), bar = 0.03;
+  box(fm, x0 + fw / 2, bottom + h / 2, 0, fw, h, fd); box(fm, x1 - fw / 2, bottom + h / 2, 0, fw, h, fd);
+  box(fm, cx, bottom + fw / 2, 0, W, fw, fd); box(fm, cx, top - fw / 2, 0, W, fw, fd);
+  const style = o.style === 'auto' || !o.style ? (W > 1.0 ? 'zwei' : 'dreh') : o.style;
+  let sashTop = top; const cols = [];
+  if (style === 'oberlicht' && h > 0.9) { sashTop = top - Math.min(0.42, h * 0.3); box(fm, cx, sashTop, 0, W, fw, fd); if (W > 1.0) cols.push(cx); }
+  if (style === 'zwei') cols.push(cx);
+  if (style === 'drei') cols.push(cx - W / 6, cx + W / 6);
+  for (const x of cols) box(fm, x, bottom + (sashTop - bottom) / 2, 0, fw, sashTop - bottom, fd);
+  if (style === 'sprossen') {
+    const nc = Math.max(2, Math.round(W / 0.42)), nr = Math.max(2, Math.round(h / 0.45));
+    for (let i = 1; i < nc; i++) box(fm, x0 + W * i / nc, bottom + h / 2, 0, bar, h - fw, 0.03);
+    for (let j = 1; j < nr; j++) box(fm, cx, bottom + h * j / nr, 0, W - fw, bar, 0.03);
+  }
+  box(GLASS_MAT, cx, bottom + h / 2, 0, W - 2 * fw, h - 2 * fw, 0.012, og, false);
+  // außen = Seite ohne Raum (bei Innenfenstern: Seite L)
+  const sOut = !w.L ? 1 : !w.R ? -1 : 1, zO = sOut * (T / 2), zI = -zO;
+  if (style !== 'fest') { const n = style === 'drei' ? 3 : style === 'zwei' || (style === 'oberlicht' && W > 1.0) ? 2 : 1, sh = Math.min(sashTop - bottom, h); for (let i = 0; i < n; i++) { const sx = x0 + W * (i + (n === 1 ? 0.8 : i % 2 ? 0.15 : 0.85)) / n; if (bottom + sh / 2 < viewH) box(HANDLE_MAT, sx, bottom + sh / 2, zI * 0 - sOut * (fd / 2 + 0.02), 0.025, 0.13, 0.03); } }
+  // Sonnenschutz
+  const amt = o.shadeAmt ?? 0, kind = o.shade; if (!kind || kind === 'none') return;
+  const col = o.shadeCol || SHADE_COLS[kind];
+  if (kind === 'rollladen' || kind === 'raffstore') { // außen, mit Führungsschienen
+    const rail = plainMat('#5f6368', { roughness: 0.5, metalness: 0.4 }), z = zO + sOut * 0.03;
+    for (const x of [x0 + 0.015, x1 - 0.015]) box(rail, x, bottom + h / 2, z, 0.03, h, 0.05);
+    if (kind === 'rollladen') {
+      const hc = Math.max(0.05, amt * h), y0 = top - hc; if (y0 >= viewH) return;
+      const g = scaleUV(new THREE.BoxGeometry(W - 0.03, Math.min(hc, viewH - y0), 0.018), 1, Math.min(hc, viewH - y0) / 0.05);
+      const m = new THREE.Mesh(g, shadeMat(kind, col)); m.position.set(cx, y0 + Math.min(hc, viewH - y0) / 2, z); m.castShadow = true; og.add(m);
+    } else {
+      const hc = Math.max(0.08, amt * h), n = Math.min(40, Math.max(2, Math.round(hc / 0.075))), sp = hc / n, mat = shadeMat(kind, col);
+      for (let i = 0; i < n; i++) { const y = top - sp * (i + 0.5); if (y > viewH) continue; const m = new THREE.Mesh(new THREE.BoxGeometry(W - 0.04, 0.004, amt < 0.05 ? 0.02 : 0.08), mat); m.position.set(cx, y, z); m.rotation.x = amt < 0.05 ? 0 : sOut * 0.5; m.castShadow = true; og.add(m); }
+    }
+    return;
+  }
+  const zi = zI - sOut * 0.04;
+  if (kind === 'jalousie') {
+    const hc = Math.max(0.06, amt * h), n = Math.min(60, Math.max(2, Math.round(hc / 0.04))), sp = hc / n, mat = shadeMat(kind, col);
+    for (let i = 0; i < n; i++) { const y = top - sp * (i + 0.5); if (y > viewH) continue; const m = new THREE.Mesh(new THREE.BoxGeometry(W, 0.003, 0.045), mat); m.position.set(cx, y, zi); m.rotation.x = -sOut * 0.45; og.add(m); }
+    box(plainMat(col, { roughness: 0.6 }), cx, top + 0.02, zi, W + 0.02, 0.04, 0.05);
+  } else if (kind === 'plissee') {
+    const hc = Math.max(0.05, amt * h), y0 = top - hc, hv = Math.min(hc, viewH - y0); if (hv <= 0) return;
+    const g = scaleUV(new THREE.PlaneGeometry(W - 0.02, hv), 1, hv / 0.04); const m = new THREE.Mesh(g, shadeMat(kind, col)); m.position.set(cx, y0 + hv / 2, zi); og.add(m);
+    box(plainMat('#d8d8d8', { roughness: 0.5 }), cx, top - 0.015, zi, W, 0.03, 0.03);
+  } else if (kind === 'vorhang') { // Stange über dem Fenster, zwei Schals bis knapp über den Boden
+    const yr = Math.min(top + 0.15, viewH - 0.01), hv = yr - 0.02, mat = shadeMat(kind, col); if (hv < 0.3) return;
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, W + 0.5, 10), plainMat('#3c3c3c', { roughness: 0.4, metalness: 0.6 })); rod.rotation.z = Math.PI / 2; rod.position.set(cx, yr, zi - sOut * 0.04); og.add(rod);
+    const pw = Math.min(W / 2 + 0.25, 0.3 + amt * W / 2);
+    for (const sg of [-1, 1]) {
+      const g = new THREE.PlaneGeometry(pw, hv, 18, 1), pa = g.attributes.position, folds = Math.max(3, Math.round(pw / 0.09));
+      for (let i = 0; i < pa.count; i++) pa.setZ(i, Math.sin(pa.getX(i) / pw * Math.PI * folds) * 0.035);
+      g.computeVertexNormals();
+      const m = new THREE.Mesh(g, mat); m.position.set(cx + sg * (W / 2 + 0.25 - pw / 2), 0.02 + hv / 2, zi - sOut * 0.08); m.castShadow = true; og.add(m);
+    }
   }
 }
 function buildItem(it, parent, active, idx = floorIdx()) {
@@ -5011,7 +5136,7 @@ function walkBlocked(x, z, ox, oz, fi) {
   for (const w of fd.walls) {
     const hit = segBlocked(x, z, ox, oz, w.a, w.b, R + T / 2); if (!hit || !hit.closer) continue;
     const s = hit.t * w.len;
-    const door = (fd.placements.get(w.key) || []).some(({ o, pos }) => o.type === 'door' && s > pos - o.width / 2 + 0.12 && s < pos + o.width / 2 - 0.12);
+    const door = (fd.placements.get(w.key) || []).some(({ o, pos }) => (o.type === 'door' || o.type === 'passage') && s > pos - o.width / 2 + 0.12 && s < pos + o.width / 2 - 0.12);
     if (!door) return true;
   }
   for (const r of fd.rails) { const hit = segBlocked(x, z, ox, oz, r.a, r.b, R + r.r); if (hit && hit.closer) return true; }
@@ -5446,8 +5571,16 @@ function renderWallProps(box, s) {
       <button class="btn small" id="p-apply">${roomId ? `Auf alle Wände von „${esc(roomName(roomId))}“` : 'Auf alle Außenseiten'}</button>
     </div>
     <div class="field" style="margin-top:12px"><label>Türen & Fenster in dieser Wand</label><div class="list" id="p-openings"></div></div>
-    ${w.L && w.R ? `<button class="btn small" id="p-open" style="margin-top:4px">Wand herausnehmen (offener Übergang)</button>` : ''}`;
+    ${w.L && w.R ? `<div class="btnrow" style="margin-top:4px"><button class="btn small" id="p-pass">In Durchgang umwandeln</button><button class="btn small" id="p-open">Wand herausnehmen</button></div>
+    <p class="hint" style="margin-top:2px">Durchgang: offen mit Rahmen, Form (eckig, rund, schräg …) und Höhe einstellbar. Herausnehmen: ganz offen, ohne Wand.</p>` : ''}`;
   bindText($('#p-name'), v => { setWallName(f, w, v); });
+  $('#p-pass')?.addEventListener('click', () => {
+    if (w.len < 0.3 + 2 * OPEN_GAP + 0.1) { toast('Die Wand ist zu kurz für einen Durchgang.', 'error'); return; }
+    checkpoint(); f.openings = f.openings.filter(o => !(ops.some(p => p.o === o)));
+    const width = r3(Math.max(0.6, w.len - 2 * Math.max(OPEN_GAP, 0.15))), m = w.len / 2;
+    const o = normOpening({ id: uid(), type: 'passage', name: 'Durchgang', x: r3(w.a[0] + w.u[0] * m), y: r3(w.a[1] + w.u[1] * m), dir: [...w.u], width: Math.min(width, w.len - 2 * OPEN_GAP), height: r3(Math.min(2.2, f.wallHeight - 0.2)), shape: 'rect', frame: 'weiss' });
+    f.openings.push(o); T3.sel = { kind: 'opening', id: o.id }; rebuildAfterEdit(); toast('Durchgang angelegt – Form, Rahmen und Höhe rechts einstellen.');
+  });
   $('#p-open')?.addEventListener('click', () => {
     checkpoint(); setWallOpen(f, w, true); f.openings = f.openings.filter(o => !(ops.some(p => p.o === o)));
     T3.sel = null; rebuildAfterEdit(); toast('Wand herausgenommen. Wieder einsetzen: Boden des Raums antippen → „Wände zu Nachbarräumen“.');
@@ -5471,7 +5604,7 @@ function renderWallProps(box, s) {
   if (!ops.length) ol.innerHTML = '<p class="hint" style="margin:0">Keine. Wähle das Werkzeug „Tür“ oder „Fenster“.</p>';
   for (const { o } of ops) {
     const it = document.createElement('div'); it.className = 'item';
-    it.innerHTML = `<span class="name">${esc(o.name)}</span><span class="meta">${o.type === 'door' ? 'Tür' : 'Fenster'} · ${Math.round(o.width * 100)} cm</span>`;
+    it.innerHTML = `<span class="name">${esc(o.name)}</span><span class="meta">${o.type === 'passage' ? `Durchgang (${PASS_SHAPES[o.shape]})` : OPEN_NAMES[o.type]} · ${Math.round(o.width * 100)} cm</span>`;
     it.addEventListener('click', () => setSel({ kind: 'opening', id: o.id }));
     ol.append(it);
   }
@@ -5499,27 +5632,42 @@ function renderOpeningProps(box, s) {
   const o = openingById(s.id), pl = T3.placementOf.get(s.id);
   if (!o || !pl) { box.innerHTML = ''; return; }
   const w = pl.w, list = T3.placements.get(w.key) || [];
-  const isDoor = o.type === 'door', cm = v => Math.round(v * 100);
+  const isDoor = o.type === 'door', isPass = o.type === 'passage', cm = v => Math.round(v * 100);
   const swingSide = dot2(o.face, w.nL) >= 0 ? 'L' : 'R';
-  const H = F().wallHeight, presets = isDoor
+  const opt = (obj, v) => Object.entries(obj).map(([k, n]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${esc(Array.isArray(n) ? n[0] : n)}</option>`).join('');
+  const H = F().wallHeight, presets = isPass
+    ? [['tuer', 'Türbreite', { width: 0.9, height: Math.min(2.1, H - 0.05) }], ['breit', 'Breit', { width: Math.min(1.6, w.len - 2 * OPEN_GAP), height: Math.min(2.2, H - 0.05) }], ['hoch', 'Raumhoch', { height: H - 0.03 }]]
+    : isDoor
     ? [['std', 'Zimmertür', { width: 0.9, height: Math.min(2.1, H - 0.05), glass: false }], ['haus', 'Haustür', { width: 1.1, height: Math.min(2.2, H - 0.05), glass: false }], ['laden', 'Ladentür (Glas)', { width: 1.2, height: Math.min(2.3, H - 0.05), glass: true }]]
     : [['std', 'Fenster', { width: 1.2, sill: 0.9, height: Math.max(0.4, Math.min(1.25, H - 1.05)) }], ['tief', 'Bodentief', { width: 1.2, sill: 0, height: Math.max(0.5, H - 0.4) }], ['schau', 'Schaufenster', { width: Math.max(2.4, o.width), sill: 0.3, height: Math.max(0.5, H - 0.6) }]];
-  box.innerHTML = `<h3>${isDoor ? (o.glass ? 'Ladentür' : 'Tür') : 'Fenster'}</h3>
+  const extra = isPass ? `
+    <div class="field"><label>Art</label><div class="seg" id="p-kind"><button data-v="door">Tür</button><button data-v="passage" class="active">Durchgang</button></div></div>
+    <div class="grid2"><div class="field"><label for="p-shape">Form</label><select id="p-shape">${opt(PASS_SHAPES, o.shape)}</select></div>
+    <div class="field"><label for="p-frame">Rahmen</label><select id="p-frame">${opt(PASS_FRAMES, o.frame)}</select></div>
+    ${o.shape === 'segment' || o.shape === 'chamfer' ? `<div class="field"><label>${o.shape === 'segment' ? 'Bogenhöhe' : 'Schräge, Breite'} (cm)</label><input type="number" id="p-rise" value="${cm(o.rise)}" min="5" max="200" step="5"></div>` : ''}
+    ${o.shape === 'chamfer' ? `<div class="field"><label>Winkel (°)</label><input type="number" id="p-angle" value="${Math.round(o.angle)}" min="10" max="80" step="5"></div>` : ''}</div>`
+    : isDoor ? `<div class="field"><label>Art</label><div class="seg" id="p-kind"><button data-v="door" class="active">Tür</button><button data-v="passage">Durchgang</button></div></div>`
+    : `<div class="grid2"><div class="field"><label for="p-style">Fensterart</label><select id="p-style">${opt(WIN_STYLES, o.style)}</select></div>
+    <div class="field"><label for="p-fcol">Rahmen</label><select id="p-fcol">${opt(WIN_FRAMES, o.fcol)}</select></div></div>
+    <div class="field"><label for="p-shade">Sonnenschutz</label><select id="p-shade">${opt(SHADES, o.shade)}</select></div>
+    ${o.shade !== 'none' ? `<div class="field"><label>${o.shade === 'vorhang' ? 'Zugezogen' : 'Geschlossen'} <span class="thin" id="p-amt-out">${Math.round(o.shadeAmt * 100)} %</span></label><div class="valrow"><input type="range" id="p-amt" min="0" max="100" step="5" value="${Math.round(o.shadeAmt * 100)}"><input type="color" id="p-scol" value="${o.shadeCol || SHADE_COLS[o.shade]}" title="Farbe"></div></div>` : ''}`;
+  box.innerHTML = `<h3>${isPass ? 'Durchgang' : isDoor ? (o.glass ? 'Ladentür' : 'Tür') : 'Fenster'}</h3>
     <div class="field"><label>Vorlage</label><div class="seg" id="p-preset">${presets.map(([k, n]) => `<button data-k="${k}">${n}</button>`).join('')}</div></div>
     <div class="field"><label for="p-name">Name</label><input type="text" id="p-name" value="${esc(o.name)}"></div>
     <div class="grid2">
       <div class="field"><label>Breite (cm)</label><input type="number" id="p-w" value="${cm(o.width)}" min="30" step="5"></div>
       <div class="field"><label>Höhe (cm)</label><input type="number" id="p-h" value="${cm(o.height)}" min="30" step="5"></div>
-      ${isDoor ? '' : `<div class="field"><label>Brüstung (cm)</label><input type="number" id="p-sill" value="${cm(o.sill)}" min="0" step="5"></div>`}
+      ${o.type !== 'window' ? '' : `<div class="field"><label>Brüstung (cm)</label><input type="number" id="p-sill" value="${cm(o.sill)}" min="0" step="5"></div>`}
       <div class="field"><label>Position (cm)</label><input type="number" id="p-pos" value="${cm(pl.pos)}" step="5"></div>
     </div>
     <p class="hint" style="margin-top:-4px">Position = Mitte, gemessen vom Wandanfang (Wand ${fmtM(w.len)}). Oder einfach in der Ansicht ziehen.</p>
+    ${extra}
     ${isDoor ? `<div class="kv" style="margin-top:6px"><span>Öffnet in</span><b>${esc(sideName(w, swingSide))}</b></div>
     <div class="btnrow" style="margin-top:8px"><button class="btn small" id="p-flip">Öffnungsseite wechseln</button><button class="btn small" id="p-hinge">Anschlag wechseln</button></div>
     <label class="check" style="margin-top:10px"><input type="checkbox" id="p-open" ${o.open ? 'checked' : ''}> Tür offen</label>` : ''}
     <div class="btnrow" style="margin-top:12px">
       <button class="btn small" id="p-wall">Zur Wand</button>
-      <button class="btn small danger" id="p-del">${isDoor ? 'Tür' : 'Fenster'} entfernen</button>
+      <button class="btn small danger" id="p-del">${OPEN_NAMES[o.type]} entfernen</button>
     </div>`;
   bindText($('#p-name'), v => { o.name = v; });
   const numField = (id, prop) => {
@@ -5552,6 +5700,22 @@ function renderOpeningProps(box, s) {
   }
   $('#p-wall').addEventListener('click', () => setSel({ kind: 'wall', key: w.key, side: swingSide }));
   $('#p-del').addEventListener('click', () => deleteOpening(o.id));
+  const set = (k, v) => { checkpoint(); o[k] = v; Object.assign(o, normOpening(o)); rebuildAfterEdit(); };
+  box.querySelectorAll('#p-kind button').forEach(b => b.addEventListener('click', () => {
+    if (b.dataset.v === o.type) return; checkpoint();
+    const rename = o.name === OPEN_NAMES[o.type] || /^(Tür|Durchgang)( \d+)?$/.test(o.name);
+    o.type = b.dataset.v; if (o.type === 'passage') Object.assign(o, { shape: o.shape || 'rect', frame: o.frame || 'weiss' }); Object.assign(o, normOpening(o));
+    if (rename) o.name = OPEN_NAMES[o.type]; rebuildAfterEdit();
+  }));
+  $('#p-shape')?.addEventListener('change', e => set('shape', e.target.value));
+  $('#p-frame')?.addEventListener('change', e => set('frame', e.target.value));
+  $('#p-style')?.addEventListener('change', e => set('style', e.target.value));
+  $('#p-fcol')?.addEventListener('change', e => set('fcol', e.target.value));
+  $('#p-shade')?.addEventListener('change', e => { checkpoint(); o.shade = e.target.value; o.shadeAmt = SHADE_AMT[o.shade] ?? 0.3; o.shadeCol = null; rebuildAfterEdit(); });
+  $('#p-amt')?.addEventListener('input', e => { $('#p-amt-out').textContent = e.target.value + ' %'; });
+  $('#p-amt')?.addEventListener('change', e => set('shadeAmt', +e.target.value / 100));
+  $('#p-scol')?.addEventListener('change', e => set('shadeCol', e.target.value));
+  for (const [id, k, f] of [['#p-rise', 'rise', 100], ['#p-angle', 'angle', 1]]) $(id)?.addEventListener('change', e => { const v = parseFloat(String(e.target.value).replace(',', '.')); if (isFinite(v)) set(k, v / f); else renderProps(); });
 }
 function renderItemProps(box, s) {
   const it = itemById(s.id); if (!it) { box.innerHTML = ''; return; }
