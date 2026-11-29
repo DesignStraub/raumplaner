@@ -143,6 +143,7 @@ canvas#plan{position:absolute;inset:0;width:100%;height:100%;display:block;touch
 #toast.show{opacity:1;transform:translateX(-50%)}
 #toast.error{background:rgba(255,59,48,.92)}
 .mobilebar{display:none}
+@media (min-width: 821px){.drawpop,.selchip{display:none !important}}
 .backdrop{display:none}
 
 /* ---------- Handy / schmale Bildschirme ---------- */
@@ -165,12 +166,22 @@ canvas#plan{position:absolute;inset:0;width:100%;height:100%;display:block;touch
   .sheet-head .btn{background:none;color:var(--accent);font-weight:600;font-size:15px;padding:4px 0}
   .backdrop{display:block;position:fixed;inset:0;background:rgba(0,0,0,.2);z-index:34;opacity:0;pointer-events:none;transition:opacity .25s}
   .backdrop.show{opacity:1;pointer-events:auto}
+  #project-name{text-overflow:ellipsis}
   .mobilebar{display:flex;position:absolute;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));gap:2px;background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-radius:22px;padding:5px;box-shadow:0 6px 30px rgba(0,0,0,.14);z-index:6}
   .mobilebar button{font:inherit;flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:none;padding:6px 0;border-radius:16px;font-size:10px;font-weight:500;color:var(--text);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .mobilebar button svg{width:22px;height:22px}
   .mobilebar button.active{color:var(--accent);background:var(--accent-weak)}
   .mobilebar button.cta{background:var(--accent);color:#fff}
   .mobilebar .sep{flex:none;width:.5px;background:var(--sep);margin:6px 1px}
+  .mobilebar .chev{font-size:9px;opacity:.6;margin-left:1px}
+  .drawpop{display:grid;position:absolute;left:8px;right:8px;bottom:calc(80px + env(safe-area-inset-bottom));grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-radius:20px;padding:8px;box-shadow:0 6px 30px rgba(0,0,0,.16);z-index:7}
+  .drawpop[hidden]{display:none}
+  .drawpop button{font:inherit;display:flex;flex-direction:column;align-items:center;gap:3px;border:0;background:none;padding:9px 0;border-radius:14px;font-size:11px;font-weight:500;color:var(--text);cursor:pointer}
+  .drawpop button svg{width:24px;height:24px}.drawpop button.active{color:var(--accent);background:var(--accent-weak)}
+  .selchip{display:flex;position:absolute;left:50%;transform:translateX(-50%);bottom:calc(80px + env(safe-area-inset-bottom));max-width:calc(100% - 24px);align-items:center;gap:10px;background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-radius:980px;padding:6px 6px 6px 16px;box-shadow:0 6px 24px rgba(0,0,0,.14);z-index:6;font-size:14px}
+  .selchip[hidden]{display:none}
+  .selchip b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.selchip .thin{white-space:nowrap}
+  .selchip button{font:inherit;flex:none;border:0;border-radius:980px;padding:8px 14px;background:var(--accent);color:#fff;font-weight:600;font-size:14px;cursor:pointer}
   .mobilebar.scroll{overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.mobilebar.scroll::-webkit-scrollbar{display:none}
   .mobilebar.scroll button{flex:0 0 56px}.mobilebar.scroll button.cta{position:sticky;right:0}
   .statusbar{top:8px;bottom:auto;left:8px;right:8px;font-size:11.5px;max-width:none;text-align:center}
@@ -183,6 +194,7 @@ canvas#plan{position:absolute;inset:0;width:100%;height:100%;display:block;touch
   .hide-mobile,#tools2d{display:none}
   #panel-3d{max-height:58vh}
   #toast{bottom:calc(94px + env(safe-area-inset-bottom))}
+  body:has(#view-plan:not([hidden]) #m-selchip:not([hidden])) #toast{bottom:calc(140px + env(safe-area-inset-bottom))}
   body:has(#draftbar:not([hidden])) #toast{bottom:calc(180px + env(safe-area-inset-bottom))}
 }
 .floorbar{position:absolute;top:12px;right:12px;display:flex;flex-direction:column;gap:2px;background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-radius:12px;padding:4px;box-shadow:var(--shadow);z-index:5;max-width:160px}
@@ -438,6 +450,8 @@ body.booting>header,body.booting>main{animation:appIn 1.25s cubic-bezier(.2,.8,.
         <button class="btn" id="zoom-out" aria-label="Herauszoomen">−</button>
         <button class="btn" id="zoom-fit" aria-label="Alles zeigen" title="Alles zeigen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
       </div>
+      <div class="drawpop" id="m-drawpop" hidden></div>
+      <div class="selchip" id="m-selchip" hidden></div>
       <div class="mobilebar" id="plan-mobilebar"></div>
     </div>
 
@@ -2283,7 +2297,9 @@ function renderSitePanels() {
     <p class="hint">${g.type === 'shed' ? 'Ziehen zum Verschieben, Ecken ziehen zum Ändern der Größe. „Vorne“ ist bei Drehung 0° die untere Seite im Plan. In 3D siehst du es im Garten.' : d.kind === 'line' ? 'Punkte ziehen zum Verlegen. Doppelklick auf den Weg fügt einen Punkt ein, auf einen Punkt löscht ihn.' : d.kind === 'rect' ? 'Ziehen zum Verschieben, Ecken ziehen zum Ändern der Größe.' : 'Ziehen zum Verschieben.'}</p>
     ${g.type === 'shed' ? `<div class="btnrow"><button class="btn small primary" id="g-furnish">Innen einrichten</button>${shedCellar(g) ? '' : '<button class="btn small" id="g-link">Gang zum Keller</button>'}</div>` : ''}
     <div class="btnrow"><button class="btn small" id="g-dup">Duplizieren</button><button class="btn small danger" id="g-del">Löschen</button></div>`;
-  const bindNum = (id, set) => { const el = $('#' + id); if (!el) return; el.addEventListener('change', () => { const v = parseFloat(String(el.value).replace(',', '.')); if (!isFinite(v)) { renderPlanPanels(); return; } checkpoint(); const carry = shedCarry(g); set(v); Object.assign(g, normGarden(g)); shedPlace(g, carry); gardenChanged(); }); };
+  const bindNum = (id, set) => { const el = $('#' + id); if (!el) return; el.addEventListener('change', () => { const v = parseFloat(String(el.value).replace(',', '.')); if (!isFinite(v)) { renderPlanPanels(); return; } const before = snapshot(), carry = shedCarry(g), link = g.type === 'shed' ? shedLink(g) : null; set(v); Object.assign(g, normGarden(g)); shedPlace(g, carry);
+    if (link && !relinkShedCellar(link)) { restoreSnapshot(before); toast('So lässt sich der Kellergang nicht führen – Änderung zurückgenommen.', 'error'); renderPlanPanels(); return; }
+    pushUndo(before); gardenChanged(); if (link) { T3.envKey = ''; build3D(); } }); };
   bindNum('g-width', v => { g.width = v; }); bindNum('g-w', v => { g.w = v; }); bindNum('g-d', v => { g.d = v; }); bindNum('g-h', v => { g.h = v; });
   bindNum('g-rot', v => { g.rot = v * Math.PI / 180; }); bindNum('g-size', v => { g.size = v; });
   $('#g-mat')?.addEventListener('change', e => { checkpoint(); g.mat = e.target.value; gardenChanged(); });
@@ -2514,6 +2530,7 @@ function endPointer(e, cancelled) {
   }
   if (['gvert', 'gresize', 'gmove', 'plotv', 'lvert'].includes(a.type) && a.moved) {
     if (a.type === 'plotv' && !isSimple(state.world.plot)) { restoreSnapshot(a.before); toast('Die Grundstücksgrenze darf sich nicht kreuzen.', 'error'); }
+    else if (a.link && !relinkShedCellar(a.link)) { restoreSnapshot(a.before); toast('Dorthin lässt sich der Kellergang nicht führen – das Gartenhaus bleibt, wo es war.', 'error'); }
     else pushUndo(a.before);
     scheduleSave(); renderPlanPanels(); requestPlanDraw(); return;
   }
@@ -2574,10 +2591,10 @@ function siteDown(sx, sy, wx, wy, e) {
     if (sel) {
       const d = GARDEN_TYPES[sel.type];
       if (d.kind === 'line') { const i = ptHandleAt(sx, sy, sel.pts); if (i >= 0) { P.action = { type: 'gvert', g: sel, i, before: snapshot(), moved: false, sx0: sx, sy0: sy }; return; } }
-      if (d.kind === 'rect') { const i = ptHandleAt(sx, sy, rectCorners(sel)); if (i >= 0) { P.action = { type: 'gresize', g: sel, i, before: snapshot(), moved: false, sx0: sx, sy0: sy }; return; } }
+      if (d.kind === 'rect') { const i = ptHandleAt(sx, sy, rectCorners(sel)); if (i >= 0) { P.action = { type: 'gresize', g: sel, i, link: sel.type === 'shed' ? shedLink(sel) : null, before: snapshot(), moved: false, sx0: sx, sy0: sy }; return; } }
     }
     const g = gardenAt(wx, wy);
-    if (g) { if (P.gsel !== g.id) { P.gsel = g.id; P.bsel = null; renderPlanPanels(); } P.action = { type: 'gmove', g, start: [wx, wy], orig: JSON.parse(JSON.stringify(g)), carry: shedCarry(g), before: snapshot(), moved: false, sx0: sx, sy0: sy }; requestPlanDraw(); return; }
+    if (g) { if (P.gsel !== g.id) { P.gsel = g.id; P.bsel = null; renderPlanPanels(); } P.action = { type: 'gmove', g, start: [wx, wy], orig: JSON.parse(JSON.stringify(g)), carry: shedCarry(g), link: g.type === 'shed' ? shedLink(g) : null, before: snapshot(), moved: false, sx0: sx, sy0: sy }; requestPlanDraw(); return; }
     if (!P.gsel && !P.bsel) { const i = ptHandleAt(sx, sy, plotPoly()); if (i >= 0) { const before = snapshot(); ensurePlot(); P.action = { type: 'plotv', i, before, moved: false, sx0: sx, sy0: sy }; return; } }
     const b = buildingAt(wx, wy);
     if (b) { const id = b.nodes[0].r.id; if (!P.bsel || !b.ids.has(P.bsel)) { P.bsel = id; P.gsel = null; renderPlanPanels(); requestPlanDraw(); } startBuildingMove(b, wx, wy, sx, sy); return; }
@@ -2646,7 +2663,7 @@ cv.addEventListener('wheel', e => { e.preventDefault(); const [sx, sy] = evPos(e
 
 function setPlanTool(t) {
   P.tool = t; P.draft = []; P.action = null; updateDraftBar();
-  document.querySelectorAll('[data-tool2d]').forEach(b => b.classList.toggle('active', b.dataset.tool2d === t));
+  document.querySelectorAll('[data-tool2d]').forEach(b => b.classList.toggle('active', b.dataset.tool2d === t)); renderMobilePlanBar();
   $('#tool-hint').textContent = P.layer === 'site' && t === 'select' ? TOOL_HINTS.siteSelect : TOOL_HINTS[t];
   cv.style.cursor = t === 'select' ? 'default' : 'crosshair';
   updateStatus(); requestPlanDraw();
@@ -2810,6 +2827,7 @@ function setActiveFloor(id, force) {
   }
 }
 function renderPlanPanels() {
+  updateSelChip();
   if (P.layer === 'site') { renderSitePanels(); const any = state.floors.some(f => f.rooms.length); $('#go3d').disabled = !any; $('#tab-3d').disabled = !any; return; }
   if (P.lsel && !lineById(P.lsel)) P.lsel = null;
   if (P.balsel && !balconyById(P.balsel)) P.balsel = null;
@@ -4948,7 +4966,7 @@ function shedFreeSpot(el) {
   for (let r = 0.4; r < Math.max(hw, hd) + 0.4; r += 0.4) for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6, lx = clamp(Math.cos(a) * r, -hw, hw), lz = clamp(Math.sin(a) * r, -hd, hd), p = shedToW(el, lx, lz); if (free(...p)) return p; }
   return c;
 }
-function editShed(id) { setMode('plan'); setLayer('site'); setPlanTool('select'); P.gsel = id; P.bsel = null; renderPlanPanels(); requestPlanDraw(); if (isMobile()) openSheet('plan-right'); }
+function editShed(id) { setMode('plan'); setLayer('site'); setPlanTool('select'); P.gsel = id; P.bsel = null; renderPlanPanels(); requestPlanDraw(); if (isMobile()) openSelSheet(); }
 // Gartenhaus zum Einrichten öffnen: Erdgeschoss, ohne Dach, Kamera schräg von oben hinein
 function furnishShed(id) {
   const el = shedById(id); if (!el) return;
@@ -5014,21 +5032,50 @@ function corridorPlan(polys, S, sc) {
   if (best?.swap) { best.legs = best.legs.map(sr); best.doors = best.doors.map(([p, d]) => [sw(p), sw(d)]); best.open = best.open.map(([a, b]) => [sw(a), sw(b)]); }
   return best;
 }
-function connectShedCellar(el) {
-  const gf = groundFloor();
-  if (!gf.rooms.length) { toast('Zeichne zuerst das Haus.', 'error'); return; }
-  if (shedCellar(el)) { toast('Dieses Gartenhaus hat schon einen Keller.'); return; }
+// Bestehenden Gang eines Gartenhauses finden (vor dem Verschieben): Kellerraum, Gang-Räume, Türen, offene Übergänge, Treppe, Möbel
+function shedLink(el) {
+  const sRoom = shedCellar(el); if (!sRoom) return null;
+  const cel = state.floors[0], T = state.wallThickness, legs = [];
+  let front = [sRoom];
+  while (front.length) { const nx = cel.rooms.filter(r => /^Gang( \d+)?$/.test(r.name) && !legs.includes(r) && front.some(f => roomsTouch(f, r))); legs.push(...nx); front = nx; }
+  const rs = [sRoom, ...legs], onEdge = (q, r) => r.points.some((a, i) => distToSeg(q, a, r.points[(i + 1) % r.points.length]) < T);
+  const stairs = shedStairs(el);
+  return { el, sRoom, legs, doors: cel.openings.filter(o => o.name === 'Kellertür' && rs.some(r => onEdge([o.x, o.y], r))),
+    open: (cel.openWalls || []).filter(e => { const m = [(e.a[0] + e.b[0]) / 2, (e.a[1] + e.b[1]) / 2]; return rs.filter(r => onEdge(m, r)).length >= 2 && legs.some(r => onEdge(m, r)); }),
+    stairs, items: cel.items.filter(it => !stairs.includes(it) && pointInPoly([it.x, it.y], sRoom.points)).map(it => { const [lx, lz] = shedToL(el, it.x, it.y); return { it, lx, lz, dr: it.rot - el.rot }; }) };
+}
+// Nach dem Verschieben/Drehen: alten Gang entfernen und neu führen. Klappt das nicht → false (Aufrufer nimmt die Änderung zurück)
+function relinkShedCellar(link) {
+  if (!link) return true;
+  const cel = state.floors[0], { el, sRoom, legs } = link, legSpec = legs[0] ? { floor: legs[0].floor, wallSpec: legs[0].wallSpec } : null;
+  cel.rooms = cel.rooms.filter(r => r !== sRoom && !legs.includes(r));
+  cel.openings = cel.openings.filter(o => !link.doors.includes(o));
+  cel.openWalls = (cel.openWalls || []).filter(e => !link.open.includes(e));
+  cel.items = cel.items.filter(it => !link.stairs.includes(it) && !link.items.some(c => c.it === it));
+  const res = connectShedCellar(el, { quiet: true });
+  if (!res) return false;
+  Object.assign(res.sRoom, { name: sRoom.name, floor: sRoom.floor, wallSpec: sRoom.wallSpec });
+  if (legSpec) res.legs.forEach(r => Object.assign(r, legSpec));
+  if (res.stair && link.stairs[0]) { const o = link.stairs[0]; Object.assign(res.stair, { name: o.name, color: o.color }); }
+  const hw = el.w / 2 - 0.4, hd = el.d / 2 - 0.4, TAU = Math.PI * 2;
+  for (const c of link.items) { const [x, z] = shedToW(el, clamp(c.lx, -hw, hw), clamp(c.lz, -hd, hd)); Object.assign(c.it, { x: r3(x), y: r3(z), rot: r3(((c.dr + el.rot) % TAU + TAU) % TAU) }); cel.items.push(c.it); }
+  return true;
+}
+function connectShedCellar(el, { quiet = false } = {}) {
+  const gf = groundFloor(), fail = (m, kind = 'error') => { if (!quiet) toast(m, kind); return null; };
+  if (!gf.rooms.length) return fail('Zeichne zuerst das Haus.');
+  if (shedCellar(el)) return fail('Dieses Gartenhaus hat schon einen Keller.', 'info');
   const house = hasCellar() && state.floors[0].rooms.length ? state.floors[0].rooms : gf.rooms;
   const a = mainAngle(house.flatMap(r => r.points.map((q, i) => [q, r.points[(i + 1) % r.points.length]])));
   const rot = (p, g) => [p[0] * Math.cos(g) - p[1] * Math.sin(g), p[0] * Math.sin(g) + p[1] * Math.cos(g)], toF = p => rot(p, -a), toW = p => rot(p, a).map(r3);
   // Kellerraum unter dem Gartenhaus, achsparallel zum Haus
   const k = (el.rot - a) / (Math.PI / 2), al = Math.abs(k - Math.round(k)) < 0.03, swp = al && Math.abs(Math.round(k)) % 2 === 1;
   const hx = al ? (swp ? el.d : el.w) / 2 - 0.15 : Math.min(el.w, el.d) * 0.35 - 0.15, hz = al ? (swp ? el.w : el.d) / 2 - 0.15 : hx;
-  if (Math.min(hx, hz) < 0.6) { toast('Das Gartenhaus ist zu klein für einen Keller (mindestens 1,8 × 1,8 m).', 'error'); return; }
+  if (Math.min(hx, hz) < 0.6) return fail('Das Gartenhaus ist zu klein für einen Keller (mindestens 1,8 × 1,8 m).');
   const sc = toF([el.x, el.y]), S = [sc[0] - hx, sc[0] + hx, sc[1] - hz, sc[1] + hz];
   const plan = corridorPlan(house.map(r => r.points.map(toF)), S, sc);
-  if (!plan) { toast('Ich finde keinen geraden Weg vom Hauskeller zum Gartenhaus. Verschiebe das Gartenhaus etwas oder zeichne den Gang selbst auf der Kellerebene.', 'error'); return; }
-  checkpoint();
+  if (!plan) return fail('Ich finde keinen geraden Weg vom Hauskeller zum Gartenhaus. Verschiebe das Gartenhaus etwas oder zeichne den Gang selbst auf der Kellerebene.');
+  if (!quiet) checkpoint();
   if (!hasCellar()) {
     const c = newFloor('Keller', 2.3); c.cellar = true; c.exterior = { tex: 'beton', color: WALL_TEX.beton.color };
     c.rooms = gf.rooms.map((r, i) => ({ id: uid(), name: gf.rooms.length > 1 ? `Kellerraum ${i + 1}` : 'Keller', points: r.points.map(q => [...q]), floor: { tex: 'beton', color: FLOOR_TEX.beton.color }, wallSpec: null }));
@@ -5037,7 +5084,8 @@ function connectShedCellar(el) {
   const cel = state.floors[0], conc = { tex: 'beton', color: FLOOR_TEX.beton.color };
   const rectPts = r => [[r[0], r[2]], [r[1], r[2]], [r[1], r[3]], [r[0], r[3]]].map(toW);
   const sRoom = { id: uid(), name: `Keller ${shedName(el)}`, points: rectPts(S), floor: conc, wallSpec: null };
-  cel.rooms.push(sRoom, ...plan.legs.map((l, i) => ({ id: uid(), name: plan.legs.length > 1 ? `Gang ${i + 1}` : 'Gang', points: rectPts(l), floor: conc, wallSpec: null })));
+  const legRooms = plan.legs.map((l, i) => ({ id: uid(), name: plan.legs.length > 1 ? `Gang ${i + 1}` : 'Gang', points: rectPts(l), floor: conc, wallSpec: null }));
+  cel.rooms.push(sRoom, ...legRooms); let stair = null;
   for (const [p, d] of plan.doors) { const q = toW(p); cel.openings.push(normOpening({ id: uid(), type: 'door', name: 'Kellertür', x: q[0], y: q[1], dir: rot(d, a), width: 0.9, height: 2.0 })); }
   for (const [p, q] of plan.open) cel.openWalls.push({ a: toW(p), b: toW(q), name: '' });
   // Treppe im Gartenhauskeller: längs, oberes Ende zur Gartenhaustür, seitlich weg von der Kellertür
@@ -5050,9 +5098,10 @@ function connectShedCellar(el) {
     if (onLong) ctr[cross] += (sdoor[cross] > sc[cross] ? -1 : 1) * Math.max(0, Wd / 2 - sw2 / 2 - 0.05);
     const top = (fd[along] - sc[along]) >= 0 ? 1 : -1;
     const r0 = along ? (top > 0 ? a + Math.PI : a) : (top > 0 ? a + Math.PI / 2 : a - Math.PI / 2), w = toW(ctr);
-    cel.items.push(normItem({ id: uid(), type: 'treppe', name: 'Kellertreppe', x: w[0], y: w[1], rot: r3(((r0 % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)), w: r3(sw2), d: r3(sd) }));
+    cel.items.push(stair = normItem({ id: uid(), type: 'treppe', name: 'Kellertreppe', x: w[0], y: w[1], rot: r3(((r0 % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)), w: r3(sw2), d: r3(sd) }));
   }
   const len = plan.legs.reduce((t, l) => t + Math.max(l[1] - l[0], l[3] - l[2]), 0);
+  if (quiet) return { sRoom, legs: legRooms, stair, len };
   scheduleSave(); T3.envKey = ''; T3.sel = null;
   if (mode !== '3d') setMode('3d');
   setActiveFloor(cel.id, true); renderHouse();
@@ -5856,6 +5905,7 @@ const ICONS = {
   window: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="1"/><path d="M12 4v16M4 12h16"/></svg>',
   furniture: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 18v-6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v6M4 15h16M6 18v2M18 18v2M7 10V7a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v3"/></svg>',
   walk: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="4" r="2"/><path d="M9 21l2-6 3 3v3M7 12l3-4 4 1 2 4 3 1M11 15l1-5"/></svg>',
+  pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg>',
   gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>',
   list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>',
   cube: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 22V12M21 7l-9 5-9-5"/></svg>',
@@ -5881,13 +5931,44 @@ function renderPlanTools() {
   const t2 = PLAN_TOOLS[P.layer];
   $('#tools2d').className = 'toolgrid' + (t2.length > 6 ? ' four' : '');
   $('#tools2d').innerHTML = t2.map(([k, n, key]) => `<button class="tool" data-tool2d="${k}" title="${n} (${key})">${ICONS[k]}${n}</button>`).join('');
-  $('#plan-mobilebar').classList.toggle('scroll', t2.length > 4);
-  $('#plan-mobilebar').innerHTML = t2.map(([k, n]) => `<button data-tool2d="${k}">${ICONS[k]}${k === 'select' ? 'Wählen' : n}</button>`).join('') +
-    `<span class="sep"></span><button data-sheet="plan-left">${ICONS.gear}Optionen</button><button data-sheet="plan-right">${ICONS.list}${P.layer === 'site' ? 'Garten' : 'Räume'}</button><button class="cta" id="m-go3d">${ICONS.cube}3D</button>`;
-  document.querySelectorAll('[data-tool2d]').forEach(b => { b.classList.toggle('active', b.dataset.tool2d === P.tool); b.addEventListener('click', () => setPlanTool(b.dataset.tool2d)); });
-  $('#plan-mobilebar').querySelectorAll('[data-sheet]').forEach(b => b.addEventListener('click', () => openSheet(b.dataset.sheet)));
-  $('#m-go3d').addEventListener('click', () => setMode('3d'));
+  document.querySelectorAll('#tools2d [data-tool2d]').forEach(b => { b.classList.toggle('active', b.dataset.tool2d === P.tool); b.addEventListener('click', () => setPlanTool(b.dataset.tool2d)); });
+  renderMobilePlanBar();
 }
+// Handy: Wählen · Zeichnen (Auswahl der Zeichenwerkzeuge) · Optionen · Räume/Garten · 3D – alles ohne Scrollen sichtbar
+function renderMobilePlanBar() {
+  const t2 = PLAN_TOOLS[P.layer], draw = t2.filter(t => t[0] !== 'select'), cur = draw.find(t => t[0] === P.tool), pop = $('#m-drawpop');
+  $('#plan-mobilebar').innerHTML = `<button data-mtool="select" class="${P.tool === 'select' ? 'active' : ''}">${ICONS.select}Wählen</button>
+    <button id="m-draw" class="${cur ? 'active' : ''}" aria-haspopup="true" aria-expanded="${!pop.hidden}">${cur ? ICONS[cur[0]] : ICONS.pen}<span>${cur ? cur[1] : 'Zeichnen'}<span class="chev">▲</span></span></button>
+    <span class="sep"></span><button data-sheet="plan-left">${ICONS.gear}Optionen</button><button data-sheet="plan-right">${ICONS.list}${P.layer === 'site' ? 'Garten' : 'Räume'}</button><button class="cta" id="m-go3d">${ICONS.cube}3D</button>`;
+  pop.innerHTML = draw.map(([k, n]) => `<button data-mtool="${k}" class="${k === P.tool ? 'active' : ''}">${ICONS[k]}${n}</button>`).join('');
+  document.querySelectorAll('[data-mtool]').forEach(b => b.addEventListener('click', () => { pop.hidden = true; setPlanTool(b.dataset.mtool); }));
+  $('#m-draw').addEventListener('click', e => { e.stopPropagation(); pop.hidden = !pop.hidden; if (!pop.hidden) $('#toast').className = ''; renderMobilePlanBar(); });
+  $('#plan-mobilebar').querySelectorAll('[data-sheet]').forEach(b => b.addEventListener('click', () => { pop.hidden = true; openSheet(b.dataset.sheet); }));
+  $('#m-go3d').addEventListener('click', () => { pop.hidden = true; setMode('3d'); });
+  updateSelChip();
+}
+// Handy: Antippen wählt aus, der Chip darüber führt zu den Eigenschaften
+function updateSelChip() {
+  const chip = $('#m-selchip'); if (!chip) return;
+  let name = null, meta = '';
+  if (P.tool === 'select' && !P.draft.length) {
+    if (P.layer === 'site') {
+      const g = P.gsel && gardenById(P.gsel), b = P.bsel && buildingOf(P.bsel);
+      if (g) name = g.type === 'shed' ? shedName(g) : GARDEN_TYPES[g.type]?.name; else if (b) { name = 'Gebäude'; meta = fmtA(b.area); }
+    } else {
+      const r = P.sel && rooms().find(x => x.id === P.sel), ln = P.lsel && lineById(P.lsel), bal = P.balsel && balconyById(P.balsel);
+      if (bal) name = 'Balkon'; else if (ln) name = 'Leitung'; else if (r) { name = r.name || 'Raum'; meta = fmtA(Math.abs(polyArea(r.points))); }
+    }
+  }
+  chip.hidden = !name;
+  if (name) { chip.innerHTML = `<b>${esc(name)}</b>${meta ? `<span class="thin">${meta}</span>` : ''}<button>Bearbeiten</button>`; chip.querySelector('button').addEventListener('click', openSelSheet); }
+}
+// Blatt mit der Raumliste öffnen und gleich zum Bearbeiten der Auswahl springen
+function openSelSheet() {
+  openSheet('plan-right'); const aside = $('#plan-right'), ed = $('#room-editor');
+  requestAnimationFrame(() => { aside.scrollTop = Math.max(0, ed.offsetTop - 64); });
+}
+document.addEventListener('pointerdown', e => { const pop = $('#m-drawpop'); if (pop && !pop.hidden && !e.target.closest('#m-drawpop,#m-draw')) { pop.hidden = true; renderMobilePlanBar(); } });
 function buildToolbars() {
   renderPlanTools();
   const t3 = [['select', 'Auswählen'], ['door', 'Tür'], ['window', 'Fenster'], ['furniture', 'Möbel'], ['walk', 'Begehen']];
