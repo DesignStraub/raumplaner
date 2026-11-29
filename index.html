@@ -96,6 +96,16 @@ section.group{background:var(--card);border-radius:var(--radius);padding:14px;ma
 .dot{width:12px;height:12px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.2)}
 .item .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .item .meta{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.item .x{flex:none;width:24px;height:24px;margin:-4px -2px -4px 0;border:0;border-radius:6px;background:none;color:var(--muted);font-size:16px;line-height:1;cursor:pointer;opacity:0;transition:opacity .15s}
+.item:hover .x,.item.active .x,.item .x:focus-visible{opacity:1}
+.item .x:hover{background:rgba(255,59,48,.12);color:#ff3b30}
+.item.active .x{color:rgba(255,255,255,.85)}.item.active .x:hover{background:rgba(255,255,255,.2);color:#fff}
+@media (hover:none){.item .x{opacity:.7}}
+.item .grip{flex:none;width:22px;margin:-8px 0 -8px -4px;padding:8px 0;text-align:center;color:var(--muted);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;font-size:15px;line-height:1}
+.item.active .grip{color:rgba(255,255,255,.8)}
+.item .grip.off{cursor:default;opacity:.35}
+.list .item.dragging{background:var(--fill);color:inherit;box-shadow:0 4px 14px rgba(0,0,0,.15);position:relative;z-index:2}
+.list .item.dragging .meta,.list .item.dragging .grip{color:var(--muted)}
 .kv{display:flex;justify-content:space-between;font-size:13px;padding:6px 0;box-shadow:0 .5px 0 var(--sep)}
 .kv span{color:var(--muted)}
 .kv b{font-weight:500}
@@ -412,13 +422,13 @@ body.booting>header,body.booting>main{animation:appIn 1.25s cubic-bezier(.2,.8,.
       <section class="group" data-tab="floors">
         <h3>Ebenen</h3>
         <div class="list" id="floor-list"></div>
-        <div class="field" style="margin-top:10px"><label for="floor-name">Name dieser Ebene</label><input type="text" id="floor-name"></div>
-        <div class="field"><label for="floor-kind">Art dieser Ebene</label><select id="floor-kind"><option value="normal">Normales Stockwerk</option><option value="roof">Dachgeschoss (Dach obendrauf)</option></select><p class="hint" id="floor-kind-hint" style="margin-top:2px"></p></div>
-        <div class="grid2">
-          <div class="field"><label for="def-height">Raumhöhe (m)</label><input type="number" id="def-height" min="2" max="5" step="0.05"></div>
-          <div class="field"><label>&nbsp;</label><button class="btn small danger" id="floor-del">Ebene löschen</button></div>
-        </div>
-        <div class="btnrow"><button class="btn small" id="floor-add">+ Neue Ebene …</button><button class="btn small" id="floor-add-cellar">+ Keller</button></div>
+        <p class="hint" id="floor-list-hint" style="margin-top:4px">Oben steht das oberste Stockwerk. Am Griff ⠿ ziehen, um die Reihenfolge zu ändern.</p>
+        <div class="btnrow"><button class="btn small" id="floor-add" title="Neues Stockwerk ganz oben anlegen">+ Ebene oben …</button><button class="btn small" id="floor-add-cellar" title="Keller unter dem Haus anlegen (Grundriss vom Erdgeschoss)">+ Keller darunter</button></div>
+        <h3 style="margin-top:18px">Ausgewählte Ebene <span class="thin" id="floor-cur"></span></h3>
+        <div class="field"><label for="floor-name">Name</label><input type="text" id="floor-name"></div>
+        <div class="field"><label for="floor-kind">Art</label><select id="floor-kind"><option value="normal">Normales Stockwerk</option><option value="roof">Dachgeschoss (Dach obendrauf)</option><option value="cellar">Keller (unter der Erde)</option></select><p class="hint" id="floor-kind-hint" style="margin-top:2px"></p></div>
+        <div class="field"><label for="def-height">Raumhöhe (m)</label><input type="number" id="def-height" min="2" max="5" step="0.05"></div>
+        <div class="row" style="margin-top:6px"><button class="btn small danger" id="floor-del">Ebene löschen</button></div>
       </section>
       <section class="group" data-tab="tpl">
         <h3>Grundriss-Vorlage</h3>
@@ -1705,9 +1715,13 @@ function deleteRoom(id) {
   checkpoint();
   F().rooms = rooms().filter(x => x.id !== id);
   if (P.sel === id) P.sel = null;
+  if (T3.sel?.roomId === id) T3.sel = null;
   afterPlanChange();
-  toast(`„${r.name}“ gelöscht.`);
+  if (mode === '3d') { build3D(); renderProps(); renderRooms3d(); }
+  toast(`„${r.name}“ gelöscht (rückgängig mit dem Pfeil oben).`);
 }
+const delBtn = (what, fn) => { const b = document.createElement('button'); b.className = 'x'; b.type = 'button'; b.textContent = '×'; b.title = `${what} löschen`; b.setAttribute('aria-label', `${what} löschen`);
+  b.addEventListener('click', e => { e.stopPropagation(); fn(); }); return b; };
 function selectRoom(id) { P.sel = id; if (id) P.lsel = null; renderPlanPanels(); requestPlanDraw(); }
 
 /* ---------- Zeichnen ---------- */
@@ -2719,20 +2733,27 @@ function renderFloorUI() {
   const f = F();
   // Liste im Panel
   const list = $('#floor-list'); list.innerHTML = '';
+  const many = state.floors.length > 1;
   [...state.floors].reverse().forEach(fl => {
-    const it = document.createElement('div'); it.className = 'item' + (fl.id === f.id ? ' active' : '');
-    it.innerHTML = `<span class="name">${esc(fl.name)}</span><span class="meta">${fl.rooms.length} Räume</span>`;
+    const it = document.createElement('div'); it.className = 'item' + (fl.id === f.id ? ' active' : '') + (fl.cellar ? ' fixed' : ''); it.dataset.id = fl.id;
+    const grip = !many ? '' : fl.cellar ? '<span class="grip off" title="Der Keller bleibt ganz unten. Unter „Art“ zum normalen Stockwerk machen, dann lässt er sich verschieben.">▾</span>'
+      : '<span class="grip" title="Ziehen, um die Reihenfolge zu ändern" aria-label="Reihenfolge ändern">⠿</span>';
+    it.innerHTML = `${grip}<span class="name">${fl.roof ? '⌂ ' : ''}${esc(fl.name)}</span><span class="meta">${fl.rooms.length} ${fl.rooms.length === 1 ? 'Raum' : 'Räume'}</span>`;
     it.addEventListener('click', () => setActiveFloor(fl.id));
     list.append(it);
   });
+  bindFloorDrag(list);
+  $('#floor-list-hint').hidden = !many;
+  $('#floor-cur').textContent = f.name;
   $('#floor-name').value = f.name;
   $('#def-height').value = f.wallHeight;
-  $('#floor-del').disabled = state.floors.length < 2;
-  const isTop = f === state.floors[state.floors.length - 1];
-  $('#floor-kind').value = f.roof ? 'roof' : 'normal'; $('#floor-kind').disabled = !isTop || f.cellar;
+  $('#floor-del').disabled = !many;
+  const fi = state.floors.indexOf(f), isTop = fi === state.floors.length - 1, canCellar = fi === 0 && many && !f.roof;
+  const ks = $('#floor-kind'); ks.value = f.cellar ? 'cellar' : f.roof ? 'roof' : 'normal';
+  ks.querySelector('[value="roof"]').disabled = !isTop || f.cellar; ks.querySelector('[value="cellar"]').disabled = !canCellar && !f.cellar;
   $('#floor-add-cellar').disabled = hasCellar();
-  $('#floor-kind-hint').textContent = f.cellar ? `Keller – liegt ${fmtM(f.wallHeight + SLAB)} unter dem Gelände. Mit einer Treppe kommst du ins Erdgeschoss.` : isTop ? (f.roof ? `Auf diese Ebene kommt das Dach (${ROOF_TYPES[state.world.roof.type]}). Form und Deckung stellst du in der 3D-Ansicht unter „Haus & Umgebung“ ein.` : atticOn() ? 'Oben drauf sitzt ein Dachspeicher (Spitzboden). Einstellen kannst du ihn in der 3D-Ansicht unter „Haus & Umgebung“.' : 'Wähle „Dachgeschoss“ – oder setze in der 3D-Ansicht unter „Haus & Umgebung“ einen Dachspeicher obendrauf.')
-    : 'Nur die oberste Ebene kann das Dachgeschoss sein.';
+  $('#floor-kind-hint').textContent = f.cellar ? `Keller – liegt ${fmtM(f.wallHeight + SLAB)} unter dem Gelände. Mit einer Treppe kommst du ins Erdgeschoss.` : !isTop && fi === 0 && many ? 'Unterste Ebene – du kannst sie unter „Art“ zum Keller machen.' : isTop ? (f.roof ? `Auf diese Ebene kommt das Dach (${ROOF_TYPES[state.world.roof.type]}). Form und Deckung stellst du in der 3D-Ansicht unter „Haus & Umgebung“ ein.` : atticOn() ? 'Oben drauf sitzt ein Dachspeicher (Spitzboden). Einstellen kannst du ihn in der 3D-Ansicht unter „Haus & Umgebung“.' : 'Wähle „Dachgeschoss“ – oder setze in der 3D-Ansicht unter „Haus & Umgebung“ einen Dachspeicher obendrauf.')
+    : 'Dachgeschoss geht nur ganz oben, Keller nur ganz unten – zieh die Ebene in der Liste dorthin.';
   // Schwebende Umschalter
   for (const id of ['#floorbar-plan', '#floorbar-3d']) {
     const bar = $(id); bar.innerHTML = '<div class="fb-title">Ebenen</div>';
@@ -2768,6 +2789,47 @@ function addCellar() {
   scheduleSave(); T3.whole = false; T3.envKey = '';
   setActiveFloor(f.id, true);
   toast('Keller angelegt – Grundriss vom Erdgeschoss übernommen. Für den Weg nach oben eine Treppe aus dem Möbel-Katalog setzen.');
+}
+// Möbel im Gartenhaus gehören zum Erdgeschoss – wechselt das Erdgeschoss (Umsortieren, Keller), ziehen sie mit um
+function moveShedItems(from, to) {
+  if (!from || !to || from === to) return;
+  const mv = from.items.filter(it => shedAt(it.x, it.y, 0.05) && !from.rooms.some(r => pointInPoly([it.x, it.y], r.points)));
+  if (!mv.length) return; from.items = from.items.filter(it => !mv.includes(it)); to.items.push(...mv);
+}
+// Ebenen am Griff ziehen (Maus und Finger); der Keller bleibt unten
+function bindFloorDrag(list) {
+  list.querySelectorAll('.grip:not(.off)').forEach(g => g.addEventListener('pointerdown', e => {
+    if (e.button > 0) return; e.preventDefault(); e.stopPropagation();
+    const row = g.closest('.item'), y0 = e.clientY; let moved = false;
+    const move = ev => {
+      if (!moved && Math.abs(ev.clientY - y0) < 4) return; moved = true; row.classList.add('dragging');
+      const rows = [...list.querySelectorAll('.item:not(.fixed)')].filter(x => x !== row);
+      const before = rows.find(x => { const b = x.getBoundingClientRect(); return ev.clientY < b.top + b.height / 2; });
+      list.insertBefore(row, before || list.querySelector('.item.fixed'));
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+      row.classList.remove('dragging');
+      if (moved) reorderFloors([...list.querySelectorAll('.item')].map(x => x.dataset.id).reverse(), row.dataset.id);
+    };
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+  }));
+  list.querySelectorAll('.grip').forEach(g => g.addEventListener('click', e => e.stopPropagation()));
+}
+function reorderFloors(ids, movedId) {
+  const byId = new Map(state.floors.map(f => [f.id, f])), next = ids.map(id => byId.get(id)).filter(Boolean);
+  if (next.length !== state.floors.length || next.every((f, i) => f === state.floors[i])) { renderFloorUI(); return; }
+  if (next.some((f, i) => f.cellar && i > 0)) { renderFloorUI(); return; }
+  checkpoint();
+  const gfOld = groundFloor(), roofed = state.floors.some(f => f.roof);
+  state.floors = next;
+  if (roofed) { state.floors.forEach(f => { f.roof = false; }); const top = state.floors[state.floors.length - 1]; if (!top.cellar) top.roof = true; }
+  fixRoofFlags(state); moveShedItems(gfOld, groundFloor());
+  T3.envKey = ''; scheduleSave();
+  renderFloorUI(); renderPlanPanels(); requestPlanDraw(); updateStatus(); if (mode === '3d') build3D();
+  const m = byId.get(movedId), i = state.floors.indexOf(m), n = state.floors.length;
+  const where = i === n - 1 ? 'ganz oben' : state.floors[i - 1] ? `über „${state.floors[i - 1].name}“` : 'ganz unten';
+  toast(`„${m?.name}“ liegt jetzt ${where}.${roofed ? ' Das Dach sitzt auf der obersten Ebene.' : ''} Namen wie „Erdgeschoss“ passt du bei Bedarf unter „Name“ an.`);
 }
 // Neue Ebene: Auswahl „individuell“ (Standard: leer, nur das Treppenhaus wird übernommen) oder „als Kopie“
 function chooseNewFloor() {
@@ -2838,6 +2900,7 @@ function renderPlanPanels() {
     const it = document.createElement('div'); it.className = 'item' + (r.id === P.sel ? ' active' : ''); it.dataset.id = r.id;
     it.innerHTML = `<span class="dot" style="background:${roomColor(i)}"></span><span class="name">${esc(r.name)}</span><span class="meta">${fmtA(a)}</span>`;
     it.addEventListener('click', () => selectRoom(r.id));
+    it.append(delBtn(`„${r.name}“`, () => deleteRoom(r.id)));
     list.append(it);
   });
   if (!rooms().length) list.innerHTML = `<p class="hint">Noch keine Räume auf „${esc(F().name)}“. Lade links eine Vorlage oder zeichne mit „Rechteck“ bzw. „Vieleck“.</p>`;
@@ -2859,8 +2922,8 @@ function renderPlanPanels() {
       ${roofFrame()?.rf === F() && roofFrame().type !== 'flach' ? `<div class="kv"><span>Wohnfläche (Dachschräge)</span><b>${fmtA(roomUsable(r, F()).usable)}</b></div>` : ''}
       <div class="kv"><span>Umfang</span><b>${fmtM(per)}</b></div>
       <div class="kv"><span>Ecken</span><b>${r.points.length}</b></div>
-      ${innerWallsHTML(F(), r)}
-      <div class="row" style="margin-top:10px"><button class="btn small danger" id="room-del">Raum löschen</button></div>`;
+      <div class="row" style="margin-top:10px"><button class="btn small danger" id="room-del">Raum löschen</button></div>
+      ${innerWallsHTML(F(), r)}`;
     bindInnerWalls(ed, F(), r, () => afterPlanChange());
     bindText($('#room-name'), v => { r.name = v; }, () => {
       const it = list.querySelector(`[data-id="${r.id}"] .name`); if (it) it.textContent = r.name; requestPlanDraw();
@@ -5370,6 +5433,7 @@ function key3d(e, isDown) {
   if (e.key === 'Delete' || e.key === 'Backspace') {
     if (s?.kind === 'opening') { e.preventDefault(); deleteOpening(s.id); }
     else if (s?.kind === 'item') { e.preventDefault(); deleteItem(s.id); }
+    else if (s?.kind === 'floor') { e.preventDefault(); deleteRoom(s.roomId); }
   }
 }
 window.addEventListener('blur', () => T3.walk.keys.clear());
@@ -5403,6 +5467,7 @@ function renderRooms3d() {
     it.className = 'item' + (T3.sel?.kind === 'floor' && T3.sel.roomId === r.id ? ' active' : '');
     it.innerHTML = `<span class="dot" style="background:${roomColor(i)}"></span><span class="name">${esc(r.name)}</span><span class="meta">${fmtA(Math.abs(polyArea(r.points)))}</span>`;
     it.addEventListener('click', () => setSel({ kind: 'floor', roomId: r.id }));
+    it.append(delBtn(`„${r.name}“`, () => deleteRoom(r.id)));
     list.append(it);
   });
   if (!rooms().length) list.innerHTML = '<p class="hint">Auf dieser Ebene gibt es noch keine Räume.</p>';
@@ -5695,7 +5760,9 @@ function renderFloorProps(box, s) {
     <div class="row"><button class="btn small" id="p-reset" ${r.floor ? '' : 'disabled'}>Standard verwenden</button></div>
     <div class="field" style="margin-top:14px"><label>Alle Wände in diesem Raum ${r.wallSpec ? '' : '(Standard)'}</label><div id="p-walls"></div></div>
     <div class="btnrow"><button class="btn small" id="p-apply">Auf alle Wände anwenden</button><button class="btn small" id="p-wreset" ${r.wallSpec ? '' : 'disabled'}>Standard</button></div>
-    ${innerWallsHTML(F(), r)}`;
+    ${innerWallsHTML(F(), r)}
+    <div class="row" style="margin-top:14px"><button class="btn small danger" id="p-roomdel">Raum löschen</button></div>`;
+  $('#p-roomdel').addEventListener('click', () => deleteRoom(r.id));
   bindInnerWalls(box, F(), r, () => { rebuildAfterEdit(); requestPlanDraw(); });
   bindText($('#p-name'), v => { r.name = v; }, () => { const el = T3.labelEls.get(r.id); if (el) el.innerHTML = labelHTML(r); renderRooms3d(); });
   $('#p-floor').append(texPicker('floor', r.floor || state.defaults.floor, spec => { checkpoint(); r.floor = spec; rebuildAfterEdit(); }));
@@ -6085,9 +6152,16 @@ function initUI() {
   $('#floor-add-cellar').addEventListener('click', addCellar);
   $('#floor-del').addEventListener('click', deleteFloor);
   $('#floor-kind').addEventListener('change', e => {
-    const f = F(); if (f !== state.floors[state.floors.length - 1]) { renderFloorUI(); return; }
-    checkpoint(); f.roof = e.target.value === 'roof'; if (f.roof) state.world.roof.attic = false; scheduleSave(); renderFloorUI();
-    toast(f.roof ? `„${f.name}“ ist jetzt das Dachgeschoss – in der 3D-Ansicht unter „Ganzes Haus“ siehst du das Dach.` : 'Kein Dach mehr.');
+    const f = F(), v = e.target.value, i = state.floors.indexOf(f), top = i === state.floors.length - 1;
+    if ((v === 'roof' && (!top || f.cellar)) || (v === 'cellar' && (i !== 0 || state.floors.length < 2))) { renderFloorUI(); return; }
+    checkpoint();
+    const gfOld = groundFloor(), wasRoof = f.roof, wasCellar = f.cellar;
+    f.roof = v === 'roof'; if (f.roof) state.world.roof.attic = false;
+    f.cellar = v === 'cellar'; if (f.cellar && !wasCellar && !f.exterior) f.exterior = { tex: 'beton', color: WALL_TEX.beton.color };
+    fixRoofFlags(state); moveShedItems(gfOld, groundFloor());
+    T3.envKey = ''; scheduleSave(); renderFloorUI(); renderPlanPanels(); requestPlanDraw(); updateStatus(); if (mode === '3d') build3D();
+    toast(f.cellar ? `„${f.name}“ ist jetzt der Keller – er liegt ${fmtM(f.wallHeight + SLAB)} unter dem Gelände.` : f.roof ? `„${f.name}“ ist jetzt das Dachgeschoss – in der 3D-Ansicht unter „Ganzes Haus“ siehst du das Dach.`
+      : wasCellar ? `„${f.name}“ ist jetzt ein normales Stockwerk über der Erde.` : wasRoof ? 'Kein Dach mehr.' : `„${f.name}“ ist ein normales Stockwerk.`);
   });
   $('#def-height').addEventListener('change', e => {
     const v = parseFloat(String(e.target.value).replace(',', '.'));
