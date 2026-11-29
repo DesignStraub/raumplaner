@@ -967,16 +967,17 @@ function getMaterial(kind, spec) {
 }
 // Gelände bekommt über dem Keller ein Loch (Fragmente werden verworfen) – so sieht man in die Baugrube
 const HOLE_U = { uHoles: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) }, uHoleA: { value: new Array(16).fill(0) }, uHoleN: { value: 0 } };
-function holeShader(m) {
+function holeShader(m, U = HOLE_U, key = 'hole') {
   m.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, HOLE_U);
+    Object.assign(sh.uniforms, U);
     sh.vertexShader = 'varying vec3 vHoleW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vHoleW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = 'uniform vec4 uHoles[16];\nuniform float uHoleA[16];\nuniform int uHoleN;\nvarying vec3 vHoleW;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>',
       '#include <clipping_planes_fragment>\n  for (int i = 0; i < 16; i++) { if (i >= uHoleN) break; vec4 h = uHoles[i]; vec2 d = vHoleW.xz - h.xy; float c = cos(uHoleA[i]), s = sin(uHoleA[i]); vec2 l = vec2(d.x * c + d.y * s, -d.x * s + d.y * c); if (abs(l.x) < h.z && abs(l.y) < h.w) discard; }');
   };
-  m.customProgramCacheKey = () => 'hole';
+  m.customProgramCacheKey = () => key;
 }
 const holeMat = m => { holeShader(m); return m; };
+const EARTH_U = { uHoles: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) }, uHoleA: { value: new Array(16).fill(0) }, uHoleN: { value: 0 } };
 function updateHoles() { const hs = cellarHoles(); HOLE_U.uHoleN.value = hs.length; hs.forEach((h, i) => { HOLE_U.uHoles.value[i].set(h.cx, h.cz, h.hx, h.hz); HOLE_U.uHoleA.value[i] = h.a; }); }
 const plainMatCache = new Map();
 function plainMat(color, opts = {}) {
@@ -1286,6 +1287,7 @@ function normGarden(g) {
     out.roof = SHED_ROOFS[g.roof] ? g.roof : 'sattel'; out.rmat = SHED_ROOF[g.rmat] ? g.rmat : 'pappe';
     out.door = SHED_SIDES[g.door] ? g.door : 's'; out.win = clamp(Math.round(isFinite(+g.win) ? +g.win : 2), 0, 4); out.canopy = g.canopy !== false;
     out.name = typeof g.name === 'string' ? g.name.slice(0, 40) : '';
+    const fl = normSpec('floor', g.floor, null); if (fl) out.floor = fl;
   }
   if (d.kind === 'point') out.size = clamp(+g.size || 1, 0.4, 3);
   return out;
@@ -1345,18 +1347,29 @@ const F = () => state.floors.find(f => f.id === state.activeFloor) || state.floo
 const floorIdx = () => Math.max(0, state.floors.indexOf(F()));
 function floorBase(idx) { let b = 0; for (let i = 0; i < idx; i++) b += state.floors[i].wallHeight + SLAB; if (state.floors[0]?.cellar) b -= state.floors[0].wallHeight + SLAB; return b; }
 const hasCellar = () => !!state.floors[0]?.cellar;
-// Grundfläche des Kellers als Rechtecke (Wandaußenkante) – dort hat das Gelände ein Loch
-function cellarHoles() {
-  if (!hasCellar()) return [];
+// Grundfläche von Kellerräumen als Rechtecke (Wandaußenkante): Mitte, halbe Maße, Winkel
+function cellarRects(rs) {
   const T = state.wallThickness / 2;
-  // je Kellerraum ein (gedrehtes) Rechteck: Mitte, halbe Maße, Winkel
-  return state.floors[0].rooms.slice(0, 16).map(r => {
+  return rs.slice(0, 16).map(r => {
     const a = mainAngle(r.points.map((q, i) => [q, r.points[(i + 1) % r.points.length]])), c = Math.cos(-a), sn = Math.sin(-a);
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
     for (const q of r.points) { const x = q[0] * c - q[1] * sn, z = q[0] * sn + q[1] * c; x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z); }
     const lx = (x0 + x1) / 2, lz = (z0 + z1) / 2, cw = Math.cos(a), sw = Math.sin(a);
     return { cx: lx * cw - lz * sw, cz: lx * sw + lz * cw, hx: (x1 - x0) / 2 + T, hz: (z1 - z0) / 2 + T, a };
   });
+}
+// Kelleransicht: Rings um den Keller ist das Gelände aufgeschnitten, man sieht das Erdreich (bis zur Schnitthöhe)
+const cellarView = () => hasCellar() && !!T3.renderer && !T3.whole && !T3.walk.active && floorIdx() === 0;
+function earthRect() {
+  const b = polyBBox(state.floors[0].rooms.flatMap(r => r.points)), m = 3;
+  return { x0: b.x0 - m, x1: b.x1 + m, z0: b.z0 - m, z1: b.z1 + m };
+}
+// Löcher im Gelände: über Kellerräumen, die vom Haus oder einem Gartenhaus überdeckt sind (ein Gang unter dem Garten bleibt unter der Erde)
+function cellarHoles() {
+  if (!hasCellar() || !state.floors[0].rooms.length) return [];
+  if (cellarView()) { const e = earthRect(); return [{ cx: (e.x0 + e.x1) / 2, cz: (e.z0 + e.z1) / 2, hx: (e.x1 - e.x0) / 2, hz: (e.z1 - e.z0) / 2, a: 0 }]; }
+  const gf = groundFloor();
+  return cellarRects(state.floors[0].rooms.filter(r => { const c = interiorPoint(r.points); return gf.rooms.some(q => pointInPoly(c, q.points)) || !!shedAt(c[0], c[1]); }));
 }
 const inHoleRect = (h, x, z) => { const dx = x - h.cx, dz = z - h.cz, c = Math.cos(-h.a), s = Math.sin(-h.a); return Math.abs(dx * c - dz * s) < h.hx && Math.abs(dx * s + dz * c) < h.hz; };
 const inCellarHole = (x, z) => cellarHoles().some(h => inHoleRect(h, x, z));
@@ -1682,6 +1695,12 @@ function drawPlan() {
     ctx.setLineDash([6, 5]); ctx.strokeStyle = '#a1a1aa'; ctx.lineWidth = 1; below.forEach(r => { path(r.points); ctx.stroke(); }); ctx.setLineDash([]);
     if (!rooms().length) { ctx.font = '500 11px -apple-system, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(99,99,102,.6)'; below.forEach(r => { const c = W2S(...interiorPoint(r.points)); ctx.fillText(r.name, c[0], c[1]); }); }
   }
+  // Gartenhäuser als Umriss: im Erdgeschoss kann man darin Möbel stellen, im Keller zeigt es, wo ein Gang hinführen kann
+  if (F() === groundFloor() || F().cellar) for (const el of sheds()) {
+    path(rectCorners(el)); ctx.fillStyle = F().cellar ? 'rgba(139,94,60,.06)' : 'rgba(176,138,94,.16)'; ctx.fill();
+    ctx.setLineDash(F().cellar ? [6, 5] : []); ctx.strokeStyle = 'rgba(107,78,54,.7)'; ctx.lineWidth = F().cellar ? 1.2 : Math.max(2, SHED_T * P.scale); ctx.stroke(); ctx.setLineDash([]);
+    if (Math.min(el.w, el.d) * P.scale > 50) { const [x, y] = W2S(...shedToW(el, 0, -el.d / 2 + 0.35)); ctx.font = '500 11px -apple-system, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; label(shedName(el) + (F().cellar ? ' (oben)' : ''), x, y, '#6b4e36'); }
+  }
   rooms().forEach((r, i) => { path(r.points); ctx.fillStyle = r.id === P.sel ? '#cfe3fb' : roomColor(i); ctx.fill(); });
   // Möbel
   for (const it of F().items) {
@@ -1704,7 +1723,7 @@ function drawPlan() {
   }
   // Treppenlöcher von der Ebene darunter
   for (const it of (state.floors[floorIdx() - 1]?.items || []).filter(isStair)) {
-    const rc = stairRect(it).map(p => W2S(p[0], p[1])), ok = !!holeRoom(it, F());
+    const rc = stairRect(it).map(p => W2S(p[0], p[1])), ok = stairOpens(it, F());
     ctx.beginPath(); rc.forEach((p, i) => i ? ctx.lineTo(...p) : ctx.moveTo(...p)); ctx.closePath();
     ctx.fillStyle = ok ? 'rgba(255,255,255,.85)' : 'rgba(255,59,48,.12)'; ctx.fill();
     ctx.setLineDash([5, 4]); ctx.strokeStyle = ok ? '#636366' : '#ff3b30'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.setLineDash([]);
@@ -2231,6 +2250,7 @@ function renderSitePanels() {
     ${Object.keys(d.mats).length > 1 ? `<div class="field"><label for="g-mat">${g.type === 'tree' || g.type === 'bush' ? 'Art' : g.type === 'bed' ? 'Bepflanzung' : g.type === 'shed' ? 'Fassade' : 'Material'}</label><select id="g-mat">${Object.entries(d.mats).map(([k, n]) => `<option value="${k}" ${k === g.mat ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>` : ''}
     ${fields}
     <p class="hint">${g.type === 'shed' ? 'Ziehen zum Verschieben, Ecken ziehen zum Ändern der Größe. „Vorne“ ist bei Drehung 0° die untere Seite im Plan. In 3D siehst du es im Garten.' : d.kind === 'line' ? 'Punkte ziehen zum Verlegen. Doppelklick auf den Weg fügt einen Punkt ein, auf einen Punkt löscht ihn.' : d.kind === 'rect' ? 'Ziehen zum Verschieben, Ecken ziehen zum Ändern der Größe.' : 'Ziehen zum Verschieben.'}</p>
+    ${g.type === 'shed' ? `<div class="btnrow"><button class="btn small primary" id="g-furnish">Innen einrichten</button>${shedCellar(g) ? '' : '<button class="btn small" id="g-link">Gang zum Keller</button>'}</div>` : ''}
     <div class="btnrow"><button class="btn small" id="g-dup">Duplizieren</button><button class="btn small danger" id="g-del">Löschen</button></div>`;
   const bindNum = (id, set) => { const el = $('#' + id); if (!el) return; el.addEventListener('change', () => { const v = parseFloat(String(el.value).replace(',', '.')); if (!isFinite(v)) { renderPlanPanels(); return; } checkpoint(); set(v); Object.assign(g, normGarden(g)); gardenChanged(); }); };
   bindNum('g-width', v => { g.width = v; }); bindNum('g-w', v => { g.w = v; }); bindNum('g-d', v => { g.d = v; }); bindNum('g-h', v => { g.h = v; });
@@ -2242,6 +2262,7 @@ function renderSitePanels() {
     $('#g-rmat').addEventListener('change', e => set('rmat', e.target.value)); $('#g-door').addEventListener('change', e => set('door', e.target.value));
     $('#g-win').addEventListener('change', e => set('win', +e.target.value)); $('#g-canopy').addEventListener('change', e => set('canopy', e.target.checked));
     $('#g-name').addEventListener('change', e => { checkpoint(); g.name = e.target.value.trim().slice(0, 40); gardenChanged(); });
+    $('#g-furnish').addEventListener('click', () => furnishShed(g.id)); $('#g-link')?.addEventListener('click', () => connectShedCellar(g));
   }
   $('#g-del').addEventListener('click', () => deleteGarden(g.id));
   $('#g-dup').addEventListener('click', () => { const c = JSON.parse(JSON.stringify(g)); delete c.id; if (c.pts) c.pts = c.pts.map(q => [q[0] + 1, q[1] + 1]); else { c.x += 1; c.y += 1; } addGarden(c); });
@@ -2993,12 +3014,13 @@ function build3D({ fit = false } = {}) {
   const ai = floorIdx(), last = (T3.whole || T3.walk.active) ? state.floors.length - 1 : ai;
   T3.unplaced = [];
   for (let i = 0; i <= last; i++) buildFloor(state.floors[i], i, i === ai);
-  buildRoof(); buildOpenRoofs(ai, last);
+  buildRoof(); buildOpenRoofs(ai, last); buildSheds();
   if (ghostBelow()) ghostFloorsBelow(ai);
   updateHoles(); buildEnvironment(); applyTimeOfDay();
+  if (T3.gardenGroup) T3.gardenGroup.visible = !cellarView(); // unter der Erde: Garten ausblenden, man sieht das Erdreich
   const s = T3.sel;
   if (s && ((s.kind === 'wall' && !T3.wallMap.has(s.key)) || (s.kind === 'floor' && !rooms().some(r => r.id === s.roomId)) || (s.kind === 'roof' && !T3.roofGroup) ||
-      (s.kind === 'opening' && !T3.placementOf.has(s.id)) || (s.kind === 'item' && !itemById(s.id)))) T3.sel = null;
+      (s.kind === 'opening' && !T3.placementOf.has(s.id)) || (s.kind === 'item' && !itemById(s.id)) || (s.kind === 'shed' && !T3.shedGroups.get(s.id)))) T3.sel = null;
   applyHighlight(); renderProps(); renderRooms3d(); updateSun();
   if (fit || !T3.fitted) { fitCamera(T3.introDone ? 'fly' : 'intro'); T3.fitted = true; }
   T3.dirty = true;
@@ -3248,7 +3270,7 @@ function buildFloor(floor, idx, active) {
   }
   for (const w of walls) buildWall(w, viewH, floor, group, pl.map.get(w.key) || [], roofHere ? rf : null);
   for (const it of floor.items) buildItem(it, group, active, idx);
-  if (floor.cellar) buildPit(walls, group, -base);
+  if (floor.cellar) { const cv = active && cellarView(); buildPit(walls, group, cv ? Math.min(-base, viewH) : -base); if (cv) buildEarth(group, viewH, -base); }
   for (const b of floor.balconies || []) rails.push(...buildBalcony(b, walls, group));
   buildLines(floor, group, active);
   T3.floorData[idx] = { walls, placements: pl.map, rails };
@@ -3265,6 +3287,22 @@ function buildPit(walls, group, top) {
     b.add(soil, worldUV(g));
   }
   b.flush(group);
+}
+// Erdreich um den Keller: Deckfläche auf Schnitthöhe (Löcher über den Kellerräumen), Schnittkanten bis zum Gelände
+function buildEarth(group, top, ground) {
+  const e = earthRect(), rs = cellarRects(state.floors[0].rooms);
+  EARTH_U.uHoleN.value = rs.length; rs.forEach((h, i) => { EARTH_U.uHoles.value[i].set(h.cx, h.cz, h.hx + 0.03, h.hz + 0.03); EARTH_U.uHoleA.value[i] = h.a; });
+  const night = state.world.night, tex = getMaterial('roof', { tex: 'kies', color: night ? '#2e241c' : '#6b5240' }).map;
+  const topM = envMat('earthTop|' + night, () => { const m = new THREE.MeshStandardMaterial({ map: tex, roughness: 1, color: night ? '#9a8a80' : '#ffffff' }); holeShader(m, EARTH_U, 'earth'); return m; });
+  const sideM = envMat('earthSide|' + night, () => new THREE.MeshStandardMaterial({ map: tex, roughness: 1, color: night ? '#6e5f55' : '#c9b6a6', side: THREE.DoubleSide }));
+  const W = e.x1 - e.x0, D = e.z1 - e.z0, cx = (e.x0 + e.x1) / 2, cz = (e.z0 + e.z1) / 2;
+  const tg = new THREE.PlaneGeometry(W, D); tg.rotateX(-Math.PI / 2); tg.translate(cx, top - 0.004, cz); worldUV(tg);
+  const tm = new THREE.Mesh(tg, topM); tm.receiveShadow = true; tm.raycast = () => {}; group.add(tm);
+  const hgt = ground - top + 0.004; if (hgt < 0.01) return;
+  for (const [len, x, z, ry] of [[W, cx, e.z0, 0], [W, cx, e.z1, 0], [D, e.x0, cz, Math.PI / 2], [D, e.x1, cz, Math.PI / 2]]) {
+    const g = new THREE.PlaneGeometry(len, hgt); g.rotateY(ry); g.translate(x, top - 0.004 + hgt / 2, z); worldUV(g);
+    const m = new THREE.Mesh(g, sideM); m.receiveShadow = true; m.raycast = () => {}; group.add(m);
+  }
 }
 let ceilBack = null;
 const CEIL_BACK = () => ceilBack || (ceilBack = Object.assign(CEIL_MAT.clone(), { side: THREE.BackSide }));
@@ -3699,7 +3737,7 @@ function leafMat(color) {
 }
 function buildEnvironment() {
   const bb = allBBox(), W = state.world, plot = plotPoly(), pb = polyBBox(plot);
-  const key = [bb.x0, bb.z0, bb.x1, bb.z1].map(v => v.toFixed(1)).join() + `|${W.env}|${W.night}|${W.hedge}|${JSON.stringify(W.access)}|${JSON.stringify(plot)}|${JSON.stringify(state.garden)}`;
+  const key = [bb.x0, bb.z0, bb.x1, bb.z1].map(v => v.toFixed(1)).join() + `|${W.env}|${W.night}|${W.hedge}|${JSON.stringify(W.access)}|${JSON.stringify(plot)}|${JSON.stringify(state.garden.map(g => g.type === 'shed' ? [g.x, g.y, g.w, g.d, g.rot] : g))}`;
   if (T3.envKey === key) return; T3.envKey = key;
   disposeTree(T3.env); T3.env.clear(); T3.anims = [];
   const { size } = bb, city = W.env === 'city', night = W.night;
@@ -3833,7 +3871,8 @@ function ribbonGeo(pts, w, y0, y1) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2));
   return g;
 }
-function buildGarden(parent, leafMats) {
+function buildGarden(env, leafMats) {
+  const parent = new THREE.Group(); env.add(parent); T3.gardenGroup = parent;
   const solid = makeBatch(), flatB = makeBatch(), night = state.world.night;
   const put = (batch, mat, g, swap) => { worldUV(g); if (swap) { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i), uv.getX(i)); } return batch.add(mat, g); };
   const leaf = i => leafMats[i % leafMats.length];
@@ -3862,7 +3901,7 @@ function buildGarden(parent, leafMats) {
       }
       continue;
     }
-    if (el.type === 'shed') { buildShed(el, solid, flatB); continue; }
+    if (el.type === 'shed') continue; // Gartenhäuser baut buildSheds() mit der Erdgeschoss-Ebene
     // Rechteck-Elemente im lokalen System (Mitte, Drehung), dann in die Welt
     const c = Math.cos(el.rot), sn = Math.sin(el.rot), hw = el.w / 2, hd = el.d / 2;
     const toW = (lx, lz) => [el.x + lx * c - lz * sn, el.y + lx * sn + lz * c];
@@ -3902,58 +3941,145 @@ function shedLayout(el) { // Tür und Fenster je Seite: [{ side, t (Mitte entlan
   for (const [side, t] of order.slice(0, el.win)) if (len(side) >= 1.1) out.push({ side, t, kind: 'win' });
   return out;
 }
-function buildShed(el, solid, flatB) {
+// Gartenhaus innen: Wandstärke, Bodenhöhe, Helfer (lokal: x = Breite, z = Tiefe, vorne = +z)
+const SHED_T = 0.08, SHED_FLOOR = 0.012, SHED_FLOOR_DEF = { tex: 'parkett', color: '#b08a5e' };
+const sheds = () => state.garden.filter(g => g.type === 'shed');
+const shedById = id => state.garden.find(g => g.id === id && g.type === 'shed') || null;
+const shedName = el => el.name || 'Gartenhaus';
+const shedToW = (el, lx, lz) => { const c = Math.cos(el.rot), s = Math.sin(el.rot); return [el.x + lx * c - lz * s, el.y + lx * s + lz * c]; };
+const shedToL = (el, x, z) => { const c = Math.cos(el.rot), s = Math.sin(el.rot), dx = x - el.x, dz = z - el.y; return [dx * c + dz * s, -dx * s + dz * c]; };
+const shedInner = el => { const hw = el.w / 2 - SHED_T, hd = el.d / 2 - SHED_T; return [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([a, b]) => shedToW(el, a, b)); };
+function shedAt(x, z, grow = 0) { return sheds().find(el => { const [lx, lz] = shedToL(el, x, z); return Math.abs(lx) < el.w / 2 - SHED_T + grow && Math.abs(lz) < el.d / 2 - SHED_T + grow; }) || null; }
+const shedOverRect = rc => { const el = shedAt(rc[0][0], rc[0][1]); return el && rc.every(p => shedAt(p[0], p[1]) === el) ? el : null; };
+const groundIdx = () => state.floors.indexOf(groundFloor());
+// Kellertreppen, die oben im Gartenhaus ankommen (dort fehlt der Boden)
+const shedStairs = el => { const gi = groundIdx(); return gi > 0 ? state.floors[gi - 1].items.filter(it => isStair(it) && shedOverRect(stairRect(it)) === el) : []; };
+const stairOpens = (it, floor) => !!holeRoom(it, floor) || (floor === groundFloor() && !!shedOverRect(stairRect(it)));
+const shedCellar = el => hasCellar() ? state.floors[0].rooms.find(r => { const c = interiorPoint(r.points); return shedAt(c[0], c[1]) === el; }) || null : null;
+// Seiten: Mitte der Wand (lokal), Laufrichtung, Spannweite, Außennormale; Öffnungen als Lage entlang der Wand
+function shedSides(el) {
+  const hw = el.w / 2, hd = el.d / 2, t = SHED_T, h = el.h;
+  const S = {
+    s: { axis: 'x', off: hd - t / 2, a0: -hw, a1: hw, n: [0, 1], rot: 0 },
+    n: { axis: 'x', off: -(hd - t / 2), a0: -hw, a1: hw, n: [0, -1], rot: Math.PI },
+    e: { axis: 'z', off: hw - t / 2, a0: -hd + t, a1: hd - t, n: [1, 0], rot: Math.PI / 2 },
+    w: { axis: 'z', off: -(hw - t / 2), a0: -hd + t, a1: hd - t, n: [-1, 0], rot: -Math.PI / 2 },
+  };
+  for (const k in S) S[k].holes = [];
+  for (const f of shedLayout(el)) {
+    const sd = S[f.side], len = f.side === 's' || f.side === 'n' ? el.w : el.d;
+    const c = f.side === 's' ? f.t : f.side === 'n' ? -f.t : f.side === 'e' ? -f.t : f.t; // Lage entlang der lokalen Achse
+    if (f.kind === 'door') { const dw = Math.min(0.95, len - 0.3), dh = Math.min(1.95, h - 0.3); sd.holes.push({ kind: 'door', c, wd: dw, y0: 0, y1: dh + 0.08, dh }); }
+    else { const ww = Math.min(0.8, len * 0.4), wh = Math.min(0.6, h * 0.3), y = Math.min(h - 0.35, 1.45); sd.holes.push({ kind: 'win', c, wd: ww, y0: y - wh / 2, y1: y + wh / 2 }); }
+  }
+  return S;
+}
+// lokaler Punkt auf einer Seite: Lage a entlang der Wand, e nach außen (0 = Wandmitte)
+const sidePt = (sd, a, e = 0) => sd.axis === 'x' ? [a, sd.off + sd.n[1] * e] : [sd.off + sd.n[0] * e, a];
+// Wo man drinnen steht, wenn man durch die Tür hereinkommt
+function shedEntry(el, inward = 0.75) { const S = shedSides(el), sd = S[el.door], dh = sd.holes.find(x => x.kind === 'door'); const p = sidePt(sd, dh.c, -inward); return shedToW(el, p[0], p[1]); }
+// Kollisionsstrecken der Wände für die Ich-Perspektive (Türlücke bleibt frei)
+function shedWalkSegs(el) {
+  const out = [];
+  for (const sd of Object.values(shedSides(el))) {
+    let cur = sd.a0; const door = sd.holes.find(x => x.kind === 'door');
+    const push = (a, b) => { if (b - a < 0.02) return; const p = sidePt(sd, a), q = sidePt(sd, b); out.push({ a: shedToW(el, ...p), b: shedToW(el, ...q), r: SHED_T / 2 }); };
+    if (door) { push(cur, door.c - door.wd / 2 + 0.06); cur = door.c + door.wd / 2 - 0.06; }
+    push(cur, sd.a1);
+  }
+  return out;
+}
+function buildShed(el, solid, flatB, group, { roofOn = true, wallH = el.h } = {}) {
   const night = state.world.night, nc = c => night ? shadeHex(c, -0.5) : c, [wt, wc, trimC] = SHED_WALL[el.mat], [, rt, rc] = SHED_ROOF[el.rmat];
   const wallM = getMaterial('wall', { tex: wt, color: nc(wc) }), roofM = getMaterial('roof', { tex: rt, color: nc(rc) });
   const trimM = plainMat(nc(trimC), { roughness: 0.6 }), baseM = gardenMat('stein'), doorM = plainMat(nc(el.mat === 'rot' || el.mat === 'schwarz' ? trimC : '#6b4e36'), { roughness: 0.7 });
-  const glassM = night ? plainMat('#ffd9a0', { emissive: '#ffb860', emissiveIntensity: 0.9, roughness: 0.3 }) : plainMat('#2c3a46', { roughness: 0.08, metalness: 0.5 });
-  const { w, d, h } = el, hw = w / 2, hd = d / 2, o = 0.22, c = Math.cos(el.rot), s = Math.sin(el.rot);
+  const glassM = night ? plainMat('#ffd9a0', { emissive: '#ffb860', emissiveIntensity: 0.9, roughness: 0.3 }) : plainMat('#9fb6c4', { roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.35 });
+  const ceilM = plainMat(nc(el.mat === 'weiss' || el.mat === 'stein' ? '#f1ede6' : '#d8c09a'), { roughness: 0.85 });
+  const { w, d, h } = el, hw = w / 2, hd = d / 2, o = 0.22, t = SHED_T;
   const place = (batch, mat, g) => { g.rotateY(-el.rot); g.translate(el.x, 0, el.y); worldUV(g); batch.add(mat, g); };
   const box = (batch, mat, sx, sy, sz, lx, ly, lz, rx = 0) => { const g = new THREE.BoxGeometry(sx, sy, sz); if (rx) g.rotateX(rx); g.translate(lx, ly, lz); place(batch, mat, g); };
   const prism = (pts, depth, y) => { // Querschnitt in (z, y), entlang x extrudiert
     const sh = new THREE.Shape(pts.map(([z, yy]) => new THREE.Vector2(-z, yy))), g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: false });
     g.translate(0, 0, -depth / 2); g.rotateY(Math.PI / 2); g.translate(0, y, 0); place(solid, wallM, g);
   };
-  box(flatB, baseM, w + 0.08, 0.1, d + 0.08, 0, 0.04, 0); // Sockel
-  box(solid, wallM, w, h, d, 0, h / 2 + 0.02, 0);
-  const H = h + 0.02, th = 0.06;
-  // Dach
-  if (el.roof === 'sattel') {
-    const a = 30 * Math.PI / 180, ta = Math.tan(a), rise = hd * ta; prism([[-hd, 0], [hd, 0], [0, rise]], w, H);
-    for (const sg of [1, -1]) {
-      const ze = sg * (hd + o), ye = H - o * ta, yr = H + rise, L = Math.hypot(hd + o, yr - ye) + 0.04;
-      box(solid, roofM, w + 2 * o, th, L, 0, (ye + yr) / 2 + th / 2 / Math.cos(a), ze / 2, sg * a);
+  // Sockel als Ring unter den Wänden, innen ein Dielenboden (mit Loch für eine Kellertreppe)
+  for (const [sx, sz, lx, lz] of [[w + 0.08, 0.12, 0, hd - 0.02], [w + 0.08, 0.12, 0, -hd + 0.02], [0.12, d - 0.16, hw - 0.02, 0], [0.12, d - 0.16, -hw + 0.02, 0]]) box(flatB, baseM, sx, 0.1, sz, lx, 0.04, lz);
+  const inner = [[-hw + t, -hd + t], [hw - t, -hd + t], [hw - t, hd - t], [-hw + t, hd - t]], fsh = shapeOf(inner);
+  for (const it of shedStairs(el)) fsh.holes.push(new THREE.Path(stairRect(it).map(q => { const [lx, lz] = shedToL(el, q[0], q[1]); return new THREE.Vector2(lx, -lz); })));
+  const fg = new THREE.ShapeGeometry(fsh); fg.rotateX(-Math.PI / 2); fg.translate(0, SHED_FLOOR, 0); place(flatB, getMaterial('floor', el.floor || SHED_FLOOR_DEF), fg);
+  const H = h + 0.02, top = Math.min(h, wallH) + 0.02, th = 0.06;
+  // Wände mit echten Öffnungen für Tür und Fenster
+  const S = shedSides(el);
+  for (const sd of Object.values(S)) {
+    const piece = (a0, a1, y0, y1) => { if (a1 - a0 < 0.005 || y1 - y0 < 0.005) return; const m = (a0 + a1) / 2, [lx, lz] = sidePt(sd, m); box(solid, wallM, sd.axis === 'x' ? a1 - a0 : t, y1 - y0, sd.axis === 'x' ? t : a1 - a0, lx, (y0 + y1) / 2, lz); };
+    let cur = sd.a0;
+    for (const hl of [...sd.holes].sort((a, b) => a.c - b.c)) {
+      const a0 = hl.c - hl.wd / 2, a1 = hl.c + hl.wd / 2;
+      piece(cur, a0, 0.02, top); piece(a0, a1, 0.02, Math.min(top, Math.max(0.02, hl.y0 + 0.02))); piece(a0, a1, Math.max(0.02, hl.y1 + 0.02), top); cur = a1;
+      const [lx, lz] = sidePt(sd, hl.c), ns = sd.axis === 'x';
+      if (hl.kind === 'win' && hl.y0 + 0.02 < top) box(flatB, glassM, ns ? hl.wd : 0.012, Math.min(hl.y1, top - 0.02) - hl.y0, ns ? 0.012 : hl.wd, lx, (hl.y0 + Math.min(hl.y1, top - 0.02)) / 2 + 0.02, lz);
     }
-  } else if (el.roof === 'pult') {
-    const a = 10 * Math.PI / 180, ta = Math.tan(a), rise = d * ta; prism([[-hd, 0], [hd, 0], [-hd, rise]], w, H);
-    const yF = H - o * ta, yB = H + rise + o * ta, L = Math.hypot(d + 2 * o, yB - yF);
-    box(solid, roofM, w + 2 * o, th, L, 0, (yF + yB) / 2 + th / 2 / Math.cos(a), 0, a);
-  } else {
-    box(solid, roofM, w + 2 * o * 0.6, 0.14, d + 2 * o * 0.6, 0, H + 0.07, 0);
-    box(flatB, trimM, w + 2 * o * 0.6 + 0.02, 0.05, d + 2 * o * 0.6 + 0.02, 0, H + 0.165, 0);
+    piece(cur, sd.a1, 0.02, top);
+  }
+  if (roofOn) {
+    box(flatB, ceilM, w - 2 * t, 0.012, d - 2 * t, 0, H - 0.008, 0); // Decke innen
+    if (el.roof === 'sattel') {
+      const a = 30 * Math.PI / 180, ta = Math.tan(a), rise = hd * ta; prism([[-hd, 0], [hd, 0], [0, rise]], w, H);
+      for (const sg of [1, -1]) {
+        const ze = sg * (hd + o), ye = H - o * ta, yr = H + rise, L = Math.hypot(hd + o, yr - ye) + 0.04;
+        box(solid, roofM, w + 2 * o, th, L, 0, (ye + yr) / 2 + th / 2 / Math.cos(a), ze / 2, sg * a);
+      }
+    } else if (el.roof === 'pult') {
+      const a = 10 * Math.PI / 180, ta = Math.tan(a), rise = d * ta; prism([[-hd, 0], [hd, 0], [-hd, rise]], w, H);
+      const yF = H - o * ta, yB = H + rise + o * ta, L = Math.hypot(d + 2 * o, yB - yF);
+      box(solid, roofM, w + 2 * o, th, L, 0, (yF + yB) / 2 + th / 2 / Math.cos(a), 0, a);
+    } else {
+      box(solid, roofM, w + 2 * o * 0.6, 0.14, d + 2 * o * 0.6, 0, H + 0.07, 0);
+      box(flatB, trimM, w + 2 * o * 0.6 + 0.02, 0.05, d + 2 * o * 0.6 + 0.02, 0, H + 0.165, 0);
+    }
   }
   // Ecken (Lisenen) in Kontrastfarbe bei Holzfassaden
-  if (wt === 'lattung') for (const [lx, lz] of [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]]) box(flatB, trimM, 0.1, h, 0.1, lx, h / 2 + 0.02, lz);
-  // Tür, Fenster: an der Seite (Außenkante + e) mit Breite/Höhe; e/w-Seiten liegen quer
-  const feat = (side, t, fw, fh, y, e, dep, mat, batch = flatB) => {
-    const ns = side === 's' || side === 'n', sg = side === 's' || side === 'e' ? 1 : -1;
-    const lx = ns ? sg * t : sg * (hw + e), lz = ns ? sg * (hd + e) : -sg * t;
-    box(batch, mat, ns ? fw : dep, fh, ns ? dep : fw, lx, y, lz);
-  };
-  for (const f of shedLayout(el)) {
-    if (f.kind === 'door') {
-      const dw = Math.min(0.95, (f.side === 's' || f.side === 'n' ? w : d) - 0.3), dh = Math.min(1.95, h - 0.3);
-      feat(f.side, f.t, dw + 0.12, dh + 0.06, (dh + 0.06) / 2 + 0.05, 0.01, 0.04, trimM);
-      feat(f.side, f.t, dw, dh, dh / 2 + 0.08, 0.025, 0.04, doorM);
-      feat(f.side, f.t + dw * 0.35, 0.03, 0.14, 1.0, 0.05, 0.04, HANDLE_MAT);
-      if (el.canopy) feat(f.side, f.t, dw + 0.6, 0.05, Math.min(h - 0.05, dh + 0.35), 0.35, 0.7, trimM, solid);
+  if (wt === 'lattung') for (const [lx, lz] of [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]]) box(flatB, trimM, 0.1, top - 0.02, 0.1, lx, (top - 0.02) / 2 + 0.02, lz);
+  // Rahmen außen; e = Abstand vor der Außenfläche
+  const feat = (sd, a, fw, fh, y, e, dep, mat, batch = flatB) => { if (y - fh / 2 > top) return; const [lx, lz] = sidePt(sd, a, t / 2 + e), ns = sd.axis === 'x'; box(batch, mat, ns ? fw : dep, fh, ns ? dep : fw, lx, y, lz); };
+  for (const [k, sd] of Object.entries(S)) for (const hl of sd.holes) {
+    if (hl.kind === 'door') {
+      const dw = hl.wd, dh = hl.dh;
+      for (const sg of [-1, 1]) feat(sd, hl.c + sg * (dw / 2 + 0.03), 0.06, dh + 0.06, (dh + 0.06) / 2 + 0.05, 0.01, 0.04, trimM);
+      feat(sd, hl.c, dw + 0.12, 0.06, dh + 0.11, 0.01, 0.04, trimM);
+      if (el.canopy && roofOn) feat(sd, hl.c, dw + 0.6, 0.05, Math.min(h - 0.05, dh + 0.35), 0.35, 0.7, trimM, solid);
+      // Türblatt: eigenes Objekt mit Scharnier, öffnet sich beim Hindurchgehen
+      if (group) {
+        const holder = new THREE.Group(), [cx, cz] = shedToW(el, ...sidePt(sd, hl.c)), pivot = new THREE.Group();
+        holder.position.set(cx, 0, cz); holder.rotation.y = sd.rot - el.rot; group.add(holder);
+        pivot.position.set(-dw / 2, 0, 0); holder.add(pivot);
+        const leaf = new THREE.Mesh(new THREE.BoxGeometry(dw - 0.02, dh, 0.04), doorM); leaf.position.set(dw / 2, dh / 2 + 0.08, 0); leaf.castShadow = true; leaf.receiveShadow = true; pivot.add(leaf);
+        const hd1 = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.14, 0.1), HANDLE_MAT); hd1.position.set(dw * 0.85, 1.0, 0); pivot.add(hd1);
+        const fw = [sd.n[0] * Math.cos(el.rot) - sd.n[1] * Math.sin(el.rot), sd.n[0] * Math.sin(el.rot) + sd.n[1] * Math.cos(el.rot)];
+        T3.doors.push({ pivot, o: { face: fw, open: false }, open: 0, side: 1, base: 1, sgn: 0 });
+      }
     } else {
-      const ww = Math.min(0.8, (f.side === 's' || f.side === 'n' ? w : d) * 0.4), wh = Math.min(0.6, h * 0.3), y = Math.min(h - 0.35, 1.45);
-      feat(f.side, f.t, ww + 0.1, wh + 0.1, y, 0.01, 0.05, trimM);
-      feat(f.side, f.t, ww, wh, y, 0.03, 0.03, glassM);
-      feat(f.side, f.t, 0.04, wh, y, 0.05, 0.02, trimM); feat(f.side, f.t, ww, 0.04, y, 0.05, 0.02, trimM); // Sprossen
-      feat(f.side, f.t, ww + 0.16, 0.04, y - wh / 2 - 0.06, 0.06, 0.1, trimM); // Fensterbank
+      const ww = hl.wd, wh = hl.y1 - hl.y0, y = (hl.y0 + hl.y1) / 2 + 0.02;
+      for (const sg of [-1, 1]) { feat(sd, hl.c + sg * (ww / 2 + 0.025), 0.05, wh + 0.1, y, 0.01, 0.05, trimM); feat(sd, hl.c, ww + 0.1, 0.05, y + sg * (wh / 2 + 0.025), 0.01, 0.05, trimM); }
+      feat(sd, hl.c, 0.03, wh, y, 0.0, 0.02, trimM); feat(sd, hl.c, ww, 0.03, y, 0.0, 0.02, trimM); // Sprossen
+      feat(sd, hl.c, ww + 0.16, 0.04, y - wh / 2 - 0.06, 0.06, 0.1, trimM); // Fensterbank
     }
+  }
+}
+// Gartenhäuser gehören zur Erdgeschoss-Ebene: offen (ohne Dach, Wände geschnitten) beim Bearbeiten des Erdgeschosses
+function buildSheds() {
+  T3.shedGroups = new Map(); T3.shedSegs = []; T3.shedGroup = null;
+  const gi = groundIdx(), ai = floorIdx(), full = T3.whole || T3.walk.active;
+  if (!sheds().length || (!full && ai < gi)) return;
+  const roofOn = full || ai > gi;
+  const root = new THREE.Group(); root.userData = { floorIdx: gi }; T3.world.add(root); T3.shedGroup = root;
+  for (const el of sheds()) {
+    const g = new THREE.Group(); g.userData = { kind: 'shed', id: el.id }; root.add(g); T3.shedGroups.set(el.id, g);
+    const solid = makeBatch(), flatB = makeBatch();
+    buildShed(el, solid, flatB, g, { roofOn, wallH: roofOn ? el.h : Math.min(el.h, T3.cut ?? el.h) });
+    solid.flush(g, true); flatB.flush(g, false);
+    g.traverse(m => { if (m.isMesh) delete m.raycast; });
+    T3.shedSegs.push(...shedWalkSegs(el));
   }
 }
 // Leitungen (Strom/Wasser/Heizung) als Rohre in der Wand – auf Wunsch durch die Wände sichtbar
@@ -4425,8 +4551,8 @@ function applyHighlight() {
   } else if (s.kind === 'floor') {
     const r = rooms().find(x => x.id === s.roomId); if (!r) return;
     const m = new THREE.Mesh(floorGeometry(r.points), HL_MAT); m.position.y = 0.012; add(m, T3.activeGroup);
-  } else if (s.kind === 'opening' || s.kind === 'item' || s.kind === 'roof') {
-    const og = s.kind === 'roof' ? T3.roofGroup : (s.kind === 'opening' ? T3.openingGroups : T3.itemGroups).get(s.id); if (!og) return;
+  } else if (s.kind === 'opening' || s.kind === 'item' || s.kind === 'roof' || s.kind === 'shed') {
+    const og = s.kind === 'roof' ? T3.roofGroup : s.kind === 'shed' ? T3.shedGroups?.get(s.id) : (s.kind === 'opening' ? T3.openingGroups : T3.itemGroups).get(s.id); if (!og) return;
     T3.world.updateMatrixWorld(true);
     add(new THREE.Box3Helper(new THREE.Box3().setFromObject(og), new THREE.Color('#0071e3')), T3.scene);
   }
@@ -4444,7 +4570,7 @@ function setRay(e) {
 }
 function pick(e, skip) {
   setRay(e);
-  const targets = [T3.ground]; if (T3.activeGroup) targets.unshift(T3.activeGroup); if (T3.roofGroup) targets.unshift(T3.roofGroup);
+  const targets = [T3.ground]; if (T3.activeGroup) targets.unshift(T3.activeGroup); if (T3.roofGroup) targets.unshift(T3.roofGroup); if (T3.shedGroup) targets.unshift(T3.shedGroup);
   const hits = raycaster.intersectObjects(targets, true);
   for (const h of hits) {
     let o = h.object; while (o && !o.userData?.kind) o = o.parent;
@@ -4521,6 +4647,7 @@ function onClick3D(e) {
   else if (p.ud.kind === 'opening') setSel({ kind: 'opening', id: p.ud.id });
   else if (p.ud.kind === 'item') setSel({ kind: 'item', id: p.ud.id });
   else if (p.ud.kind === 'roof') setSel({ kind: 'roof' });
+  else if (p.ud.kind === 'shed') setSel({ kind: 'shed', id: p.ud.id });
 }
 
 /* ---------- Ziehen von Türen, Fenstern und Möbeln ---------- */
@@ -4618,16 +4745,21 @@ function dragEnd(e) {
 }
 
 /* ---------- Möbel ---------- */
+const shedRoom = el => el && { name: shedName(el), points: shedInner(el), shed: el };
 function targetRoom() {
   if (T3.sel?.kind === 'floor') { const r = rooms().find(x => x.id === T3.sel.roomId); if (r) return r; }
+  if (T3.sel?.kind === 'shed' && shedById(T3.sel.id)) return shedRoom(shedById(T3.sel.id));
+  const si = T3.sel?.kind === 'item' && itemById(T3.sel.id); if (si && F() === groundFloor() && shedAt(si.x, si.y)) return shedRoom(shedAt(si.x, si.y));
   const rect = T3.renderer.domElement.getBoundingClientRect();
   const p = pick({ clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 });
   if (p?.ud.kind === 'floor') return rooms().find(x => x.id === p.ud.roomId);
+  if (p?.ud.kind === 'shed' && shedById(p.ud.id)) return shedRoom(shedById(p.ud.id));
   return rooms()[0];
 }
 function addItem(type) {
   const room = targetRoom(); if (!room) { toast('Auf dieser Ebene gibt es noch keine Räume.', 'error'); return; }
-  const d = FURN[type], c = interiorPoint(room.points);
+  if (room.shed && F() !== groundFloor()) setActiveFloor(groundFloor().id); // Gartenhaus-Möbel gehören zum Erdgeschoss
+  const d = FURN[type], c = room.shed ? shedFreeSpot(room.shed) : interiorPoint(room.points);
   checkpoint();
   const n = F().items.filter(i => i.type === type).length;
   const it = { id: uid(), type, name: n ? `${d.name} ${n + 1}` : d.name, x: r3(Math.round(c[0] / 0.05) * 0.05), y: r3(Math.round(c[1] / 0.05) * 0.05), rot: 0, color: d.color };
@@ -4653,6 +4785,129 @@ function duplicateItem(id) {
   F().items.push(c); T3.sel = { kind: 'item', id: c.id }; scheduleSave(); build3D();
 }
 
+/* ---------- Gartenhaus: einrichten, betreten, Keller ---------- */
+// freier Platz für ein neues Möbelstück (nicht im Treppenloch)
+function shedFreeSpot(el) {
+  const holes = shedStairs(el).map(it => stairRect(it, 0.3)), taken = groundFloor().items.filter(it => shedAt(it.x, it.y) === el);
+  const free = (x, z) => !holes.some(h => inPoly(x, z, h)) && !taken.some(it => Math.hypot(it.x - x, it.y - z) < 0.6);
+  const c = shedToW(el, 0, 0); if (free(...c)) return c;
+  const hw = el.w / 2 - SHED_T - 0.4, hd = el.d / 2 - SHED_T - 0.4;
+  for (let r = 0.4; r < Math.max(hw, hd) + 0.4; r += 0.4) for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6, lx = clamp(Math.cos(a) * r, -hw, hw), lz = clamp(Math.sin(a) * r, -hd, hd), p = shedToW(el, lx, lz); if (free(...p)) return p; }
+  return c;
+}
+function editShed(id) { setMode('plan'); setLayer('site'); setPlanTool('select'); P.gsel = id; P.bsel = null; renderPlanPanels(); requestPlanDraw(); if (isMobile()) openSheet('plan-right'); }
+// Gartenhaus zum Einrichten öffnen: Erdgeschoss, ohne Dach, Kamera schräg von oben hinein
+function furnishShed(id) {
+  const el = shedById(id); if (!el) return;
+  if (mode !== '3d') setMode('3d');
+  if (T3.walk.active) stopWalk();
+  if (F() !== groundFloor()) setActiveFloor(groundFloor().id); else if (T3.whole) { T3.whole = false; renderFloorUI(); renderHouse(); }
+  T3.cut = null; syncCutSlider(); build3D();
+  const r = Math.max(el.w, el.d), c = shedToW(el, 0, 0), dn = shedSides(el)[el.door].n, dw = shedToW(el, dn[0] * r * 1.4, dn[1] * r * 1.4);
+  flyTo(new THREE.Vector3(dw[0], r * 1.5 + 2.2, dw[1]), new THREE.Vector3(c[0], 0.5, c[1]), { dur: 1.0 });
+  setSel({ kind: 'shed', id });
+}
+function renderShedProps(box, s) {
+  const el = shedById(s.id); if (!el) { box.innerHTML = ''; return; }
+  const n = groundFloor().items.filter(it => shedAt(it.x, it.y) === el).length, cel = shedCellar(el), open = F() === groundFloor() && !T3.whole;
+  box.innerHTML = `<h3>${esc(shedName(el))} <span class="thin">${fmtM(el.w)} × ${fmtM(el.d)}</span></h3>
+    <p class="hint" style="margin-top:0">${open ? 'Möbel aus dem Reiter „Möbel“ kommen jetzt ins Gartenhaus. Danach an die richtige Stelle ziehen.' : '„Einrichten“ nimmt das Dach ab, damit du hineinsiehst.'}</p>
+    <div class="kv"><span>Möbel darin</span><b>${n || 'noch keine'}</b></div>
+    <div class="btnrow" style="margin-top:8px">${open ? '<button class="btn small primary" id="sh-furn">Möbel hinzufügen</button>' : '<button class="btn small primary" id="sh-open">Einrichten</button>'}<button class="btn small" id="sh-walk">Hineingehen</button></div>
+    <div class="field" style="margin-top:12px"><label>Boden innen</label><div id="sh-floor"></div></div>
+    <div class="btnrow"><button class="btn small" id="sh-edit">Fassade, Dach, Tür, Größe …</button></div>
+    <div class="field" style="margin-top:14px"><label>Keller</label>${cel
+      ? `<p class="hint" style="margin:0 0 6px">Darunter liegt „${esc(cel.name)}“${shedStairs(el).length ? ' – eine Treppe führt hinunter' : ''}. Gang und Räume bearbeitest du auf der Ebene „${esc(state.floors[0].name)}“.</p><button class="btn small" id="sh-cellar">Keller ansehen</button>`
+      : `<p class="hint" style="margin:0 0 6px">Legt einen Kellerraum unter dem Gartenhaus an, mit Treppe und einem unterirdischen Gang zum Hauskeller.</p><button class="btn small" id="sh-link">Gang zum Keller anlegen</button>`}</div>`;
+  $('#sh-floor').append(texPicker('floor', el.floor || SHED_FLOOR_DEF, spec => { checkpoint(); el.floor = spec; scheduleSave(); build3D(); }));
+  $('#sh-furn')?.addEventListener('click', () => { setPanelTab('panel-3d', 'add', true); if (isMobile()) openSheet('panel-3d'); });
+  $('#sh-open')?.addEventListener('click', () => furnishShed(el.id));
+  $('#sh-walk').addEventListener('click', () => { T3.sel = { kind: 'shed', id: el.id }; T3.tool = 'walk'; syncTools3d(); startWalk(); });
+  $('#sh-edit').addEventListener('click', () => editShed(el.id));
+  $('#sh-link')?.addEventListener('click', () => connectShedCellar(el));
+  $('#sh-cellar')?.addEventListener('click', () => { setActiveFloor(state.floors[0].id); const c = shedToW(el, 0, 0); flyTo(new THREE.Vector3(c[0] + 6, floorBase(0) + 11, c[1] + 9), new THREE.Vector3(c[0], floorBase(0), c[1]), { dur: 1.0 }); });
+}
+// Gang im Hausraster planen: gerade oder mit einem Knick, Breite 1,2 m. polys = Kellerräume, S = Kellerraum unterm Gartenhaus [x0,x1,z0,z1]
+function corridorPlan(polys, S, sc) {
+  const cw = 1.2, h = cw / 2, sw = p => [p[1], p[0]], sr = r => [r[2], r[3], r[0], r[1]];
+  let best = null;
+  for (const swap of [false, true]) {
+    const P = swap ? polys.map(pl => pl.map(sw)) : polys, R = swap ? sr(S) : S, C = swap ? sw(sc) : sc, hb = polyBBox(P.flat());
+    // Rand des Kellers auf der Linie x = const in Richtung dir (äußerster Schnittpunkt)
+    const hit = (x, dir) => { let e = null; for (const pl of P) for (let i = 0; i < pl.length; i++) { const p = pl[i], q = pl[(i + 1) % pl.length]; if ((p[0] <= x && q[0] > x) || (q[0] <= x && p[0] > x)) { const z = p[1] + (x - p[0]) * (q[1] - p[1]) / (q[0] - p[0]); if (e === null || (dir > 0 ? z > e : z < e)) e = z; } } return e; };
+    const edgeAt = (c, dir) => { const v = [c - h + 0.03, c, c + h - 0.03].map(x => hit(x, dir)); return v.every(z => z !== null && Math.abs(z - v[1]) < 0.01) ? v[1] : null; };
+    const clear = (x0, x1, z0, z1) => { const xs = [x0 + 0.05, (x0 + x1) / 2, x1 - 0.05], nz = Math.max(2, Math.ceil((z1 - z0) / 0.4)); for (const x of xs) for (let j = 0; j <= nz; j++) { const z = z0 + 0.05 + (z1 - z0 - 0.1) * j / nz; if (P.some(pl => strictlyInside([x, z], pl))) return false; } return true; };
+    const dir = C[1] > (hb.z0 + hb.z1) / 2 ? 1 : -1;
+    const add = (plan, len) => { if (!best || len < best.len) best = { ...plan, len, swap }; };
+    for (let c = Math.ceil((hb.x0 + h) * 10) / 10; c <= hb.x1 - h + 1e-6; c += 0.1) {
+      const e = edgeAt(c, dir); if (e === null) continue;
+      if ((dir > 0 && R[2] < e + 0.4) || (dir < 0 && R[3] > e - 0.4)) continue; // Gartenhaus liegt nicht vor dieser Seite
+      // gerade
+      if (c - h >= R[0] + 0.05 && c + h <= R[1] - 0.05) {
+        const z0 = dir > 0 ? e : R[3], z1 = dir > 0 ? R[2] : e;
+        if (clear(c - h, c + h, z0, z1)) add({ legs: [[c - h, c + h, z0, z1]], doors: [[[c, e], [1, 0]], [[c, dir > 0 ? R[2] : R[3]], [1, 0]]], open: [] }, z1 - z0 + 0.05 * Math.abs(c - C[0]));
+      }
+      // mit Knick
+      if (R[3] - R[2] < cw + 0.1) continue;
+      const zt = clamp(C[1], R[2] + h + 0.05, R[3] - h - 0.05), right = C[0] > c;
+      const l1 = dir > 0 ? [c - h, c + h, e, zt + h] : [c - h, c + h, zt - h, e];
+      const l2 = right ? [c + h, R[0], zt - h, zt + h] : [R[1], c - h, zt - h, zt + h];
+      if (l1[3] - l1[2] >= cw + 0.4 && l2[1] - l2[0] >= 0.4 && clear(...l1) && clear(...l2)) {
+        const xj = right ? c + h : c - h;
+        add({ legs: [l1, l2], doors: [[[c, e], [1, 0]], [[right ? R[0] : R[1], zt], [0, 1]]], open: [[[xj, zt - h], [xj, zt + h]]] }, (l1[3] - l1[2]) + (l2[1] - l2[0]) + 1);
+      }
+    }
+  }
+  if (best?.swap) { best.legs = best.legs.map(sr); best.doors = best.doors.map(([p, d]) => [sw(p), sw(d)]); best.open = best.open.map(([a, b]) => [sw(a), sw(b)]); }
+  return best;
+}
+function connectShedCellar(el) {
+  const gf = groundFloor();
+  if (!gf.rooms.length) { toast('Zeichne zuerst das Haus.', 'error'); return; }
+  if (shedCellar(el)) { toast('Dieses Gartenhaus hat schon einen Keller.'); return; }
+  const house = hasCellar() && state.floors[0].rooms.length ? state.floors[0].rooms : gf.rooms;
+  const a = mainAngle(house.flatMap(r => r.points.map((q, i) => [q, r.points[(i + 1) % r.points.length]])));
+  const rot = (p, g) => [p[0] * Math.cos(g) - p[1] * Math.sin(g), p[0] * Math.sin(g) + p[1] * Math.cos(g)], toF = p => rot(p, -a), toW = p => rot(p, a).map(r3);
+  // Kellerraum unter dem Gartenhaus, achsparallel zum Haus
+  const k = (el.rot - a) / (Math.PI / 2), al = Math.abs(k - Math.round(k)) < 0.03, swp = al && Math.abs(Math.round(k)) % 2 === 1;
+  const hx = al ? (swp ? el.d : el.w) / 2 - 0.15 : Math.min(el.w, el.d) * 0.35 - 0.15, hz = al ? (swp ? el.w : el.d) / 2 - 0.15 : hx;
+  if (Math.min(hx, hz) < 0.6) { toast('Das Gartenhaus ist zu klein für einen Keller (mindestens 1,8 × 1,8 m).', 'error'); return; }
+  const sc = toF([el.x, el.y]), S = [sc[0] - hx, sc[0] + hx, sc[1] - hz, sc[1] + hz];
+  const plan = corridorPlan(house.map(r => r.points.map(toF)), S, sc);
+  if (!plan) { toast('Ich finde keinen geraden Weg vom Hauskeller zum Gartenhaus. Verschiebe das Gartenhaus etwas oder zeichne den Gang selbst auf der Kellerebene.', 'error'); return; }
+  checkpoint();
+  if (!hasCellar()) {
+    const c = newFloor('Keller', 2.3); c.cellar = true; c.exterior = { tex: 'beton', color: WALL_TEX.beton.color };
+    c.rooms = gf.rooms.map((r, i) => ({ id: uid(), name: gf.rooms.length > 1 ? `Kellerraum ${i + 1}` : 'Keller', points: r.points.map(q => [...q]), floor: { tex: 'beton', color: FLOOR_TEX.beton.color }, wallSpec: null }));
+    state.floors.unshift(c); fixRoofFlags(state);
+  }
+  const cel = state.floors[0], conc = { tex: 'beton', color: FLOOR_TEX.beton.color };
+  const rectPts = r => [[r[0], r[2]], [r[1], r[2]], [r[1], r[3]], [r[0], r[3]]].map(toW);
+  const sRoom = { id: uid(), name: `Keller ${shedName(el)}`, points: rectPts(S), floor: conc, wallSpec: null };
+  cel.rooms.push(sRoom, ...plan.legs.map((l, i) => ({ id: uid(), name: plan.legs.length > 1 ? `Gang ${i + 1}` : 'Gang', points: rectPts(l), floor: conc, wallSpec: null })));
+  for (const [p, d] of plan.doors) { const q = toW(p); cel.openings.push(normOpening({ id: uid(), type: 'door', name: 'Kellertür', x: q[0], y: q[1], dir: rot(d, a), width: 0.9, height: 2.0 })); }
+  for (const [p, q] of plan.open) cel.openWalls.push({ a: toW(p), b: toW(q), name: '' });
+  // Treppe im Gartenhauskeller: längs, oberes Ende zur Gartenhaustür, seitlich weg von der Kellertür
+  const along = S[1] - S[0] >= S[3] - S[2] ? 0 : 1, L = along ? S[3] - S[2] : S[1] - S[0], Wd = along ? S[1] - S[0] : S[3] - S[2];
+  const sd = Math.min(3.6, L - 0.9);
+  let stairOk = sd >= 1.5;
+  if (stairOk) {
+    const sw2 = clamp(Wd - 0.7, 0.6, 1.0), ctr = [sc[0], sc[1]], fd = toF(shedEntry(el, -0.1));
+    const sdoor = plan.doors[plan.doors.length - 1][0], cross = 1 - along, onLong = Math.abs(sdoor[cross] - S[cross * 2]) < 0.01 || Math.abs(sdoor[cross] - S[cross * 2 + 1]) < 0.01;
+    if (onLong) ctr[cross] += (sdoor[cross] > sc[cross] ? -1 : 1) * Math.max(0, Wd / 2 - sw2 / 2 - 0.05);
+    const top = (fd[along] - sc[along]) >= 0 ? 1 : -1;
+    const r0 = along ? (top > 0 ? a + Math.PI : a) : (top > 0 ? a + Math.PI / 2 : a - Math.PI / 2), w = toW(ctr);
+    cel.items.push(normItem({ id: uid(), type: 'treppe', name: 'Kellertreppe', x: w[0], y: w[1], rot: r3(((r0 % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)), w: r3(sw2), d: r3(sd) }));
+  }
+  const len = plan.legs.reduce((t, l) => t + Math.max(l[1] - l[0], l[3] - l[2]), 0);
+  scheduleSave(); T3.envKey = ''; T3.sel = null;
+  if (mode !== '3d') setMode('3d');
+  setActiveFloor(cel.id, true); renderHouse();
+  const c = shedToW(el, 0, 0); flyTo(new THREE.Vector3(c[0] + 7, floorBase(0) + 12, c[1] + 10), new THREE.Vector3(c[0], floorBase(0), c[1]), { dur: 1.1 });
+  toast(`Gang angelegt (${fmtM(len)}), mit Kellerraum unter „${shedName(el)}“${stairOk ? ' und Treppe nach oben' : ''}. Türen, Möbel und Form wie gewohnt anpassen.`);
+  if (!stairOk) setTimeout(() => toast('Für eine Treppe ist das Gartenhaus zu kurz – ab etwa 2,7 m Länge passt eine hinein.', 'error'), 4200);
+}
+
 /* ---------- Begehen (Ego-Perspektive) ---------- */
 const WALK_TEXT = {
   touch: 'Links ziehen = laufen · rechts = umsehen',
@@ -4660,13 +4915,15 @@ const WALK_TEXT = {
   locked: 'W A S D = laufen · Maus = umsehen · Leertaste = springen · Umschalt = langsam · Esc = Maus freigeben',
 };
 function startWalk() {
-  if (!rooms().length) { toast('Auf dieser Ebene gibt es keine Räume.', 'error'); T3.tool = 'select'; syncTools3d(); return; }
+  const sh = T3.sel?.kind === 'shed' ? shedById(T3.sel.id) : null;
+  if (sh && F() !== groundFloor()) setActiveFloor(groundFloor().id);
+  if (!rooms().length && !sh) { toast('Auf dieser Ebene gibt es keine Räume.', 'error'); T3.tool = 'select'; syncTools3d(); return; }
   const W = T3.walk;
   if (T3.whole) { T3.whole = false; renderFloorUI(); renderHouse(); }
   W.saved = { pos: T3.camera.position.clone(), target: T3.controls.target.clone() };
-  const room = (T3.sel?.kind === 'floor' && rooms().find(r => r.id === T3.sel.roomId)) || rooms()[0];
-  let p = interiorPoint(room.points); const base = floorBase(floorIdx()), rf = roofFrame();
-  if (rf && rf.rf === F() && rf.type !== 'flach') { // im Dachgeschoss: Startpunkt mit der meisten Kopfhöhe
+  const room = sh ? shedRoom(sh) : (T3.sel?.kind === 'floor' && rooms().find(r => r.id === T3.sel.roomId)) || rooms()[0];
+  let p = sh ? shedEntry(sh) : interiorPoint(room.points); const base = floorBase(floorIdx()), rf = roofFrame();
+  if (!sh && rf && rf.rf === F() && rf.type !== 'flach') { // im Dachgeschoss: Startpunkt mit der meisten Kopfhöhe
     const c0 = p, score = (x, z) => Math.min(rf.H, roofUnderAt(rf, x, z)) - 0.02 * Math.hypot(x - c0[0], z - c0[1]);
     let best = score(p[0], p[1]);
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity; for (const q of room.points) { x0 = Math.min(x0, q[0]); z0 = Math.min(z0, q[1]); x1 = Math.max(x1, q[0]); z1 = Math.max(z1, q[1]); }
@@ -4677,7 +4934,8 @@ function startWalk() {
   }
   cancelCine(); cineCut(BASE_FOV + 14);
   T3.camera.position.set(p[0], base + 0.001 + EYE, p[1]);
-  Object.assign(W, { yaw: 0, pitch: 0, active: true, look: null, move: null, vy: 0, ground: true, jump: false, floor: floorIdx(), startFloor: floorIdx() });
+  let yaw0 = 0; if (sh) { const c = shedToW(sh, 0, 0); yaw0 = Math.atan2(-(c[0] - p[0]), -(c[1] - p[1])); } // ins Gartenhaus schauen
+  Object.assign(W, { yaw: yaw0, pitch: 0, active: true, look: null, move: null, vy: 0, ground: true, jump: false, floor: floorIdx(), startFloor: floorIdx() });
   W.keys.clear(); document.activeElement?.blur?.();
   T3.controls.enabled = false; T3.preview.visible = false;
   build3D();
@@ -4709,11 +4967,11 @@ const EYE = 1.62, HEAD = 1.8, STEP_UP = 0.45;
 const inPoly = (x, z, pts) => pointInPoly([x, z], pts);
 // Alle begehbaren Flächen (Höhen) an einer Stelle: Gelände, Böden ohne Treppenloch, Treppenläufe
 function walkSurfaces(x, z) {
-  const out = inCellarHole(x, z) ? [] : [0];
+  const sh = shedAt(x, z), out = sh ? (shedStairs(sh).some(it => inPoly(x, z, stairRect(it))) ? [] : [SHED_FLOOR]) : inCellarHole(x, z) ? [] : [0];
   for (let i = 0; i < state.floors.length; i++) {
     const fl = state.floors[i], base = floorBase(i);
     if ((i > 0 || fl.cellar) && fl.rooms.some(r => inPoly(x, z, r.points))) {
-      const inHole = i > 0 && state.floors[i - 1].items.some(it => isStair(it) && inPoly(x, z, stairRect(it)) && holeRoom(it, fl));
+      const inHole = i > 0 && state.floors[i - 1].items.some(it => isStair(it) && inPoly(x, z, stairRect(it)) && stairOpens(it, fl));
       if (!inHole) out.push(base + 0.001);
     }
     for (const b of fl.balconies || []) { const [lx, lz] = toLocal(b, x, z); if (Math.abs(lx) <= b.w / 2 && Math.abs(lz) <= b.d / 2) out.push(base + BAL_TOP); }
@@ -4736,7 +4994,7 @@ function ceilingAt(x, z, fi) {
     if (rf && rf.rf === fl) return base + Math.min(fl.wallHeight, roofUnderAt(rf, x, z));
     const up = state.floors[i + 1];
     if (!up) return base + fl.wallHeight;
-    const inHole = fl.items.some(it => isStair(it) && inPoly(x, z, stairRect(it)) && holeRoom(it, up));
+    const inHole = fl.items.some(it => isStair(it) && inPoly(x, z, stairRect(it)) && stairOpens(it, up));
     if (!inHole) return base + fl.wallHeight; // darüber liegt eine Ebene oder ein Flachdach
   }
   return Infinity;
@@ -4757,6 +5015,7 @@ function walkBlocked(x, z, ox, oz, fi) {
     if (!door) return true;
   }
   for (const r of fd.rails) { const hit = segBlocked(x, z, ox, oz, r.a, r.b, R + r.r); if (hit && hit.closer) return true; }
+  if (fi === groundIdx()) for (const r of T3.shedSegs || []) { const hit = segBlocked(x, z, ox, oz, r.a, r.b, R + r.r); if (hit && hit.closer) return true; }
   return false;
 }
 function walkTry(nx, nz, ox, oz, feet, fi) {
@@ -4972,6 +5231,7 @@ function renderProps() {
   if (s.kind === 'opening') return renderOpeningProps(box, s);
   if (s.kind === 'item') return renderItemProps(box, s);
   if (s.kind === 'roof') return renderRoofProps(box);
+  if (s.kind === 'shed') return renderShedProps(box, s);
 }
 function renderCatalog() {
   const box = $('#catalog-box'); if (!box) return;
@@ -5070,7 +5330,7 @@ function renderHouse() {
     <div class="field"><label>Lage</label>${seg('env', [['garden', 'Dorf mit Garten'], ['city', 'Großstadt']], W.env)}</div>
     ${W.plot ? `<div class="field"><label>Grundstück</label><p class="sub" style="margin:0 0 8px">${fmtA(Math.abs(polyArea(W.plot)))} · eigene Grenze</p><button class="btn small" data-act="site">Grundstück & Garten bearbeiten</button></div>`
       : `<div class="field"><div class="valrow"><span class="lbl">Gartengröße (Abstand zur Grenze)</span><b data-out="garden">${fmtM(W.garden)}</b></div><input type="range" data-range="garden" min="1" max="30" step="0.5" value="${W.garden}"><button class="btn small" data-act="site" style="margin-top:8px">Grundstück & Garten gestalten</button></div>`}
-    <div class="field"><label>Gartenhaus</label>${state.garden.filter(g => g.type === 'shed').map(g => `<div class="valrow" style="margin-bottom:6px"><span class="lbl">${esc(g.name || 'Gartenhaus')} · ${fmtM(g.w)} × ${fmtM(g.d)}</span><button class="btn small" data-shed="${g.id}">Gestalten</button></div>`).join('')}
+    <div class="field"><label>Gartenhaus</label>${state.garden.filter(g => g.type === 'shed').map(g => `<div class="valrow" style="margin-bottom:6px"><span class="lbl">${esc(g.name || 'Gartenhaus')} · ${fmtM(g.w)} × ${fmtM(g.d)}</span><button class="btn small" data-furnish="${g.id}">Einrichten</button><button class="btn small" data-shed="${g.id}">Gestalten</button></div>`).join('')}
       <button class="btn small" data-act="addshed">${state.garden.some(g => g.type === 'shed') ? 'Weiteres Gartenhaus' : 'Gartenhaus hinzufügen'}</button></div>
     <label class="check" style="margin:-4px 0 12px"><input type="checkbox" data-act="hedge" ${W.hedge ? 'checked' : ''}> Büsche entlang der Grundstücksgrenze</label>
     ${accessHTML()}</div>`;
@@ -5131,8 +5391,8 @@ function renderHouse() {
     const b = buildings()[0]; if (b) { P.bsel = b.nodes[0].r.id; renderPlanPanels(); requestPlanDraw(); }
     toast(isMobile() ? 'Haus antippen und ziehen zum Verschieben.' : 'Haus ziehen zum Verschieben – alles geht mit.');
   });
-  const editShed = id => { setMode('plan'); setLayer('site'); setPlanTool('select'); P.gsel = id; P.bsel = null; renderPlanPanels(); requestPlanDraw(); if (isMobile()) openSheet('plan-right'); };
   box.querySelectorAll('[data-shed]').forEach(b => b.addEventListener('click', () => editShed(b.dataset.shed)));
+  box.querySelectorAll('[data-furnish]').forEach(b => b.addEventListener('click', () => furnishShed(b.dataset.furnish)));
   box.querySelector('[data-act="addshed"]').addEventListener('click', () => {
     ensurePlot(); const spot = freeShedSpot(3, 2.5);
     if (!spot) { toast('Auf dem Grundstück ist kein Platz frei. Vergrößere das Grundstück oder zeichne das Gartenhaus selbst.', 'error'); return; }
@@ -5346,6 +5606,7 @@ function stairInfoHTML(it) {
   const i = floorIdx(), up = state.floors[i + 1], st = stairSteps(it, floorRise(i));
   const status = !up ? 'Es gibt noch keine Ebene darüber – lege mit „+ Ebene“ eine an.'
     : holeRoom(it, up) ? `Führt hinauf in „${esc(up.name)}“. Dort ist die Decke geöffnet und mit einem Geländer gesichert.`
+    : stairOpens(it, up) ? `Führt hinauf ins Gartenhaus „${esc(shedName(shedOverRect(stairRect(it))))}“. Dort ist der Boden geöffnet.`
     : `Die Treppe muss oben vollständig in einem Raum von „${esc(up.name)}“ liegen, sonst gibt es kein Deckenloch.`;
   const head = stairHeadroom(it, up);
   const warn = head < 2 ? `<p class="hint" style="margin:6px 0 0;color:#c4370b">Oben ist die Dachschräge nur ${fmtM(Math.max(0, head))} hoch – dort stößt man sich den Kopf. Dreh die Treppe so, dass sie zur Hausmitte hin ankommt, oder erhöhe den Kniestock.</p>` : '';
