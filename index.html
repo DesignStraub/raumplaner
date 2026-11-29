@@ -102,6 +102,7 @@ section.group{background:var(--card);border-radius:var(--radius);padding:14px;ma
 .seg{display:flex;background:rgba(118,118,128,.12);border-radius:9px;padding:2px}
 .seg button{font:inherit;flex:1;border:0;background:transparent;padding:5px 6px;border-radius:7px;cursor:pointer;font-size:12.5px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
 .seg button.active{background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04);font-weight:600}
+.favs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.fav{display:inline-flex}.fav .btn{border-radius:8px 0 0 8px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fav .fav-x{border-radius:0 8px 8px 0;margin-left:-1px;padding-left:8px;padding-right:8px}
 .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
 .grid2 input,.grid2 select{width:100%}
 .check{display:flex;gap:8px;align-items:center;font-size:13px;cursor:pointer}
@@ -1259,8 +1260,22 @@ function normFloor(f, i) {
     openWalls: (Array.isArray(f.openWalls) ? f.openWalls : []).map(e => normSeg(e, false)).filter(Boolean),
     exterior: normSpec('wall', f.exterior, null), roof: !!f.roof, cellar: !!f.cellar,
     lines: (Array.isArray(f.lines) ? f.lines : []).map(normLine).filter(Boolean),
-    balconies: (Array.isArray(f.balconies) ? f.balconies : []).map(normBalcony).filter(Boolean) };
+    balconies: (Array.isArray(f.balconies) ? f.balconies : []).map(normBalcony).filter(Boolean),
+    openDef: normOpenDef(f.openDef) };
 }
+// Zuletzt angepasste Tür bzw. Fenster einer Ebene = Standard für neue auf dieser Ebene
+const OPEN_KEYS = ['type', 'width', 'height', 'sill', 'glass', 'shape', 'rise', 'angle', 'frame', 'style', 'fcol', 'shade', 'shadeAmt', 'shadeCol'];
+const openSpec = o => { const n = normOpening({ x: 0, y: 0, ...o }); return n ? Object.fromEntries(OPEN_KEYS.filter(k => n[k] !== undefined).map(k => [k, n[k]])) : null; };
+const openTool = t => t === 'window' ? 'window' : 'door';
+function normOpenDef(d) {
+  const out = {}; if (!d || typeof d !== 'object') return out;
+  for (const k of ['door', 'window']) { const v = d[k] && openSpec(d[k]); if (v && openTool(v.type) === k) out[k] = v; }
+  return out;
+}
+// Favoriten (nur in diesem Browser)
+const FAV_KEY = 'rp-open-favs';
+function openFavs() { try { const a = JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); return Array.isArray(a) ? a.map(f => f && { id: String(f.id || uid()), name: String(f.name || 'Favorit').slice(0, 40), spec: openSpec(f.spec) }).filter(f => f && f.spec) : []; } catch { return []; } }
+function saveFavs(list) { try { localStorage.setItem(FAV_KEY, JSON.stringify(list)); return true; } catch { return false; } }
 const BAL_RAILS = { glas: 'Glas', metall: 'Metallstäbe', holz: 'Holz' }, BAL_FLOORS = { holz: 'Holzdielen', platten: 'Steinplatten', beton: 'Beton' };
 function normBalcony(b) {
   if (!b || !isFinite(b.x) || !isFinite(b.y)) return null;
@@ -2268,7 +2283,7 @@ function renderSitePanels() {
     <p class="hint">${g.type === 'shed' ? 'Ziehen zum Verschieben, Ecken ziehen zum Ändern der Größe. „Vorne“ ist bei Drehung 0° die untere Seite im Plan. In 3D siehst du es im Garten.' : d.kind === 'line' ? 'Punkte ziehen zum Verlegen. Doppelklick auf den Weg fügt einen Punkt ein, auf einen Punkt löscht ihn.' : d.kind === 'rect' ? 'Ziehen zum Verschieben, Ecken ziehen zum Ändern der Größe.' : 'Ziehen zum Verschieben.'}</p>
     ${g.type === 'shed' ? `<div class="btnrow"><button class="btn small primary" id="g-furnish">Innen einrichten</button>${shedCellar(g) ? '' : '<button class="btn small" id="g-link">Gang zum Keller</button>'}</div>` : ''}
     <div class="btnrow"><button class="btn small" id="g-dup">Duplizieren</button><button class="btn small danger" id="g-del">Löschen</button></div>`;
-  const bindNum = (id, set) => { const el = $('#' + id); if (!el) return; el.addEventListener('change', () => { const v = parseFloat(String(el.value).replace(',', '.')); if (!isFinite(v)) { renderPlanPanels(); return; } checkpoint(); set(v); Object.assign(g, normGarden(g)); gardenChanged(); }); };
+  const bindNum = (id, set) => { const el = $('#' + id); if (!el) return; el.addEventListener('change', () => { const v = parseFloat(String(el.value).replace(',', '.')); if (!isFinite(v)) { renderPlanPanels(); return; } checkpoint(); const carry = shedCarry(g); set(v); Object.assign(g, normGarden(g)); shedPlace(g, carry); gardenChanged(); }); };
   bindNum('g-width', v => { g.width = v; }); bindNum('g-w', v => { g.w = v; }); bindNum('g-d', v => { g.d = v; }); bindNum('g-h', v => { g.h = v; });
   bindNum('g-rot', v => { g.rot = v * Math.PI / 180; }); bindNum('g-size', v => { g.size = v; });
   $('#g-mat')?.addEventListener('change', e => { checkpoint(); g.mat = e.target.value; gardenChanged(); });
@@ -2387,7 +2402,7 @@ cv.addEventListener('pointerdown', e => {
     const v = vertexAt(sx, sy);
     if (v) { if (P.sel !== v.room.id) selectRoom(v.room.id); const members = e.altKey ? coincident(v.room.points[v.i]) : [{ room: v.room, i: v.i }]; P.action = { type: 'vertex', members, before: snapshot(), moved: false, sx0: sx, sy0: sy }; return; }
     const r = roomAt(wx, wy);
-    if (r) { if (P.sel !== r.id) selectRoom(r.id); P.action = { type: 'room', room: r, start: [wx, wy], orig: r.points.map(p => [...p]), before: snapshot(), moved: false, sx0: sx, sy0: sy }; return; }
+    if (r) { if (P.sel !== r.id) selectRoom(r.id); P.action = { type: 'room', room: r, start: [wx, wy], orig: r.points.map(p => [...p]), items: F().items.filter(it => pointInPoly([it.x, it.y], r.points)).map(it => [it, it.x, it.y]), before: snapshot(), moved: false, sx0: sx, sy0: sy }; return; }
     P.action = { type: 'pan', sx, sy, ox: P.ox, oy: P.oy, sx0: sx, sy0: sy, deselect: true };
     return;
   }
@@ -2430,6 +2445,7 @@ cv.addEventListener('pointermove', e => {
     let dx = wx - a.start[0], dy = wy - a.start[1];
     if (P.grid > 0) { dx = Math.round(dx / P.grid) * P.grid; dy = Math.round(dy / P.grid) * P.grid; }
     a.room.points = a.orig.map(p => [r3(p[0] + dx), r3(p[1] + dy)]);
+    for (const [it, x, y] of a.items) { it.x = r3(x + dx); it.y = r3(y + dy); }
     a.moved = true; requestPlanDraw(); return;
   }
   if (a?.type === 'rect') { a.b = snapPoint(wx, wy); P.cursor = a.b; requestPlanDraw(); return; }
@@ -2461,7 +2477,7 @@ cv.addEventListener('pointermove', e => {
     else if (a.type === 'gmove') {
       let dx = wx - a.start[0], dy = wy - a.start[1];
       if (P.grid > 0) { dx = Math.round(dx / P.grid) * P.grid; dy = Math.round(dy / P.grid) * P.grid; }
-      if (a.orig.pts) a.g.pts = a.orig.pts.map(q => [r3(q[0] + dx), r3(q[1] + dy)]); else { a.g.x = r3(a.orig.x + dx); a.g.y = r3(a.orig.y + dy); }
+      if (a.orig.pts) a.g.pts = a.orig.pts.map(q => [r3(q[0] + dx), r3(q[1] + dy)]); else { a.g.x = r3(a.orig.x + dx); a.g.y = r3(a.orig.y + dy); shedPlace(a.g, a.carry); }
     } else {
       const o = a.orig || (a.orig = JSON.parse(JSON.stringify(a.g))), O = rectCorners(o)[(a.i + 2) % 4], C = gridSnap(wx, wy);
       const c = Math.cos(o.rot), sn = Math.sin(o.rot), vx = C[0] - O[0], vy = C[1] - O[1];
@@ -2561,7 +2577,7 @@ function siteDown(sx, sy, wx, wy, e) {
       if (d.kind === 'rect') { const i = ptHandleAt(sx, sy, rectCorners(sel)); if (i >= 0) { P.action = { type: 'gresize', g: sel, i, before: snapshot(), moved: false, sx0: sx, sy0: sy }; return; } }
     }
     const g = gardenAt(wx, wy);
-    if (g) { if (P.gsel !== g.id) { P.gsel = g.id; P.bsel = null; renderPlanPanels(); } P.action = { type: 'gmove', g, start: [wx, wy], orig: JSON.parse(JSON.stringify(g)), before: snapshot(), moved: false, sx0: sx, sy0: sy }; requestPlanDraw(); return; }
+    if (g) { if (P.gsel !== g.id) { P.gsel = g.id; P.bsel = null; renderPlanPanels(); } P.action = { type: 'gmove', g, start: [wx, wy], orig: JSON.parse(JSON.stringify(g)), carry: shedCarry(g), before: snapshot(), moved: false, sx0: sx, sy0: sy }; requestPlanDraw(); return; }
     if (!P.gsel && !P.bsel) { const i = ptHandleAt(sx, sy, plotPoly()); if (i >= 0) { const before = snapshot(); ensurePlot(); P.action = { type: 'plotv', i, before, moved: false, sx0: sx, sy0: sy }; return; } }
     const b = buildingAt(wx, wy);
     if (b) { const id = b.nodes[0].r.id; if (!P.bsel || !b.ids.has(P.bsel)) { P.bsel = id; P.gsel = null; renderPlanPanels(); requestPlanDraw(); } startBuildingMove(b, wx, wy, sx, sy); return; }
@@ -4074,6 +4090,17 @@ const shedName = el => el.name || 'Gartenhaus';
 const shedToW = (el, lx, lz) => { const c = Math.cos(el.rot), s = Math.sin(el.rot); return [el.x + lx * c - lz * s, el.y + lx * s + lz * c]; };
 const shedToL = (el, x, z) => { const c = Math.cos(el.rot), s = Math.sin(el.rot), dx = x - el.x, dz = z - el.y; return [dx * c + dz * s, -dx * s + dz * c]; };
 const shedInner = el => { const hw = el.w / 2 - SHED_T, hd = el.d / 2 - SHED_T; return [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([a, b]) => shedToW(el, a, b)); };
+// Möbel im Gartenhaus merken (Lage im Haus) und nach Verschieben/Drehen/Größe ändern wieder hineinsetzen
+function shedCarry(el) {
+  if (el?.type !== 'shed') return null;
+  const f = groundFloor();
+  return f.items.map(it => { const [lx, lz] = shedToL(el, it.x, it.y); return { it, lx, lz, dr: it.rot - el.rot }; })
+    .filter(c => Math.abs(c.lx) < el.w / 2 && Math.abs(c.lz) < el.d / 2 && !f.rooms.some(r => pointInPoly([c.it.x, c.it.y], r.points)));
+}
+function shedPlace(el, carry) {
+  if (!carry) return; const hw = el.w / 2 - SHED_T - 0.05, hd = el.d / 2 - SHED_T - 0.05, T = Math.PI * 2;
+  for (const c of carry) { const [x, z] = shedToW(el, clamp(c.lx, -hw, hw), clamp(c.lz, -hd, hd)); c.it.x = r3(x); c.it.y = r3(z); c.it.rot = r3(((c.dr + el.rot) % T + T) % T); }
+}
 function shedAt(x, z, grow = 0) { return sheds().find(el => { const [lx, lz] = shedToL(el, x, z); return Math.abs(lx) < el.w / 2 - SHED_T + grow && Math.abs(lz) < el.d / 2 - SHED_T + grow; }) || null; }
 const shedOverRect = rc => { const el = shedAt(rc[0][0], rc[0][1]); return el && rc.every(p => shedAt(p[0], p[1]) === el) ? el : null; };
 const groundIdx = () => state.floors.indexOf(groundFloor());
@@ -4716,7 +4743,8 @@ function wallSideFromHit(p) {
   return { local, side: local.z >= 0 ? 'L' : 'R' };
 }
 function defaultOpening(type) {
-  const H = F().wallHeight;
+  const H = F().wallHeight, def = F().openDef?.[openTool(type)];
+  if (def) { const o = { ...def }; if (o.type !== 'window') o.height = r3(Math.min(o.height, H - 0.03)); else { o.sill = r3(Math.min(o.sill, H - 0.45)); o.height = r3(Math.max(0.3, Math.min(o.height, H - 0.1 - o.sill))); } return o; }
   if (type === 'door') return { type, width: 0.9, height: r3(Math.min(2.1, H - 0.05)), sill: 0 };
   const sill = 0.9; return { type, width: 1.2, height: r3(Math.max(0.4, Math.min(1.25, H - 0.15 - sill))), sill };
 }
@@ -4753,9 +4781,9 @@ function placeOpening(e) {
   const f = F();
   const count = f.openings.filter(x => x.type === spec.type).length;
   const face = sideNormal(t.w, t.side);
-  const o = { id: uid(), type: spec.type, name: `${spec.type === 'door' ? 'Tür' : 'Fenster'} ${count + 1}`,
+  const o = normOpening({ ...spec, id: uid(), name: `${OPEN_NAMES[spec.type]} ${count + 1}`,
     x: r3(t.w.a[0] + t.w.u[0] * t.pos), y: r3(t.w.a[1] + t.w.u[1] * t.pos), dir: [...t.w.u],
-    width: spec.width, height: spec.height, sill: spec.sill, face: [...face], hingeVec: neg2(t.w.u), open: false };
+    face: [...face], hingeVec: neg2(t.w.u), open: false });
   f.openings.push(o);
   scheduleSave();
   T3.preview.visible = false;
@@ -5633,6 +5661,11 @@ function renderOpeningProps(box, s) {
   if (!o || !pl) { box.innerHTML = ''; return; }
   const w = pl.w, list = T3.placements.get(w.key) || [];
   const isDoor = o.type === 'door', isPass = o.type === 'passage', cm = v => Math.round(v * 100);
+  const kind = openTool(o.type), fl = F(), def = fl.openDef?.[kind], favs = openFavs().filter(f => openTool(f.spec.type) === kind);
+  const same = (x, y) => !!x && !!y && OPEN_KEYS.every(k => JSON.stringify(x[k]) === JSON.stringify(y[k]));
+  const kindName = kind === 'window' ? 'Fenster' : 'Türen', isDef = same(def, openSpec(o));
+  // Jede Anpassung macht diese Tür/dieses Fenster zum Standard für neue auf der Ebene
+  const edited = () => { const sp = openSpec(o); if (sp) { fl.openDef = { ...fl.openDef, [kind]: sp }; } rebuildAfterEdit(); };
   const swingSide = dot2(o.face, w.nL) >= 0 ? 'L' : 'R';
   const opt = (obj, v) => Object.entries(obj).map(([k, n]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${esc(Array.isArray(n) ? n[0] : n)}</option>`).join('');
   const H = F().wallHeight, presets = isPass
@@ -5662,6 +5695,10 @@ function renderOpeningProps(box, s) {
     </div>
     <p class="hint" style="margin-top:-4px">Position = Mitte, gemessen vom Wandanfang (Wand ${fmtM(w.len)}). Oder einfach in der Ansicht ziehen.</p>
     ${extra}
+    <div class="field" style="margin-top:8px"><label>Favoriten <span class="thin">(in diesem Browser)</span></label>
+      ${favs.length ? `<div class="favs">${favs.map(f => `<span class="fav"><button class="btn small" data-fav="${f.id}" title="Übernehmen">${f.spec.type === 'passage' ? '◠ ' : ''}${esc(f.name)}</button><button class="btn small fav-x" data-favdel="${f.id}" title="Favorit löschen" aria-label="Favorit ${esc(f.name)} löschen">×</button></span>`).join('')}</div>` : ''}
+      <button class="btn small" id="p-favsave">☆ Als Favorit speichern</button></div>
+    <p class="hint">${isDef ? `Neue ${kindName} auf „${esc(fl.name)}“ werden so eingebaut.` : `Sobald du etwas änderst, werden neue ${kindName} auf „${esc(fl.name)}“ so eingebaut.`}${def ? ' <a href="#" id="p-defreset">Standard zurücksetzen</a>' : ''}</p>
     ${isDoor ? `<div class="kv" style="margin-top:6px"><span>Öffnet in</span><b>${esc(sideName(w, swingSide))}</b></div>
     <div class="btnrow" style="margin-top:8px"><button class="btn small" id="p-flip">Öffnungsseite wechseln</button><button class="btn small" id="p-hinge">Anschlag wechseln</button></div>
     <label class="check" style="margin-top:10px"><input type="checkbox" id="p-open" ${o.open ? 'checked' : ''}> Tür offen</label>` : ''}
@@ -5679,9 +5716,9 @@ function renderOpeningProps(box, s) {
       const err = openingError(w, test, list);
       if (err) { toast(err, 'error'); renderProps(); return; }
       checkpoint();
-      if (prop === 'pos') { const p = r3(v / 100); o.x = r3(w.a[0] + w.u[0] * p); o.y = r3(w.a[1] + w.u[1] * p); }
-      else o[prop] = r3(v / 100);
-      rebuildAfterEdit();
+      if (prop === 'pos') { const p = r3(v / 100); o.x = r3(w.a[0] + w.u[0] * p); o.y = r3(w.a[1] + w.u[1] * p); rebuildAfterEdit(); return; }
+      o[prop] = r3(v / 100);
+      edited();
     });
   };
   numField('#p-w', 'width'); numField('#p-h', 'height'); numField('#p-sill', 'sill'); numField('#p-pos', 'pos');
@@ -5691,27 +5728,48 @@ function renderOpeningProps(box, s) {
     if (err && vals.width > o.width) { test.width = o.width; err = openingError(w, test, list); } // Breite passt nicht → nur Höhe/Brüstung übernehmen
     if (err) { toast(err, 'error'); return; }
     checkpoint(); Object.assign(o, vals, { width: test.width }); if ((o.name === 'Tür' || o.name === 'Fenster' || o.name === 'Ladentür' || o.name === 'Schaufenster') && (b.dataset.k === 'laden' || b.dataset.k === 'schau')) o.name = b.dataset.k === 'laden' ? 'Ladentür' : 'Schaufenster';
-    rebuildAfterEdit(); toast(`${n} übernommen.`);
+    edited(); toast(`${n} übernommen.`);
   }));
   if (isDoor) {
     $('#p-flip').addEventListener('click', () => { checkpoint(); o.face = neg2(o.face); rebuildAfterEdit(); });
     $('#p-hinge').addEventListener('click', () => { checkpoint(); o.hingeVec = neg2(o.hingeVec); rebuildAfterEdit(); });
     $('#p-open').addEventListener('change', e => { checkpoint(); o.open = e.target.checked; rebuildAfterEdit(); });
   }
+  box.querySelectorAll('[data-fav]').forEach(b => b.addEventListener('click', () => {
+    const f = favs.find(x => x.id === b.dataset.fav); if (!f) return;
+    const vals = { ...f.spec }; let test = { ...o, ...vals, pos: pl.pos }, err = openingError(w, test, list);
+    if (err && vals.width > o.width) { vals.width = o.width; test = { ...test, width: o.width }; err = openingError(w, test, list); }
+    if (err) { toast(err, 'error'); return; }
+    checkpoint(); const rename = o.name === OPEN_NAMES[o.type] || /^(Tür|Fenster|Durchgang)( \d+)?$/.test(o.name);
+    Object.assign(o, vals); Object.assign(o, normOpening(o)); if (rename) o.name = f.name; edited(); toast(`Favorit „${f.name}“ übernommen.`);
+  }));
+  box.querySelectorAll('[data-favdel]').forEach(b => b.addEventListener('click', () => {
+    const all = openFavs(), f = all.find(x => x.id === b.dataset.favdel); if (!f) return;
+    saveFavs(all.filter(x => x.id !== f.id)); renderProps(); toast(`Favorit „${f.name}“ gelöscht.`);
+  }));
+  $('#p-favsave').addEventListener('click', () => {
+    const all = openFavs(), sp = openSpec(o), dup = all.find(x => same(x.spec, sp));
+    if (dup) { toast(`Schon als Favorit „${dup.name}“ gespeichert.`); return; }
+    const base = /^(Tür|Fenster|Durchgang)( \d+)?$/.test(o.name) ? `${OPEN_NAMES[o.type]} ${cm(o.width)}×${cm(o.height)}` : o.name;
+    let name = base, i = 2; while (all.some(x => x.name === name)) name = `${base} (${i++})`;
+    if (!saveFavs([...all, { id: uid(), name, spec: sp }])) { toast('Der Browser lässt hier nichts speichern.', 'error'); return; }
+    renderProps(); toast(`Als Favorit „${name}“ gespeichert.`);
+  });
+  $('#p-defreset')?.addEventListener('click', e => { e.preventDefault(); checkpoint(); const d = { ...fl.openDef }; delete d[kind]; fl.openDef = d; scheduleSave(); renderProps(); toast(`Neue ${kindName} bekommen wieder die üblichen Maße.`); });
   $('#p-wall').addEventListener('click', () => setSel({ kind: 'wall', key: w.key, side: swingSide }));
   $('#p-del').addEventListener('click', () => deleteOpening(o.id));
-  const set = (k, v) => { checkpoint(); o[k] = v; Object.assign(o, normOpening(o)); rebuildAfterEdit(); };
+  const set = (k, v) => { checkpoint(); o[k] = v; Object.assign(o, normOpening(o)); edited(); };
   box.querySelectorAll('#p-kind button').forEach(b => b.addEventListener('click', () => {
     if (b.dataset.v === o.type) return; checkpoint();
     const rename = o.name === OPEN_NAMES[o.type] || /^(Tür|Durchgang)( \d+)?$/.test(o.name);
     o.type = b.dataset.v; if (o.type === 'passage') Object.assign(o, { shape: o.shape || 'rect', frame: o.frame || 'weiss' }); Object.assign(o, normOpening(o));
-    if (rename) o.name = OPEN_NAMES[o.type]; rebuildAfterEdit();
+    if (rename) o.name = OPEN_NAMES[o.type]; edited();
   }));
   $('#p-shape')?.addEventListener('change', e => set('shape', e.target.value));
   $('#p-frame')?.addEventListener('change', e => set('frame', e.target.value));
   $('#p-style')?.addEventListener('change', e => set('style', e.target.value));
   $('#p-fcol')?.addEventListener('change', e => set('fcol', e.target.value));
-  $('#p-shade')?.addEventListener('change', e => { checkpoint(); o.shade = e.target.value; o.shadeAmt = SHADE_AMT[o.shade] ?? 0.3; o.shadeCol = null; rebuildAfterEdit(); });
+  $('#p-shade')?.addEventListener('change', e => { checkpoint(); o.shade = e.target.value; o.shadeAmt = SHADE_AMT[o.shade] ?? 0.3; o.shadeCol = null; edited(); });
   $('#p-amt')?.addEventListener('input', e => { $('#p-amt-out').textContent = e.target.value + ' %'; });
   $('#p-amt')?.addEventListener('change', e => set('shadeAmt', +e.target.value / 100));
   $('#p-scol')?.addEventListener('change', e => set('shadeCol', e.target.value));
@@ -6149,7 +6207,7 @@ setupSettings();
   sp.addEventListener('pointerdown', skip); window.addEventListener('keydown', function k() { window.removeEventListener('keydown', k); if (body.classList.contains('booting')) skip(); });
   $('main').addEventListener('animationend', e => { if (e.animationName === 'appIn') finish(); });
 })();
-if (new URLSearchParams(location.search).has('debug')) window.__rp = { T3, P, W2S, get state() { return state; }, set state(v) { state = normalizeState(v); afterStateReplaced(); }, build3D, roofFrame, walkSurfaces, ceilingAt, updateWalk, stopWalk, startWalk, setMode, setWhole, setActiveFloor, flyTo, fitCamera, fitPlan, renderHouse, renderFloorUI, afterStateReplaced, computeWalls, roomsFromTemplate, FURN, uid, requestPlanDraw, renderPlanPanels, setLayer, setFov, applyTimeOfDay, GFX, gfxMeter, setGfxMode, applyGfx };
+if (new URLSearchParams(location.search).has('debug')) window.__rp = { T3, P, W2S, get state() { return state; }, set state(v) { state = normalizeState(v); afterStateReplaced(); }, build3D, roofFrame, walkSurfaces, ceilingAt, updateWalk, stopWalk, startWalk, setMode, setWhole, setActiveFloor, flyTo, fitCamera, fitPlan, renderHouse, renderFloorUI, afterStateReplaced, computeWalls, roomsFromTemplate, FURN, uid, requestPlanDraw, renderPlanPanels, setLayer, setFov, applyTimeOfDay, GFX, gfxMeter, setGfxMode, applyGfx, shedCarry, shedPlace, defaultOpening, openFavs, setSel: s => setSel(s), groundFloor, F: () => F() };
 requestAnimationFrame(resizePlan);
 requestAnimationFrame(loop);
 </script>
