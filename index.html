@@ -104,6 +104,7 @@ section.group{background:var(--card);border-radius:var(--radius);padding:14px;ma
 .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
 .grid2 input,.grid2 select{width:100%}
 .check{display:flex;gap:8px;align-items:center;font-size:13px;cursor:pointer}
+.fps{position:absolute;left:10px;top:10px;z-index:5;pointer-events:none;font:600 11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:#fff;background:rgba(0,0,0,.45);padding:5px 7px;border-radius:7px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 .footer-cta{margin-top:auto;padding:4px 2px 2px}
 .glass{background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px)}
 .statusbar{position:absolute;left:12px;bottom:12px;background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-radius:980px;padding:6px 14px;font-size:12px;color:#515154;pointer-events:none;max-width:calc(100% - 80px);box-shadow:var(--shadow)}
@@ -149,6 +150,8 @@ canvas#plan{position:absolute;inset:0;width:100%;height:100%;display:block;touch
   #project-name{width:auto;flex:1;min-width:50px;max-width:170px;padding:7px 6px}
   .spacer{display:none}
   .tabs button{padding:5px 11px}
+  @media (max-width: 480px){ #btn-settings{display:none} }
+  .fps{top:auto;bottom:calc(84px + env(safe-area-inset-bottom))}
   .tab-long{display:none}
   input[type=text],input[type=number],select{font-size:16px}
   aside,aside.right{position:fixed;left:0;right:0;bottom:0;width:auto;max-height:75vh;z-index:35;border:0;border-radius:14px 14px 0 0;box-shadow:0 -8px 40px rgba(0,0,0,.18);transform:translateY(105%);transition:transform .3s cubic-bezier(.2,.8,.2,1);padding:0 12px calc(14px + env(safe-area-inset-bottom));visibility:hidden;background:var(--bg)}
@@ -337,12 +340,14 @@ body.booting>header,body.booting>main{animation:appIn 1.25s cubic-bezier(.2,.8,.
   <button class="btn icon" id="btn-undo" title="Rückgängig (Strg/Cmd+Z)" aria-label="Rückgängig"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
   <button class="btn icon" id="btn-redo" title="Wiederholen (Strg/Cmd+Umschalt+Z)" aria-label="Wiederholen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
   <button class="btn icon" id="btn-full" title="Vollbild" aria-label="Vollbild" aria-pressed="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path class="fs-on" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path class="fs-off" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" style="display:none"/></svg></button>
+  <button class="btn icon" id="btn-settings" title="Einstellungen" aria-label="Einstellungen" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg></button>
   <div class="menu">
     <button class="btn icon" id="btn-menu" aria-label="Menü" title="Projekt" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-pop"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
     <div class="menu-pop" id="menu-pop" role="menu" aria-label="Projekt" hidden>
       <button id="m-new" role="menuitem" tabindex="-1">Neues Projekt</button>
       <button id="m-export" role="menuitem" tabindex="-1">Projekt speichern (Datei)</button>
       <button id="m-import" role="menuitem" tabindex="-1">Projekt öffnen (Datei)…</button>
+      <button id="m-settings" role="menuitem" tabindex="-1">Einstellungen…</button>
     </div>
   </div>
   <input type="file" id="file-import" accept=".json,application/json" hidden>
@@ -354,6 +359,19 @@ body.booting>header,body.booting>main{animation:appIn 1.25s cubic-bezier(.2,.8,.
     <button class="choice" value="stairs"><b>Individuell</b><span id="floor-dlg-stairs"></span><span>Die Ebene darunter erscheint durchscheinend als Vorlage.</span></button>
     <button class="choice" value="copy"><b>Als Kopie</b><span id="floor-dlg-src"></span></button>
     <div class="btnrow" style="justify-content:flex-end;margin-top:6px"><button class="btn small" value="cancel">Abbrechen</button></div>
+  </form>
+</dialog>
+
+<dialog id="set-dlg" class="dlg" aria-labelledby="set-dlg-title">
+  <form method="dialog">
+    <h3 id="set-dlg-title">Einstellungen</h3>
+    <p class="sub">Gilt nur für dieses Gerät.</p>
+    <div class="field" style="margin-top:14px"><label>Grafikqualität</label>
+      <div class="seg" id="gfx-seg" role="radiogroup" aria-label="Grafikqualität"><button type="button" data-v="auto" role="radio">Auto</button><button type="button" data-v="low" role="radio">Niedrig</button><button type="button" data-v="mid" role="radio">Mittel</button><button type="button" data-v="high" role="radio">Hoch</button></div>
+    </div>
+    <p class="hint" id="gfx-desc" aria-live="polite"></p>
+    <label class="check" style="margin-top:10px"><input type="checkbox" id="gfx-fps"> Bildrate in der 3D-Ansicht anzeigen</label>
+    <div class="btnrow" style="justify-content:flex-end;margin-top:16px"><button class="btn small primary" value="ok">Fertig</button></div>
   </form>
 </dialog>
 
@@ -497,7 +515,23 @@ const fmtA = v => v.toFixed(1).replace('.', ',') + ' m²';
 const isMobile = () => window.matchMedia('(max-width: 820px)').matches;
 // Sparmodus nur für Handys (Touch + kleiner Bildschirm): keine Nachbearbeitung, kleinere Schatten, weniger Geometrie,
 // gedrosselte Bildrate im Leerlauf. Tablets und Rechner bekommen volle Qualität. Kantenglättung bleibt überall an.
-const LITE = new URLSearchParams(location.search).has('lite') || (window.matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600);
+// Grafikqualität: drei Stufen und „Auto“ (startet passend zum Gerät, senkt die Stufe, wenn es länger ruckelt)
+const GFX_LEVELS = {
+  low:  { name: 'Niedrig', pr: 1,   shadow: 0,    soft: false, post: false, tex: 512,  bump: false, lite: true,  desc: 'Ohne Schatten und Effekte, einfachere Umgebung. Für ältere Handys.' },
+  mid:  { name: 'Mittel',  pr: 1.5, shadow: 2048, soft: false, post: false, tex: 1024, bump: true,  lite: false, desc: 'Schatten und volle Texturen, ohne Leuchteffekte. Gut für Tablets und neuere Handys.' },
+  high: { name: 'Hoch',    pr: 2,   shadow: 4096, soft: true,  post: true,  tex: 1024, bump: true,  lite: false, desc: 'Weiche Schatten, Leuchten und Vignette, volle Schärfe. Für Rechner und starke Tablets.' },
+};
+const GFX_ORDER = ['low', 'mid', 'high'];
+const gfxDevice = () => { const coarse = window.matchMedia('(pointer: coarse)').matches, small = Math.min(screen.width, screen.height) < 600; return coarse ? (small ? 'low' : 'mid') : 'high'; };
+const GFX = (() => {
+  let st = {}; try { st = JSON.parse(localStorage.getItem('rp-gfx') || '{}') || {}; } catch {}
+  const mode = ['auto', ...GFX_ORDER].includes(st.mode) ? st.mode : 'auto';
+  const dev = gfxDevice(), autoLevel = GFX_ORDER.includes(st.auto) && GFX_ORDER.indexOf(st.auto) <= GFX_ORDER.indexOf(dev) ? st.auto : dev;
+  const forced = new URLSearchParams(location.search).has('lite');
+  return { mode: forced ? 'low' : mode, auto: autoLevel, level: forced ? 'low' : mode === 'auto' ? autoLevel : mode, showFps: !!st.fps, fps: 0, upgraded: false };
+})();
+const Q = () => GFX_LEVELS[GFX.level];
+function saveGfx() { try { localStorage.setItem('rp-gfx', JSON.stringify({ mode: GFX.mode, auto: GFX.auto, fps: GFX.showFps })); } catch {} }
 const dot2 = (a, b) => a[0] * b[0] + a[1] * b[1];
 const neg2 = a => [-a[0], -a[1]];
 const unit2 = a => { const l = Math.hypot(a[0], a[1]) || 1; return [a[0] / l, a[1] / l]; };
@@ -871,7 +905,7 @@ const texDef = (kind, key) => texDefs(kind)[key] || texDefs(kind).farbe;
 const canvasCache = new Map(), materialCache = new Map();
 // Texturen: am Rechner 1024 px (Muster wird skaliert gemalt + feine Körnung in voller Auflösung), am Handy 512 px
 const BUMP_K = 1.0;
-const TEX_RES = () => LITE ? 512 : 1024;
+const TEX_RES = () => Q().tex;
 // Relief-Stärke je Textur (0 = glatt); bei Ziegelmauern ist der Mörtel hell, liegt aber tiefer → umgekehrt
 const BUMP = { wall: { putz: 0.7, ziegel: 1.8, beton: 0.8, holz: 1.1, fliesen: 1.2, tapete: 0.25, block: 1.0, stein: 2.0, lattung: 1.2 }, floor: { parkett: 1.1, laminat: 0.9, fliesen: 1.2, teppich: 1.0, beton: 0.8, marmor: 0.3 },
   roof: { ziegel: 2.2, anthrazit: 2.2, schiefer: 1.8, blech: 1.4, gruen: 1.4, kies: 1.8, biber: 2.0, schindel: 1.8, solar: 0.4, reet: 2.2 }, env: { grass: 1.4, lawn: 1.4 } };
@@ -915,7 +949,7 @@ function getMaterial(kind, spec) {
     m = new THREE.MeshStandardMaterial({ map: t, roughness: def.rough ?? 0.9, metalness: 0, side: kind === 'floor' || kind === 'roof' ? THREE.DoubleSide : THREE.FrontSide });
     // Glas und Glasbausteine: durchscheinend (Alpha aus der Textur), dahinter bleibt alles sichtbar
     if (def.alpha) Object.assign(m, { transparent: true, depthWrite: false, metalness: 0.1 });
-    const bs = LITE ? 0 : (BUMP[kind]?.[tex] || 0);
+    const bs = Q().bump ? (BUMP[kind]?.[tex] || 0) : 0;
     if (bs) { const b = new THREE.CanvasTexture(getBumpCanvas(kind, tex, color)); b.wrapS = b.wrapT = THREE.RepeatWrapping; b.repeat.copy(t.repeat); b.anisotropy = 8; m.bumpMap = b; m.bumpScale = bs * BUMP_K; }
     if (kind === 'env') holeShader(m);
     materialCache.set(k, m);
@@ -1225,13 +1259,25 @@ const GARDEN_TYPES = {
   pond:    { name: 'Teich', kind: 'rect', mats: { wasser: 'Wasser' }, mat: 'wasser', w: 2.5, d: 1.8, h: 0 },
   tree:    { name: 'Baum', kind: 'point', mats: { laub: 'Laubbaum', nadel: 'Nadelbaum', obst: 'Obstbaum' }, mat: 'laub', size: 1 },
   bush:    { name: 'Strauch', kind: 'point', mats: { gruen: 'Grün', bluehend: 'Blühend' }, mat: 'gruen', size: 1 },
+  shed:    { name: 'Gartenhaus', kind: 'rect', mats: { holz: 'Holz natur', grau: 'Holz grau lasiert', schwarz: 'Holz schwarz', rot: 'Schwedenrot', weiss: 'Putz weiß', stein: 'Naturstein' }, mat: 'holz', w: 3, d: 2.5, h: 2.2 },
 };
+// Gartenhaus: Fassaden, Dachdeckungen, Dachformen, Seiten (lokal: vorne = +z bei Drehung 0°)
+const SHED_WALL = { holz: ['lattung', '#9b7350', '#5a4232'], grau: ['lattung', '#8f8e88', '#4a4b4d'], schwarz: ['lattung', '#2f3033', '#e9e6df'], rot: ['lattung', '#8e2f25', '#f2efe8'], weiss: ['putz', '#efebe3', '#4a4b4d'], stein: ['stein', '#a39886', '#3d3f42'] };
+const SHED_ROOF = { pappe: ['Dachpappe', 'farbe', '#36383b'], anthrazit: ['Ziegel anthrazit', 'anthrazit', '#3c3f44'], ziegel: ['Ziegel rot', 'ziegel', '#a5442f'], blech: ['Blech', 'blech', '#6f767d'], schindel: ['Holzschindeln', 'schindel', '#8a6a4a'], gruen: ['Gründach', 'gruen', '#4f6b3a'] };
+const SHED_ROOFS = { sattel: 'Satteldach', pult: 'Pultdach', flach: 'Flachdach' };
+const SHED_SIDES = { s: 'Vorne', n: 'Hinten', w: 'Links', e: 'Rechts' };
 function normGarden(g) {
   const d = g && GARDEN_TYPES[g.type]; if (!d) return null;
   const out = { id: String(g.id || uid()), type: g.type, mat: d.mats[g.mat] ? g.mat : d.mat };
   if (d.kind === 'line') { const pts = (g.pts || []).filter(isVec2).map(q => [+q[0], +q[1]]); if (pts.length < 2) return null; out.pts = pts; out.width = clamp(+g.width || 1.2, 0.4, 5); }
   else { if (!isFinite(g.x) || !isFinite(g.y)) return null; out.x = +g.x; out.y = +g.y; }
   if (d.kind === 'rect') { out.w = clamp(+g.w || d.w, 0.3, 40); out.d = clamp(+g.d || d.d, 0.3, 40); out.rot = +g.rot || 0; out.h = clamp(isFinite(+g.h) ? +g.h : d.h, 0, 1.5); }
+  if (g.type === 'shed') {
+    out.w = clamp(out.w, 1.2, 12); out.d = clamp(out.d, 1.2, 12); out.h = clamp(isFinite(+g.h) ? +g.h : d.h, 1.8, 3.5);
+    out.roof = SHED_ROOFS[g.roof] ? g.roof : 'sattel'; out.rmat = SHED_ROOF[g.rmat] ? g.rmat : 'pappe';
+    out.door = SHED_SIDES[g.door] ? g.door : 's'; out.win = clamp(Math.round(isFinite(+g.win) ? +g.win : 2), 0, 4); out.canopy = g.canopy !== false;
+    out.name = typeof g.name === 'string' ? g.name.slice(0, 40) : '';
+  }
   if (d.kind === 'point') out.size = clamp(+g.size || 1, 0.4, 3);
   return out;
 }
@@ -1991,7 +2037,8 @@ function drawSite(path) {
       ctx.beginPath(); g.pts.forEach((q, i) => { const [x, y] = W2S(q[0], q[1]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
       ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = g.width * P.scale + 2; ctx.stroke();
       ctx.strokeStyle = PATH_COLS[g.mat]; ctx.lineWidth = g.width * P.scale; ctx.stroke();
-    } else if (d.kind === 'rect') {
+    } else if (g.type === 'shed') drawShed2D(g, path);
+    else if (d.kind === 'rect') {
       path(rectCorners(g));
       const fillC = g.type === 'terrace' ? TERR_COLS[g.mat] : g.type === 'pond' ? '#8ec5e6' : '#7a5a40';
       ctx.fillStyle = fillC; ctx.fill(); ctx.strokeStyle = g.type === 'raised' ? '#5b3d22' : g.type === 'pond' ? '#8d877d' : 'rgba(0,0,0,.25)'; ctx.lineWidth = g.type === 'raised' ? 4 : g.type === 'pond' ? 5 : 1.5; ctx.stroke();
@@ -2022,6 +2069,42 @@ function drawSite(path) {
     plot.forEach((a, i) => { const b = plot[(i + 1) % plot.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L * P.scale < 40) return; let nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L; const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; if (pointInPoly([mx + nx * 0.05, my + ny * 0.05], plot)) { nx = -nx; ny = -ny; } const [x, y] = W2S(mx, my); label(fmtM(L), x + nx * 16, y + ny * 16, '#3f7d3a'); });
     plot.forEach(q => handle(q));
   }
+}
+// Freier Platz für ein Gartenhaus: ganz im Grundstück, Abstand zum Haus und zu Gartenelementen, möglichst weit weg vom Zugang
+function freeShedSpot(w, d) {
+  const plot = plotPoly(), pb = polyBBox(plot), hb = houseBBox(), ac = autoAccess(), gate = ac ? ac.b : [(hb.x0 + hb.x1) / 2, hb.z1 + 3];
+  const blocked = (x0, x1, z0, z1) => (x1 > hb.x0 - 1.5 && x0 < hb.x1 + 1.5 && z1 > hb.z0 - 1.5 && z0 < hb.z1 + 1.5) ||
+    state.garden.some(g => { const k = GARDEN_TYPES[g.type].kind; if (k === 'line') return g.pts.some((q, i) => i && distToSeg([(x0 + x1) / 2, (z0 + z1) / 2], g.pts[i - 1], q) < Math.max(w, d) / 2 + g.width / 2 + 0.3);
+      if (k === 'point') return g.x > x0 - 1 && g.x < x1 + 1 && g.y > z0 - 1 && g.y < z1 + 1; const b = polyBBox(rectCorners(g)); return x1 > b.x0 - 0.5 && x0 < b.x1 + 0.5 && z1 > b.z0 - 0.5 && z0 < b.z1 + 0.5; }) ||
+    (ac && distToSeg([(x0 + x1) / 2, (z0 + z1) / 2], ac.a, ac.b) < Math.max(w, d) / 2 + 1.2);
+  let best = null, bs = -Infinity;
+  for (let x = pb.x0 + w / 2 + 0.8; x <= pb.x1 - w / 2 - 0.8; x += 0.5) for (let z = pb.z0 + d / 2 + 0.8; z <= pb.z1 - d / 2 - 0.8; z += 0.5) {
+    const x0 = x - w / 2, x1 = x + w / 2, z0 = z - d / 2, z1 = z + d / 2;
+    if (![[x0 - 0.8, z0 - 0.8], [x1 + 0.8, z0 - 0.8], [x1 + 0.8, z1 + 0.8], [x0 - 0.8, z1 + 0.8]].every(q => pointInPoly(q, plot)) || blocked(x0, x1, z0, z1)) continue;
+    const sc = Math.hypot(x - gate[0], z - gate[1]) - 0.3 * Math.max(0, Math.hypot(x - (hb.x0 + hb.x1) / 2, z - (hb.z0 + hb.z1) / 2) - 12);
+    if (sc > bs) { const dx = (hb.x0 + hb.x1) / 2 - x, dz = (hb.z0 + hb.z1) / 2 - z; bs = sc; best = { x: r3(x), y: r3(z), w, d, door: Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 'e' : 'w') : (dz > 0 ? 's' : 'n') }; }
+  }
+  return best;
+}
+// Gartenhaus im Plan: Dachfarbe, Firstlinie, Tür (Lücke + Aufschlag), Fenster als Doppelstrich, Name
+function drawShed2D(g, path) {
+  const C = rectCorners(g), toS = (lx, lz) => { const c = Math.cos(g.rot), s = Math.sin(g.rot); return W2S(g.x + lx * c - lz * s, g.y + lx * s + lz * c); }, hw = g.w / 2, hd = g.d / 2;
+  path(C); ctx.fillStyle = SHED_ROOF[g.rmat][2]; ctx.globalAlpha = 0.55; ctx.fill(); ctx.globalAlpha = 1;
+  ctx.strokeStyle = '#2b2b2e'; ctx.lineWidth = Math.max(2, 0.08 * P.scale); ctx.stroke();
+  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.setLineDash([5, 4]); ctx.beginPath();
+  if (g.roof === 'sattel') { ctx.moveTo(...toS(-hw, 0)); ctx.lineTo(...toS(hw, 0)); } else if (g.roof === 'pult') { for (const k of [-0.25, 0.25]) { ctx.moveTo(...toS(k * g.w, -hd * 0.6)); ctx.lineTo(...toS(k * g.w, hd * 0.6)); } }
+  ctx.stroke(); ctx.setLineDash([]);
+  const pt = (side, t, off = 0) => { const ns = side === 's' || side === 'n', sg = side === 's' || side === 'e' ? 1 : -1; return ns ? [sg * t, sg * (hd + off)] : [sg * (hw + off), -sg * t]; };
+  const along = side => side === 's' ? [1, 0] : side === 'n' ? [-1, 0] : side === 'e' ? [0, -1] : [0, 1];
+  for (const f of shedLayout(g)) {
+    const [cx, cz] = pt(f.side, f.t), u = along(f.side), half = f.kind === 'door' ? Math.min(0.95, (f.side === 's' || f.side === 'n' ? g.w : g.d) - 0.3) / 2 : Math.min(0.8, (f.side === 's' || f.side === 'n' ? g.w : g.d) * 0.4) / 2;
+    const a = toS(cx - u[0] * half, cz - u[1] * half), b = toS(cx + u[0] * half, cz + u[1] * half);
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(3, 0.1 * P.scale); ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke();
+    ctx.strokeStyle = f.kind === 'door' ? '#2b2b2e' : '#3a8fd6'; ctx.lineWidth = 1.5;
+    if (f.kind === 'door') { const [ox, oz] = pt(f.side, f.t - half, half * 2), o = toS(ox + u[0] * 0, oz), r = Math.hypot(o[0] - a[0], o[1] - a[1]); ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...o); ctx.stroke(); ctx.setLineDash([3, 3]); ctx.beginPath(); const a0 = Math.atan2(o[1] - a[1], o[0] - a[0]), a1 = Math.atan2(b[1] - a[1], b[0] - a[0]); ctx.arc(a[0], a[1], r, a0, a1, ((a1 - a0) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) > Math.PI); ctx.stroke(); ctx.setLineDash([]); }
+    else { ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); }
+  }
+  if (Math.min(g.w, g.d) * P.scale > 46) { const [x, y] = W2S(g.x, g.y); ctx.font = '600 11px system-ui, -apple-system, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#1d1d1f'; ctx.fillText(g.name || 'Gartenhaus', x, y + (P.gsel === g.id ? 14 : 0)); }
 }
 function setLayer(l) {
   if (P.layer === l) return;
@@ -2079,10 +2162,10 @@ function renderSitePanels() {
   state.garden.forEach(g => {
     const d = GARDEN_TYPES[g.type], it = document.createElement('div'); it.className = 'item' + (g.id === P.gsel ? ' active' : '');
     const meta = d.kind === 'line' ? fmtM(polyLen(g.pts)) : d.kind === 'rect' ? `${fmtM(g.w)} × ${fmtM(g.d)}` : d.mats[g.mat];
-    it.innerHTML = `<span class="name">${esc(d.name)} <span class="thin">${esc(d.mats[g.mat])}</span></span><span class="meta">${meta}</span>`;
+    it.innerHTML = `<span class="name">${esc(g.type === 'shed' && g.name ? g.name : d.name)} <span class="thin">${esc(d.mats[g.mat])}</span></span><span class="meta">${meta}</span>`;
     it.addEventListener('click', () => { P.gsel = g.id; renderPlanPanels(); requestPlanDraw(); }); list.append(it);
   });
-  if (!state.garden.length) list.innerHTML = '<p class="hint">Noch nichts angelegt. Zeichne links Wege, Hochbeete, Beete, eine Terrasse oder setze Bäume.</p>';
+  if (!state.garden.length) list.innerHTML = '<p class="hint">Noch nichts angelegt. Zeichne links Wege, Beete, eine Terrasse oder ein Gartenhaus, oder setze Bäume.</p>';
   const houseOut = groundFloor().rooms.some(r => r.points.some(q => !pointInPoly(q, plot) && !onBoundary(q, plot)));
   $('#total-area').innerHTML = `Grundstück ${fmtA(area)} · ${fmtM(pb.w)} × ${fmtM(pb.d)}` + (houseOut ? '<br><b style="color:var(--danger)">Das Haus ragt über die Grundstücksgrenze.</b>' : '');
   const g = P.gsel ? gardenById(P.gsel) : null, bld = !g && P.bsel ? buildingOf(P.bsel) : null;
@@ -2125,15 +2208,31 @@ function renderSitePanels() {
   if (d.kind === 'line') fields = `<div class="grid2">${num('g-width', 'Breite (m)', g.width, 0.4, 5, 0.1)}<div class="field"><label>Länge</label><div class="kv" style="margin:6px 0 0"><b>${fmtM(polyLen(g.pts))}</b></div></div></div>`;
   if (d.kind === 'rect') fields = `<div class="grid2">${num('g-w', 'Breite (m)', g.w, 0.3, 40, 0.1)}${num('g-d', 'Tiefe (m)', g.d, 0.3, 40, 0.1)}${g.type !== 'pond' ? num('g-h', 'Höhe (m)', g.h, 0, 1.5, 0.05) : ''}${num('g-rot', 'Drehung (°)', Math.round(g.rot * 180 / Math.PI), -180, 180, 5)}</div>`;
   if (d.kind === 'point') fields = num('g-size', 'Größe (Faktor)', g.size, 0.4, 3, 0.1);
+  const opts = (o, v) => Object.entries(o).map(([k, n]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${esc(Array.isArray(n) ? n[0] : n)}</option>`).join('');
+  if (g.type === 'shed') fields = `<div class="grid2">${num('g-w', 'Breite (m)', g.w, 1.2, 12, 0.1)}${num('g-d', 'Tiefe (m)', g.d, 1.2, 12, 0.1)}${num('g-h', 'Wandhöhe (m)', g.h, 1.8, 3.5, 0.05)}${num('g-rot', 'Drehung (°)', Math.round(g.rot * 180 / Math.PI), -180, 180, 5)}</div>
+    <div class="field"><label>Dachform</label><div class="seg" id="g-roof">${Object.entries(SHED_ROOFS).map(([k, n]) => `<button data-v="${k}" class="${k === g.roof ? 'active' : ''}">${n.replace('dach', '')}</button>`).join('')}</div></div>
+    <div class="field"><label for="g-rmat">Dachdeckung</label><select id="g-rmat">${opts(SHED_ROOF, g.rmat)}</select></div>
+    <div class="grid2"><div class="field"><label for="g-door">Tür</label><select id="g-door">${opts(SHED_SIDES, g.door)}</select></div>
+    <div class="field"><label for="g-win">Fenster</label><select id="g-win">${[0, 1, 2, 3, 4].map(n => `<option value="${n}" ${n === g.win ? 'selected' : ''}>${n ? n : 'Keine'}</option>`).join('')}</select></div></div>
+    <label class="check" style="margin:2px 0 8px"><input type="checkbox" id="g-canopy" ${g.canopy ? 'checked' : ''}> Vordach über der Tür</label>
+    <div class="kv"><span>Grundfläche</span><b>${fmtA(g.w * g.d)}</b></div>`;
   ed.innerHTML = `<h3>${esc(d.name)}</h3>
-    ${Object.keys(d.mats).length > 1 ? `<div class="field"><label for="g-mat">${g.type === 'tree' || g.type === 'bush' ? 'Art' : g.type === 'bed' ? 'Bepflanzung' : 'Material'}</label><select id="g-mat">${Object.entries(d.mats).map(([k, n]) => `<option value="${k}" ${k === g.mat ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>` : ''}
+    ${g.type === 'shed' ? `<div class="field"><label for="g-name">Name</label><input type="text" id="g-name" maxlength="40" placeholder="Gartenhaus" value="${esc(g.name || '')}"></div>` : ''}
+    ${Object.keys(d.mats).length > 1 ? `<div class="field"><label for="g-mat">${g.type === 'tree' || g.type === 'bush' ? 'Art' : g.type === 'bed' ? 'Bepflanzung' : g.type === 'shed' ? 'Fassade' : 'Material'}</label><select id="g-mat">${Object.entries(d.mats).map(([k, n]) => `<option value="${k}" ${k === g.mat ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>` : ''}
     ${fields}
-    <p class="hint">${d.kind === 'line' ? 'Punkte ziehen zum Verlegen. Doppelklick auf den Weg fügt einen Punkt ein, auf einen Punkt löscht ihn.' : d.kind === 'rect' ? 'Ziehen zum Verschieben, Ecken ziehen zum Ändern der Größe.' : 'Ziehen zum Verschieben.'}</p>
+    <p class="hint">${g.type === 'shed' ? 'Ziehen zum Verschieben, Ecken ziehen zum Ändern der Größe. „Vorne“ ist bei Drehung 0° die untere Seite im Plan. In 3D siehst du es im Garten.' : d.kind === 'line' ? 'Punkte ziehen zum Verlegen. Doppelklick auf den Weg fügt einen Punkt ein, auf einen Punkt löscht ihn.' : d.kind === 'rect' ? 'Ziehen zum Verschieben, Ecken ziehen zum Ändern der Größe.' : 'Ziehen zum Verschieben.'}</p>
     <div class="btnrow"><button class="btn small" id="g-dup">Duplizieren</button><button class="btn small danger" id="g-del">Löschen</button></div>`;
   const bindNum = (id, set) => { const el = $('#' + id); if (!el) return; el.addEventListener('change', () => { const v = parseFloat(String(el.value).replace(',', '.')); if (!isFinite(v)) { renderPlanPanels(); return; } checkpoint(); set(v); Object.assign(g, normGarden(g)); gardenChanged(); }); };
   bindNum('g-width', v => { g.width = v; }); bindNum('g-w', v => { g.w = v; }); bindNum('g-d', v => { g.d = v; }); bindNum('g-h', v => { g.h = v; });
   bindNum('g-rot', v => { g.rot = v * Math.PI / 180; }); bindNum('g-size', v => { g.size = v; });
   $('#g-mat')?.addEventListener('change', e => { checkpoint(); g.mat = e.target.value; gardenChanged(); });
+  if (g.type === 'shed') {
+    const set = (k, v) => { checkpoint(); g[k] = v; Object.assign(g, normGarden(g)); gardenChanged(); };
+    ed.querySelectorAll('#g-roof [data-v]').forEach(b => b.addEventListener('click', () => set('roof', b.dataset.v)));
+    $('#g-rmat').addEventListener('change', e => set('rmat', e.target.value)); $('#g-door').addEventListener('change', e => set('door', e.target.value));
+    $('#g-win').addEventListener('change', e => set('win', +e.target.value)); $('#g-canopy').addEventListener('change', e => set('canopy', e.target.checked));
+    $('#g-name').addEventListener('change', e => { checkpoint(); g.name = e.target.value.trim().slice(0, 40); gardenChanged(); });
+  }
   $('#g-del').addEventListener('click', () => deleteGarden(g.id));
   $('#g-dup').addEventListener('click', () => { const c = JSON.parse(JSON.stringify(g)); delete c.id; if (c.pts) c.pts = c.pts.map(q => [q[0] + 1, q[1] + 1]); else { c.x += 1; c.y += 1; } addGarden(c); });
 }
@@ -2171,6 +2270,7 @@ const TOOL_HINTS = {
   bed: 'Beet als Rechteck aufziehen (oder antippen).',
   terrace: 'Terrasse als Rechteck aufziehen (oder antippen).',
   pond: 'Teich als Rechteck aufziehen (oder antippen).',
+  shed: 'Gartenhaus als Rechteck aufziehen (oder antippen für 3 × 2,5 m). Rechts dann Fassade, Dach, Tür und Fenster gestalten.',
   tree: 'Antippen, um einen Baum zu pflanzen.',
   bush: 'Antippen, um einen Strauch zu setzen.',
   siteSelect: 'Gebäude ziehen = verschieben, knapp außerhalb einer Ecke ziehen = drehen (Handy: halten + zweiter Finger). Grenze: Ecken ziehen, Doppelklick auf eine Kante = neue Ecke. Gartenelemente antippen zum Bearbeiten, ziehen zum Verschieben.',
@@ -2711,7 +2811,7 @@ function init3D() {
   const host = $('#three-host');
   const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true }); // log. Tiefenpuffer gegen Flimmern (z-fighting)
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); // auch am Handy volle Schärfe (mit Kantenglättung)
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = LITE ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = true;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.25; // filmischer Look
   host.append(renderer.domElement);
@@ -2746,7 +2846,7 @@ function init3D() {
   T3.lights = { hemi, fill, room };
   T3.lamps = [0, 1, 2, 3, 4, 5].map(i => { const l = new THREE.PointLight(0xffc37a, 0, i < 2 ? 18 : 22, 1.6); scene.add(l); return l; });
   const sun = new THREE.DirectionalLight(0xfff1dc, 2.5);
-  sun.castShadow = true; sun.shadow.mapSize.set(LITE ? 1024 : 4096, LITE ? 1024 : 4096); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.02;
+  sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.02;
   scene.add(sun); scene.add(sun.target);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), getMaterial('env', { tex: 'grass', color: ENV_TEX.grass.color }));
   ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; ground.receiveShadow = true; ground.userData = { kind: 'ground' };
@@ -2768,8 +2868,17 @@ function init3D() {
   const preview = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), PREV_OK); preview.visible = false; preview.raycast = () => {}; scene.add(preview);
 
   Object.assign(T3, { renderer, labels, scene, camera, controls, sun, ground, env, world, preview });
-  // Postprocessing: HDR-Puffer mit MSAA → Bloom (Lichter glühen) → Vignette → Tonemapping
-  if (!LITE) {
+  applyGfx(false); // Grafikstufe: Schatten, Pixeldichte, ggf. Postprocessing
+  controls.addEventListener('start', () => cancelCine()); // Nutzer greift ein → Kamerafahrt abbrechen
+  controls.addEventListener('change', () => { T3.lastInput = performance.now(); });
+  for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown', 'keyup', 'input', 'change', 'click']) document.addEventListener(ev, () => { T3.lastInput = performance.now(); }, { passive: true, capture: true });
+  new ResizeObserver(resize3D).observe(host);
+  bind3DEvents();
+}
+// Postprocessing erst bauen, wenn eine Stufe es braucht: HDR-Puffer mit MSAA → Bloom (Lichter glühen) → Vignette → Tonemapping
+function ensureComposer() {
+  if (T3.composer) return;
+  const renderer = T3.renderer, scene = T3.scene, camera = T3.camera;
   const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: renderer.capabilities.isWebGL2 ? 4 : 0 });
   const composer = new EffectComposer(renderer, rt);
   composer.addPass(new RenderPass(scene, camera));
@@ -2781,12 +2890,31 @@ function init3D() {
   });
   composer.addPass(vignette); composer.addPass(new OutputPass());
   Object.assign(T3, { composer, bloom, vignette });
+  resize3D();
+}
+// Stufe anwenden: Pixeldichte, Schatten, Effekte; Texturen/Umgebung bei Bedarf neu aufbauen
+function applyGfx(rebuild = true) {
+  const q = Q(), r = T3.renderer; if (!r) return;
+  const texChanged = T3.gfxTex !== undefined && (T3.gfxTex !== q.tex || T3.gfxBump !== q.bump);
+  T3.gfxTex = q.tex; T3.gfxBump = q.bump;
+  r.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.pr));
+  const sun = T3.sun, size = q.shadow || 512;
+  sun.castShadow = q.shadow > 0;
+  if (sun.shadow.mapSize.x !== size) { sun.shadow.mapSize.set(size, size); sun.shadow.map?.dispose(); sun.shadow.map = null; }
+  r.shadowMap.type = q.soft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; r.shadowMap.needsUpdate = true;
+  if (q.post) ensureComposer();
+  T3.scene.traverse(o => { if (o.material) for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.needsUpdate = true; });
+  if (texChanged) {
+    for (const m of materialCache.values()) { m.map?.dispose(); m.bumpMap?.dispose(); m.dispose(); }
+    materialCache.clear(); canvasCache.clear(); leafGeos.clear();
   }
-  controls.addEventListener('start', () => cancelCine()); // Nutzer greift ein → Kamerafahrt abbrechen
-  controls.addEventListener('change', () => { T3.lastInput = performance.now(); });
-  for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown', 'keyup', 'input', 'change', 'click']) document.addEventListener(ev, () => { T3.lastInput = performance.now(); }, { passive: true, capture: true });
-  new ResizeObserver(resize3D).observe(host);
-  bind3DEvents();
+  resize3D();
+  if (rebuild) { T3.envKey = ''; if (mode === '3d') build3D(); }
+  T3.dirty = true; T3.fpsWin = null;
+}
+function setGfxMode(m) {
+  const prev = GFX.level; GFX.mode = m; GFX.level = m === 'auto' ? GFX.auto : m; saveGfx();
+  if (GFX.level !== prev) applyGfx(); renderGfxUI();
 }
 function resize3D() {
   if (!T3.renderer) return;
@@ -3535,7 +3663,7 @@ function polyBBox(pts) { let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = 
 // Laub: verbeulte, glatt schattierte Kugeln mit Blatt-Textur (statt kantiger Low-Poly-Kugeln)
 const leafGeos = new Map();
 function leafGeo(i, detail = 3) {
-  if (LITE) detail = Math.max(1, detail - 1);
+  if (Q().lite) detail = Math.max(1, detail - 1);
   if (!leafGeos.has(detail)) leafGeos.set(detail, [0, 1, 2, 3].map(k => {
     let g = new THREE.IcosahedronGeometry(1, detail); g.deleteAttribute('normal'); g.deleteAttribute('uv'); g = mergeVertices(g);
     const p = g.attributes.position, R = mulberry32(500 + k), ph = [R() * 6, R() * 6, R() * 6];
@@ -3621,7 +3749,7 @@ function buildEnvironment() {
     const occ = buildVillage({ px0, px1, pz0, pz1, night, R, lights, gate, leafMats });
     const free = (x, z, pad = 1.5) => !occ.some(o => x > o[0] - pad && x < o[1] + pad && z > o[2] - pad && z < o[3] + pad);
     const r2 = r1 + size * 1.5 + 55, trunkMat = plainMat(nightCol('#3b2c22'), { roughness: 1 });
-    for (let i = 0; i < (LITE ? 60 : 120); i++) {
+    for (let i = 0; i < (Q().lite ? 60 : 120); i++) {
       const a = R() * Math.PI * 2, r = r1 + (r2 - r1) * Math.sqrt(R()), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
       if (!free(x, z)) continue;
       const s = 0.8 + R() * 0.9, mat = leafMats[Math.floor(R() * leafMats.length)];
@@ -3724,6 +3852,7 @@ function buildGarden(parent, leafMats) {
       }
       continue;
     }
+    if (el.type === 'shed') { buildShed(el, solid, flatB); continue; }
     // Rechteck-Elemente im lokalen System (Mitte, Drehung), dann in die Welt
     const c = Math.cos(el.rot), sn = Math.sin(el.rot), hw = el.w / 2, hd = el.d / 2;
     const toW = (lx, lz) => [el.x + lx * c - lz * sn, el.y + lx * sn + lz * c];
@@ -3753,6 +3882,69 @@ function buildGarden(parent, leafMats) {
     }
   }
   solid.flush(parent, true); flatB.flush(parent, false);
+}
+// Gartenhaus: Baukörper, Dach (Sattel/Pult/Flach), Tür, Fenster, Vordach – im lokalen System gebaut, dann gedreht/verschoben
+function shedLayout(el) { // Tür und Fenster je Seite: [{ side, t (Mitte entlang der Seite), kind }]
+  const len = sd => sd === 's' || sd === 'n' ? el.w : el.d, out = [], dl = len(el.door);
+  const doorT = dl >= 2.4 && el.win > 0 ? -dl / 4 : 0; out.push({ side: el.door, t: doorT, kind: 'door' });
+  const opp = { s: 'n', n: 's', e: 'w', w: 'e' }, sides = el.door === 's' || el.door === 'n' ? ['e', 'w'] : ['s', 'n'];
+  const order = [...(doorT ? [[el.door, dl / 4]] : []), [sides[0], 0], [sides[1], 0], [opp[el.door], 0]];
+  for (const [side, t] of order.slice(0, el.win)) if (len(side) >= 1.1) out.push({ side, t, kind: 'win' });
+  return out;
+}
+function buildShed(el, solid, flatB) {
+  const night = state.world.night, nc = c => night ? shadeHex(c, -0.5) : c, [wt, wc, trimC] = SHED_WALL[el.mat], [, rt, rc] = SHED_ROOF[el.rmat];
+  const wallM = getMaterial('wall', { tex: wt, color: nc(wc) }), roofM = getMaterial('roof', { tex: rt, color: nc(rc) });
+  const trimM = plainMat(nc(trimC), { roughness: 0.6 }), baseM = gardenMat('stein'), doorM = plainMat(nc(el.mat === 'rot' || el.mat === 'schwarz' ? trimC : '#6b4e36'), { roughness: 0.7 });
+  const glassM = night ? plainMat('#ffd9a0', { emissive: '#ffb860', emissiveIntensity: 0.9, roughness: 0.3 }) : plainMat('#2c3a46', { roughness: 0.08, metalness: 0.5 });
+  const { w, d, h } = el, hw = w / 2, hd = d / 2, o = 0.22, c = Math.cos(el.rot), s = Math.sin(el.rot);
+  const place = (batch, mat, g) => { g.rotateY(-el.rot); g.translate(el.x, 0, el.y); worldUV(g); batch.add(mat, g); };
+  const box = (batch, mat, sx, sy, sz, lx, ly, lz, rx = 0) => { const g = new THREE.BoxGeometry(sx, sy, sz); if (rx) g.rotateX(rx); g.translate(lx, ly, lz); place(batch, mat, g); };
+  const prism = (pts, depth, y) => { // Querschnitt in (z, y), entlang x extrudiert
+    const sh = new THREE.Shape(pts.map(([z, yy]) => new THREE.Vector2(-z, yy))), g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: false });
+    g.translate(0, 0, -depth / 2); g.rotateY(Math.PI / 2); g.translate(0, y, 0); place(solid, wallM, g);
+  };
+  box(flatB, baseM, w + 0.08, 0.1, d + 0.08, 0, 0.04, 0); // Sockel
+  box(solid, wallM, w, h, d, 0, h / 2 + 0.02, 0);
+  const H = h + 0.02, th = 0.06;
+  // Dach
+  if (el.roof === 'sattel') {
+    const a = 30 * Math.PI / 180, ta = Math.tan(a), rise = hd * ta; prism([[-hd, 0], [hd, 0], [0, rise]], w, H);
+    for (const sg of [1, -1]) {
+      const ze = sg * (hd + o), ye = H - o * ta, yr = H + rise, L = Math.hypot(hd + o, yr - ye) + 0.04;
+      box(solid, roofM, w + 2 * o, th, L, 0, (ye + yr) / 2 + th / 2 / Math.cos(a), ze / 2, sg * a);
+    }
+  } else if (el.roof === 'pult') {
+    const a = 10 * Math.PI / 180, ta = Math.tan(a), rise = d * ta; prism([[-hd, 0], [hd, 0], [-hd, rise]], w, H);
+    const yF = H - o * ta, yB = H + rise + o * ta, L = Math.hypot(d + 2 * o, yB - yF);
+    box(solid, roofM, w + 2 * o, th, L, 0, (yF + yB) / 2 + th / 2 / Math.cos(a), 0, a);
+  } else {
+    box(solid, roofM, w + 2 * o * 0.6, 0.14, d + 2 * o * 0.6, 0, H + 0.07, 0);
+    box(flatB, trimM, w + 2 * o * 0.6 + 0.02, 0.05, d + 2 * o * 0.6 + 0.02, 0, H + 0.165, 0);
+  }
+  // Ecken (Lisenen) in Kontrastfarbe bei Holzfassaden
+  if (wt === 'lattung') for (const [lx, lz] of [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]]) box(flatB, trimM, 0.1, h, 0.1, lx, h / 2 + 0.02, lz);
+  // Tür, Fenster: an der Seite (Außenkante + e) mit Breite/Höhe; e/w-Seiten liegen quer
+  const feat = (side, t, fw, fh, y, e, dep, mat, batch = flatB) => {
+    const ns = side === 's' || side === 'n', sg = side === 's' || side === 'e' ? 1 : -1;
+    const lx = ns ? sg * t : sg * (hw + e), lz = ns ? sg * (hd + e) : -sg * t;
+    box(batch, mat, ns ? fw : dep, fh, ns ? dep : fw, lx, y, lz);
+  };
+  for (const f of shedLayout(el)) {
+    if (f.kind === 'door') {
+      const dw = Math.min(0.95, (f.side === 's' || f.side === 'n' ? w : d) - 0.3), dh = Math.min(1.95, h - 0.3);
+      feat(f.side, f.t, dw + 0.12, dh + 0.06, (dh + 0.06) / 2 + 0.05, 0.01, 0.04, trimM);
+      feat(f.side, f.t, dw, dh, dh / 2 + 0.08, 0.025, 0.04, doorM);
+      feat(f.side, f.t + dw * 0.35, 0.03, 0.14, 1.0, 0.05, 0.04, HANDLE_MAT);
+      if (el.canopy) feat(f.side, f.t, dw + 0.6, 0.05, Math.min(h - 0.05, dh + 0.35), 0.35, 0.7, trimM, solid);
+    } else {
+      const ww = Math.min(0.8, (f.side === 's' || f.side === 'n' ? w : d) * 0.4), wh = Math.min(0.6, h * 0.3), y = Math.min(h - 0.35, 1.45);
+      feat(f.side, f.t, ww + 0.1, wh + 0.1, y, 0.01, 0.05, trimM);
+      feat(f.side, f.t, ww, wh, y, 0.03, 0.03, glassM);
+      feat(f.side, f.t, 0.04, wh, y, 0.05, 0.02, trimM); feat(f.side, f.t, ww, 0.04, y, 0.05, 0.02, trimM); // Sprossen
+      feat(f.side, f.t, ww + 0.16, 0.04, y - wh / 2 - 0.06, 0.06, 0.1, trimM); // Fensterbank
+    }
+  }
 }
 // Leitungen (Strom/Wasser/Heizung) als Rohre in der Wand – auf Wunsch durch die Wände sichtbar
 const lineMats = {};
@@ -3861,7 +4053,7 @@ function buildVillage({ px0, px1, pz0, pz1, night, R, lights, gate, leafMats }) 
   return occ;
 }
 function buildCity({ px0, px1, pz0, pz1, cx, cz, night, R, lights, gate }) {
-  const SW = 3.2, RW = 10, P = 46, K = LITE ? 2 : 3, CURB = 0.12, Y0 = -CURB;
+  const SW = 3.2, RW = 10, P = 46, K = Q().lite ? 2 : 3, CURB = 0.12, Y0 = -CURB;
   const batch = makeBatch(), env = T3.env;
   // Asphalt als Gelände
   T3.ground.position.y = Y0;
@@ -4866,6 +5058,8 @@ function renderHouse() {
     ${W.plot ? `<div class="field"><label>Grundstück</label><p class="sub" style="margin:0 0 8px">${fmtA(Math.abs(polyArea(W.plot)))} · eigene Grenze</p><button class="btn small" data-act="site">Grundstück & Garten bearbeiten</button></div>`
       : `<div class="field"><div class="valrow"><span class="lbl">Gartengröße (Abstand zur Grenze)</span><b data-out="garden">${fmtM(W.garden)}</b></div><input type="range" data-range="garden" min="1" max="30" step="0.5" value="${W.garden}"><button class="btn small" data-act="site" style="margin-top:8px">Grundstück & Garten gestalten</button></div>`}
     <div class="field"><button class="btn small" data-act="movehouse">Haus auf dem Grundstück verschieben</button></div>
+    <div class="field"><label>Gartenhaus</label>${state.garden.filter(g => g.type === 'shed').map(g => `<div class="valrow" style="margin-bottom:6px"><span class="lbl">${esc(g.name || 'Gartenhaus')} · ${fmtM(g.w)} × ${fmtM(g.d)}</span><button class="btn small" data-shed="${g.id}">Gestalten</button></div>`).join('')}
+      <button class="btn small" data-act="addshed">${state.garden.some(g => g.type === 'shed') ? 'Weiteres Gartenhaus' : 'Gartenhaus hinzufügen'}</button></div>
     <label class="check" style="margin:-4px 0 12px"><input type="checkbox" data-act="hedge" ${W.hedge ? 'checked' : ''}> Büsche entlang der Grundstücksgrenze</label>
     ${accessHTML()}
     <div class="field" style="margin-bottom:0"><label>Tageszeit</label>${seg('time', [['day', 'Tag'], ['night', 'Nacht']], W.night ? 'night' : 'day')}</div>`;
@@ -4925,6 +5119,14 @@ function renderHouse() {
     setMode('plan'); setLayer('site');
     const b = buildings()[0]; if (b) { P.bsel = b.nodes[0].r.id; renderPlanPanels(); requestPlanDraw(); }
     toast(isMobile() ? 'Haus antippen und ziehen zum Verschieben.' : 'Haus ziehen zum Verschieben – alles geht mit.');
+  });
+  const editShed = id => { setMode('plan'); setLayer('site'); setPlanTool('select'); P.gsel = id; P.bsel = null; renderPlanPanels(); requestPlanDraw(); if (isMobile()) openSheet('plan-right'); };
+  box.querySelectorAll('[data-shed]').forEach(b => b.addEventListener('click', () => editShed(b.dataset.shed)));
+  box.querySelector('[data-act="addshed"]').addEventListener('click', () => {
+    ensurePlot(); const spot = freeShedSpot(3, 2.5);
+    if (!spot) { toast('Auf dem Grundstück ist kein Platz frei. Vergrößere das Grundstück oder zeichne das Gartenhaus selbst.', 'error'); return; }
+    checkpoint(); const g = normGarden({ id: uid(), type: 'shed', ...spot }); state.garden.push(g); scheduleSave(); build3D(); renderHouse();
+    toast('Gartenhaus steht im Garten. Unter „Gestalten“ Dach, Fassade, Tür und Fenster wählen.');
   });
   if (box.querySelector('[data-range="garden"]')) bindRange(box.querySelector('[data-range="garden"]'), v => { W.garden = clamp(v, 1, 30); }, () => { box.querySelector('[data-out="garden"]').textContent = fmtM(W.garden); });
   box.querySelector('[data-act="turn"]')?.addEventListener('click', () => change(() => { R.turn = !R.turn; }));
@@ -5168,12 +5370,13 @@ const ICONS = {
   terrace: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 10h18M3 14.5h18M9 5v14M15 5v14"/></svg>',
   pond: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><ellipse cx="12" cy="13" rx="9" ry="6"/><path d="M8 13c1.5-1 2.5 1 4 0s2.5 1 4 0"/></svg>',
   tree: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><circle cx="12" cy="9" r="6"/><path d="M12 15v7"/></svg>',
+  shed: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M2.5 11 12 5l9.5 6"/><path d="M5 10v10h14V10"/><path d="M9.5 20v-6h5v6"/></svg>',
   bush: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 18a4 4 0 0 1 3-6 5 5 0 0 1 10 0 4 4 0 0 1 3 6z"/></svg>',
   props: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>',
 };
 const PLAN_TOOLS = {
   house: [['select', 'Auswählen', 'V'], ['rect', 'Rechteck', 'R'], ['poly', 'Vieleck', 'P'], ['balcony', 'Balkon', 'K'], ['line', 'Leitung', 'L']],
-  site: [['select', 'Auswählen', 'V'], ['path', 'Weg', 'W'], ['raised', 'Hochbeet', 'H'], ['bed', 'Beet', 'B'], ['terrace', 'Terrasse', 'T'], ['pond', 'Teich', 'E'], ['tree', 'Baum', 'A'], ['bush', 'Strauch', 'S']],
+  site: [['select', 'Auswählen', 'V'], ['path', 'Weg', 'W'], ['raised', 'Hochbeet', 'H'], ['bed', 'Beet', 'B'], ['terrace', 'Terrasse', 'T'], ['pond', 'Teich', 'E'], ['shed', 'Gartenhaus', 'G'], ['tree', 'Baum', 'A'], ['bush', 'Strauch', 'S']],
 };
 function renderPlanTools() {
   const t2 = PLAN_TOOLS[P.layer];
@@ -5433,6 +5636,45 @@ function declutterLabels() {
     x.el.classList.toggle('lbl-hidden', hit); if (!hit) placed.push(b);
   }
 }
+// Bildrate messen (nur während sich etwas bewegt, Bild für Bild hintereinander). Auto-Modus: läuft es über
+// mehrere Sekunden zäh, eine Stufe runter; läuft es lange am Anschlag, einmal pro Sitzung eine Stufe hoch probieren.
+function gfxMeter(now, busy) {
+  const prev = T3.prevRender; T3.prevRender = busy ? now : 0;
+  if (!busy || !prev) return;
+  const dt = now - prev; if (dt > 250) return; // Neuaufbau oder Tab im Hintergrund: nicht mitzählen
+  const W = T3.fpsWin || (T3.fpsWin = { t: 0, n: 0, slow: 0, fast: 0 });
+  W.t += dt; W.n++;
+  if (W.t < 2000) return;
+  const fps = 1000 * W.n / W.t; GFX.fps = fps; W.t = 0; W.n = 0;
+  if (GFX.showFps) { const el = $('#fps'); if (el) el.textContent = `${Math.round(fps)} fps · ${Q().name}`; }
+  if (GFX.mode !== 'auto') return;
+  W.slow = fps < 26 ? W.slow + 1 : 0; W.fast = fps > 56 ? W.fast + 1 : 0;
+  const i = GFX_ORDER.indexOf(GFX.level);
+  if (W.slow >= 3 && i > 0) { // ~6 s zäh
+    GFX.auto = GFX.level = GFX_ORDER[i - 1]; GFX.lowered = now; saveGfx(); applyGfx(); renderGfxUI();
+    toast(`Grafik automatisch auf „${Q().name}“ gesenkt, damit es flüssig läuft. Ändern unter Einstellungen.`);
+  } else if (W.fast >= 15 && !GFX.upgraded && i < GFX_ORDER.indexOf(gfxDevice()) && now - (GFX.lowered || -1e9) > 60000) { // ~30 s am Anschlag
+    GFX.upgraded = true; GFX.auto = GFX.level = GFX_ORDER[i + 1]; saveGfx(); applyGfx(); renderGfxUI();
+  }
+}
+function renderGfxUI() {
+  const seg = $('#gfx-seg'); if (!seg) return;
+  seg.querySelectorAll('button').forEach(b => { const on = b.dataset.v === GFX.mode; b.classList.toggle('active', on); b.setAttribute('aria-checked', on); });
+  $('#gfx-desc').textContent = GFX.mode === 'auto' ? `Passt sich an: startet passend zum Gerät und senkt die Stufe, wenn es länger ruckelt. Gerade: ${Q().name}.` : Q().desc;
+  $('#gfx-fps').checked = GFX.showFps;
+  let el = $('#fps');
+  if (GFX.showFps && !el) { el = document.createElement('div'); el.id = 'fps'; el.className = 'fps'; $('#three-host').append(el); }
+  if (el) { el.hidden = !GFX.showFps; el.textContent = GFX.fps ? `${Math.round(GFX.fps)} fps · ${Q().name}` : Q().name; }
+}
+function setupSettings() {
+  const dlg = $('#set-dlg');
+  const open = () => { renderGfxUI(); dlg.showModal(); };
+  $('#btn-settings').addEventListener('click', open);
+  $('#m-settings').addEventListener('click', () => { $('#menu-pop').hidden = true; $('#btn-menu').setAttribute('aria-expanded', 'false'); open(); });
+  $('#gfx-seg').querySelectorAll('button').forEach(b => b.addEventListener('click', () => setGfxMode(b.dataset.v)));
+  $('#gfx-fps').addEventListener('change', e => { GFX.showFps = e.target.checked; saveGfx(); renderGfxUI(); });
+  renderGfxUI();
+}
 let last = performance.now();
 function loop(now) {
   requestAnimationFrame(loop);
@@ -5445,15 +5687,17 @@ function loop(now) {
   // Leerlauf: im Sparmodus nur neu zeichnen, wenn sich etwas tut (Stadt-Animationen mit 30 Bildern/s)
   T3.accDt = (T3.accDt || 0) + dt;
   const busy = T3.fly || T3.walk.active || T3.drag || T3.fovAnim || T3.dirty || now - (T3.lastInput || 0) < 1200;
-  if (LITE && !busy) { if (!T3.anims.length) return; T3.skip = !T3.skip; if (T3.skip) return; }
+  if (Q().lite && !busy) { if (!T3.anims.length) { T3.prevRender = 0; return; } T3.skip = !T3.skip; if (T3.skip) return; }
+  gfxMeter(now, busy);
   const adt = Math.min(0.1, T3.accDt); T3.accDt = 0; T3.dirty = false;
   for (const f of T3.anims) f(adt);
-  if (LITE) T3.renderer.render(T3.scene, T3.camera); else T3.composer.render(adt);
+  if (Q().post && T3.composer) T3.composer.render(adt); else T3.renderer.render(T3.scene, T3.camera);
   T3.labels.render(T3.scene, T3.camera);
   if ((T3.lblN = ((T3.lblN || 0) + 1) % 6) === 0) declutterLabels();
 }
 
 initUI();
+setupSettings();
 (function splash() {
   const sp = $('#splash'), body = document.body, finish = () => { sp?.remove(); body.classList.remove('booting'); };
   if (!sp || reduceMotion()) { finish(); return; }
@@ -5461,7 +5705,7 @@ initUI();
   sp.addEventListener('pointerdown', skip); window.addEventListener('keydown', function k() { window.removeEventListener('keydown', k); if (body.classList.contains('booting')) skip(); });
   $('main').addEventListener('animationend', e => { if (e.animationName === 'appIn') finish(); });
 })();
-if (new URLSearchParams(location.search).has('debug')) window.__rp = { T3, P, W2S, get state() { return state; }, set state(v) { state = normalizeState(v); afterStateReplaced(); }, build3D, roofFrame, walkSurfaces, ceilingAt, updateWalk, stopWalk, startWalk, setMode, setWhole, setActiveFloor, flyTo, fitCamera, fitPlan, renderHouse, renderFloorUI, afterStateReplaced, computeWalls, roomsFromTemplate, FURN, uid, requestPlanDraw, renderPlanPanels, setLayer, setFov, applyTimeOfDay };
+if (new URLSearchParams(location.search).has('debug')) window.__rp = { T3, P, W2S, get state() { return state; }, set state(v) { state = normalizeState(v); afterStateReplaced(); }, build3D, roofFrame, walkSurfaces, ceilingAt, updateWalk, stopWalk, startWalk, setMode, setWhole, setActiveFloor, flyTo, fitCamera, fitPlan, renderHouse, renderFloorUI, afterStateReplaced, computeWalls, roomsFromTemplate, FURN, uid, requestPlanDraw, renderPlanPanels, setLayer, setFov, applyTimeOfDay, GFX, gfxMeter, setGfxMode, applyGfx };
 requestAnimationFrame(resizePlan);
 requestAnimationFrame(loop);
 </script>
