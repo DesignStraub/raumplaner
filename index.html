@@ -58,6 +58,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .dlg .choice span{font-size:13px;opacity:.75}
 .dlg .choice:hover,.dlg .choice:focus-visible{border-color:var(--accent);background:rgba(0,113,227,.06);outline:none}
 .btn[hidden]{display:none}
+#acc-side button{padding:5px 1px;font-size:12px;text-overflow:clip}
 .seg.iw{flex:none}.seg.iw button{flex:none;overflow:visible;padding:4px 9px;font-size:12px}
 .menu-pop button{font:inherit;text-align:left;border:0;background:none;padding:8px 12px;border-radius:7px;cursor:pointer;color:var(--text)}
 .menu-pop button:hover,.menu-pop button:focus-visible{background:var(--accent);color:#fff;outline:none}
@@ -203,6 +204,10 @@ canvas#plan{position:absolute;inset:0;width:100%;height:100%;display:block;touch
 .toolgrid.five .tool{padding:8px 2px 7px;font-size:10.5px;gap:3px}
 .toolgrid.five .tool svg{width:19px;height:19px}
 section.toolbox{padding:6px}
+.hint.clamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+.hint.clamp.open{display:block;-webkit-line-clamp:unset}
+#plan-left.site .ptabs,#plan-left.site [data-tab]{display:none!important}
+#plan-left:not(.site) .site-only{display:none}
 /* Reiter im Seitenpanel (Apple-Segmente mit Symbol und Text) */
 .ptop{position:sticky;top:-12px;z-index:3;background:var(--bg);margin:-12px -12px 10px;padding:12px 12px 2px}
 .ptabs{display:flex;gap:2px;background:var(--fill-2);border-radius:11px;padding:2px}
@@ -380,8 +385,17 @@ body.booting>header,body.booting>main{animation:appIn 1.25s cubic-bezier(.2,.8,.
 
   <!-- ===================== GRUNDRISS ===================== -->
   <div class="view" id="view-plan">
-    <aside id="plan-left" data-tabs="floors:Ebenen:layers,draw:Zeichnen:pencil,defaults:Standard:sliders">
-      <div class="sheet-head"><span>Einstellungen</span><button class="btn small" data-close-sheet>Schließen</button></div>
+    <aside id="plan-left" data-tabs="floors:Ebenen:layers,tpl:Vorlage:template,defaults:Standard:sliders">
+      <div class="sheet-head"><span>Grundriss</span><button class="btn small" data-close-sheet>Schließen</button></div>
+      <section class="group hide-mobile toolbox">
+        <div class="toolgrid" id="tools2d" role="toolbar" aria-label="Werkzeuge"></div>
+        <p class="hint clamp" id="tool-hint" style="margin:8px 4px 2px" title="Antippen für den ganzen Hinweis"></p>
+      </section>
+      <section class="group site-only">
+        <h3>Grundstück <span class="thin">&amp; Garten</span></h3>
+        <p class="hint">Hier gestaltest du alles rund ums Haus: Grenze, Wege, Beete, Terrasse, Teich, Gartenhaus, Bäume. Das Haus selbst lässt sich als Ganzes verschieben.</p>
+        <button class="btn small" id="site-back">← Zurück zum Hausgrundriss</button>
+      </section>
       <section class="group" data-tab="floors">
         <h3>Ebenen</h3>
         <div class="list" id="floor-list"></div>
@@ -393,25 +407,18 @@ body.booting>header,body.booting>main{animation:appIn 1.25s cubic-bezier(.2,.8,.
         </div>
         <div class="btnrow"><button class="btn small" id="floor-add">+ Neue Ebene …</button><button class="btn small" id="floor-add-cellar">+ Keller</button></div>
       </section>
-      <section class="group" data-tab="draw">
-        <h3>Zeichnen</h3>
-        <div class="toolgrid" id="tools2d"></div>
-        <div class="row" style="margin-top:10px"><span class="lbl grow">Raster / Fangen</span>
-          <select id="grid-size"><option value="0.1">10 cm</option><option value="0.25" selected>25 cm</option><option value="0.5">50 cm</option><option value="0">aus</option></select>
-        </div>
-        <p class="hint" id="tool-hint"></p>
-      </section>
-      <section class="group" data-tab="draw">
+      <section class="group" data-tab="tpl">
         <h3>Grundriss-Vorlage</h3>
         <div class="row"><select id="tpl" class="grow"></select><button class="btn" id="tpl-load">Laden</button></div>
         <p class="hint">Ersetzt die Räume der aktuellen Ebene. Oder zeichne deine Räume selbst.</p>
       </section>
       <section class="group" data-tab="defaults">
         <h3>Voreinstellungen (für alles)</h3>
-        <div class="field"><label for="def-thick">Wandstärke (cm)</label><input type="number" id="def-thick" min="5" max="50" step="1"></div>
+        <div class="grid2"><div class="field"><label for="def-thick">Wandstärke (cm)</label><input type="number" id="def-thick" min="5" max="50" step="1"></div>
+        <div class="field"><label for="grid-size">Raster beim Zeichnen</label><select id="grid-size"><option value="0.1">10 cm</option><option value="0.25" selected>25 cm</option><option value="0.5">50 cm</option><option value="0">aus</option></select></div></div>
         <div class="field"><label>Wände</label><div id="def-wall"></div></div>
         <div class="field"><label>Boden</label><div id="def-floor"></div></div>
-        <p class="hint">Gilt für alle Räume. Einzelne Wände und Böden änderst du danach in der 3D-Ansicht.</p>
+        <p class="hint">Wände und Boden gelten für alle Räume. Einzelne Wände und Böden änderst du danach in der 3D-Ansicht.</p>
       </section>
     </aside>
 
@@ -466,7 +473,7 @@ body.booting>header,body.booting>main{animation:appIn 1.25s cubic-bezier(.2,.8,.
       <div class="statusbar" id="status-3d"></div>
       <div class="mobilebar" id="mobilebar-3d"></div>
     </div>
-    <aside class="right" id="panel-3d" data-tabs="edit:Auswahl:props,add:Möbel:sofa,house:Haus:house,view:Ansicht:eye">
+    <aside class="right" id="panel-3d" data-tabs="edit:Auswahl:props,add:Möbel:sofa,house:Haus:house,env:Umgebung:tree,view:Ansicht:eye">
       <div class="sheet-head"><span>Details</span><button class="btn small" data-close-sheet>Schließen</button></div>
       <section class="group hide-mobile toolbox">
         <div class="toolgrid five" id="tools3d" role="toolbar" aria-label="Werkzeuge"></div>
@@ -474,14 +481,16 @@ body.booting>header,body.booting>main{animation:appIn 1.25s cubic-bezier(.2,.8,.
       <section class="group" id="props" data-tab="edit"></section>
       <section class="group" id="catalog-box" data-tab="add"></section>
       <section class="group" id="house-box" data-tab="house"></section>
+      <section class="group" id="env-box" data-tab="env"></section>
       <section class="group" data-tab="view">
         <h3>Ansicht</h3>
+        <div id="view-house"></div>
         <div class="field"><label for="cut">Wände abschneiden: <b id="cut-val">aus</b></label><input type="range" id="cut" min="0.3" max="2.6" step="0.05" value="2.6"></div>
         <label class="check"><input type="checkbox" id="show-labels" checked> Raumnamen anzeigen</label>
         <label class="check"><input type="checkbox" id="show-lines" checked> Leitungen durch die Wände zeigen</label>
         <div class="row" style="margin-top:10px"><button class="btn small" id="fit-3d">Ansicht zentrieren</button></div>
       </section>
-      <section class="group" data-tab="view">
+      <section class="group" data-tab="edit">
         <h3 id="rooms3d-title">Räume</h3>
         <div class="list" id="rooms3d"></div>
       </section>
@@ -2109,7 +2118,8 @@ function drawShed2D(g, path) {
 function setLayer(l) {
   if (P.layer === l) return;
   P.layer = l; P.sel = null; P.gsel = null; P.lsel = null; P.bsel = null; P.balsel = null; P.draft = [];
-  if (l === 'site' && !state.world.plot) { state.world.plot = autoPlot(); scheduleSave(); } // Grenze bleibt ab jetzt fest, auch wenn Räume dazukommen P.action = null; P.tool = 'select';
+  if (l === 'site' && !state.world.plot) { state.world.plot = autoPlot(); scheduleSave(); } // Grenze bleibt ab jetzt fest, auch wenn Räume dazukommen
+  P.action = null; P.tool = 'select'; $('#plan-left').classList.toggle('site', l === 'site'); $('#plan-left .sheet-head span').textContent = l === 'site' ? 'Grundstück' : 'Grundriss';
   renderPlanTools(); setPlanTool('select'); renderFloorUI(); renderPlanPanels(); fitPlan();
   if (l === 'site') toast('Grundstück & Garten: Gebäude verschieben, Grenze formen, Wege und Beete zeichnen.');
 }
@@ -2132,7 +2142,7 @@ function autoAccess() {
 }
 function accessHTML() {
   const A = state.world.access;
-  return `<div class="field"><label>Zugangsweg zum Haus</label><div class="seg" id="acc-side"><button data-v="off" class="${A.on ? '' : 'active'}">Keiner</button>${Object.entries(ACCESS_SIDES).map(([k, [n]]) => `<button data-v="${k}" class="${A.on && A.side === k ? 'active' : ''}">${n}</button>`).join('')}</div></div>
+  return `<div class="field"><label>Zugangsweg zum Haus</label><div class="seg" id="acc-side"><button data-v="off" class="${A.on ? '' : 'active'}">Aus</button>${Object.entries(ACCESS_SIDES).map(([k, [n]]) => `<button data-v="${k}" class="${A.on && A.side === k ? 'active' : ''}">${n}</button>`).join('')}</div></div>
     ${A.on ? `<div class="field"><label for="acc-pos">Position entlang der Hauswand</label><input type="range" id="acc-pos" min="0" max="1" step="0.01" value="${A.pos}"></div>` : ''}
     <p class="hint" style="margin-top:-4px">Seiten wie im Grundriss. Zeichnest du selbst einen Weg, ersetzt er diesen.</p>`;
 }
@@ -5036,9 +5046,10 @@ function renderHouse() {
   const box = $('#house-box'); if (!box) return;
   const W = state.world, R = W.roof, rf = roofFloor(), topF = state.floors[state.floors.length - 1], attic = atticOn();
   const seg = (k, opts, cur) => `<div class="seg" data-seg="${k}">${opts.map(([v, n]) => `<button data-v="${v}" class="${cur === v ? 'active' : ''}">${esc(n)}</button>`).join('')}</div>`;
-  box.innerHTML = `<h3>Haus <span class="thin">&amp; Umgebung</span></h3>
-    <div class="field"><label>Ansicht</label>${seg('view', [['floor', 'Diese Ebene'], ['whole', 'Ganzes Haus']], T3.whole ? 'whole' : 'floor')}</div>
+  box.innerHTML = `<h3>Haus</h3>
+    <div data-move="view"><div class="field"><label>Zeigen</label>${seg('view', [['floor', 'Diese Ebene'], ['whole', 'Ganzes Haus']], T3.whole ? 'whole' : 'floor')}</div>
     ${!T3.whole && floorIdx() > 0 ? `<div class="field"><label>Ebenen darunter</label>${seg('ghost', [['on', 'Durchscheinend'], ['off', 'Normal']], T3.ghost === false ? 'off' : 'on')}</div>` : ''}
+    <div class="field"><label>Tageszeit</label>${seg('time', [['day', 'Tag'], ['night', 'Nacht']], W.night ? 'night' : 'day')}</div></div>
     ${F().roof && R.type !== 'flach' ? '' : `<div class="field"><div class="valrow"><span class="lbl">Raumhöhe „${esc(F().name)}“</span><b data-out="fh">${fmtM(F().wallHeight)}</b></div><input type="range" data-range="fh" min="2" max="5" step="0.05" value="${F().wallHeight}"></div>`}
     <div class="field"><label>Fassade (alle Außenwände)</label><div data-slot="facade"></div></div>
     <div class="field"><label>Dach</label>
@@ -5054,15 +5065,15 @@ function renderHouse() {
       : `<p class="hint" style="margin:0 0 8px">Noch kein Dach. Wähle, ob die oberste Ebene ein bewohntes Dachgeschoss wird – oder ob nur ein Dachspeicher (Spitzboden) obendrauf kommt.</p>
         ${topF.rooms.length && !topF.cellar ? `<div class="btnrow"><button class="btn small primary" data-act="roof">„${esc(topF.name)}“ wird Dachgeschoss</button><button class="btn small" data-act="attic">Dachspeicher obendrauf</button></div>` : '<p class="hint" style="margin:0">Die oberste Ebene hat noch keine Räume.</p>'}`}
     </div>
-    <div class="field"><label>Umgebung</label>${seg('env', [['garden', 'Garten'], ['city', 'Großstadt']], W.env)}</div>
+    <div class="field" style="margin-bottom:0"><button class="btn small" data-act="movehouse">Haus auf dem Grundstück verschieben</button></div>
+    <div data-move="env"><h3>Umgebung <span class="thin">&amp; Garten</span></h3>
+    <div class="field"><label>Lage</label>${seg('env', [['garden', 'Dorf mit Garten'], ['city', 'Großstadt']], W.env)}</div>
     ${W.plot ? `<div class="field"><label>Grundstück</label><p class="sub" style="margin:0 0 8px">${fmtA(Math.abs(polyArea(W.plot)))} · eigene Grenze</p><button class="btn small" data-act="site">Grundstück & Garten bearbeiten</button></div>`
       : `<div class="field"><div class="valrow"><span class="lbl">Gartengröße (Abstand zur Grenze)</span><b data-out="garden">${fmtM(W.garden)}</b></div><input type="range" data-range="garden" min="1" max="30" step="0.5" value="${W.garden}"><button class="btn small" data-act="site" style="margin-top:8px">Grundstück & Garten gestalten</button></div>`}
-    <div class="field"><button class="btn small" data-act="movehouse">Haus auf dem Grundstück verschieben</button></div>
     <div class="field"><label>Gartenhaus</label>${state.garden.filter(g => g.type === 'shed').map(g => `<div class="valrow" style="margin-bottom:6px"><span class="lbl">${esc(g.name || 'Gartenhaus')} · ${fmtM(g.w)} × ${fmtM(g.d)}</span><button class="btn small" data-shed="${g.id}">Gestalten</button></div>`).join('')}
       <button class="btn small" data-act="addshed">${state.garden.some(g => g.type === 'shed') ? 'Weiteres Gartenhaus' : 'Gartenhaus hinzufügen'}</button></div>
     <label class="check" style="margin:-4px 0 12px"><input type="checkbox" data-act="hedge" ${W.hedge ? 'checked' : ''}> Büsche entlang der Grundstücksgrenze</label>
-    ${accessHTML()}
-    <div class="field" style="margin-bottom:0"><label>Tageszeit</label>${seg('time', [['day', 'Tag'], ['night', 'Nacht']], W.night ? 'night' : 'day')}</div>`;
+    ${accessHTML()}</div>`;
   const change = fn => { checkpoint(); fn(); scheduleSave(); build3D(); renderHouse(); renderFloorUI(); };
   box.querySelectorAll('[data-seg] button').forEach(b => b.addEventListener('click', () => {
     const k = b.parentElement.dataset.seg, v = b.dataset.v;
@@ -5138,6 +5149,10 @@ function renderHouse() {
     if (!T3.whole) setWhole(true); else { build3D(); renderHouse(); }
     toast(`Dachspeicher auf „${topF.name}“ gesetzt – Form, Neigung und Deckung stellst du hier ein.`);
   });
+  // Ansicht und Umgebung stehen in eigenen Reitern (Handler sind schon gebunden, die Knoten ziehen nur um)
+  $('#env-box').replaceChildren(...box.querySelector('[data-move="env"]').childNodes);
+  $('#view-house').replaceChildren(...box.querySelector('[data-move="view"]').childNodes);
+  box.querySelectorAll('[data-move]').forEach(n => n.remove());
   box.querySelector('[data-act="roof"]')?.addEventListener('click', () => {
     checkpoint(); topF.roof = true; R.attic = false; scheduleSave(); renderFloorUI();
     if (!T3.whole) setWhole(true); else { build3D(); renderHouse(); }
@@ -5370,6 +5385,7 @@ const ICONS = {
   terrace: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 10h18M3 14.5h18M9 5v14M15 5v14"/></svg>',
   pond: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><ellipse cx="12" cy="13" rx="9" ry="6"/><path d="M8 13c1.5-1 2.5 1 4 0s2.5 1 4 0"/></svg>',
   tree: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><circle cx="12" cy="9" r="6"/><path d="M12 15v7"/></svg>',
+  template: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 12h10M13 4v16M13 9h8"/></svg>',
   shed: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M2.5 11 12 5l9.5 6"/><path d="M5 10v10h14V10"/><path d="M9.5 20v-6h5v6"/></svg>',
   bush: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 18a4 4 0 0 1 3-6 5 5 0 0 1 10 0 4 4 0 0 1 3 6z"/></svg>',
   props: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>',
@@ -5429,7 +5445,8 @@ function setupPanelTabs() {
       e.preventDefault(); bs[j].focus(); setPanelTab(aside.id, bs[j].dataset.ptab, true);
     });
     let saved = null; try { saved = localStorage.getItem('rp-tab-' + aside.id); } catch (e) {}
-    setPanelTab(aside.id, tabs.some(t => t[0] === saved) ? saved : tabs[0][0]);
+    const first = aside.id === 'plan-left' && !state.floors.some(f => f.rooms.length) ? 'tpl' : tabs[0][0]; // leeres Projekt: mit einer Vorlage starten
+    setPanelTab(aside.id, tabs.some(t => t[0] === saved) ? saved : first);
   });
 }
 function setPanelTab(id, tab, user) {
@@ -5495,6 +5512,8 @@ function initUI() {
     afterPlanChange(); fitPlan(); T3.fitted = false; closeSheets();
     toast(`Vorlage „${TEMPLATES[tpl.value].name}“ geladen.`);
   });
+  $('#site-back').addEventListener('click', () => setLayer('house'));
+  $('#tool-hint').addEventListener('click', e => e.currentTarget.classList.toggle('open'));
   $('#grid-size').addEventListener('change', e => { P.grid = parseFloat(e.target.value) || 0; });
   bindText($('#project-name'), v => { state.name = v; });
   bindText($('#floor-name'), v => { F().name = v; }, () => { renderFloorUI(); $('#floor-name').focus(); updateStatus(); });
@@ -5640,7 +5659,7 @@ function declutterLabels() {
 // mehrere Sekunden zäh, eine Stufe runter; läuft es lange am Anschlag, einmal pro Sitzung eine Stufe hoch probieren.
 function gfxMeter(now, busy) {
   const prev = T3.prevRender; T3.prevRender = busy ? now : 0;
-  if (!busy || !prev) return;
+  if (!busy || !prev || document.hidden) return;
   const dt = now - prev; if (dt > 250) return; // Neuaufbau oder Tab im Hintergrund: nicht mitzählen
   const W = T3.fpsWin || (T3.fpsWin = { t: 0, n: 0, slow: 0, fast: 0 });
   W.t += dt; W.n++;
