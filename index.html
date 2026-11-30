@@ -1224,8 +1224,12 @@ function normWorld(w) {
     facade: normSpec('wall', w.facade, null),
     roof: { type: ROOF_TYPES[r.type] ? r.type : 'sattel', pitch: clamp(+r.pitch || 38, 10, 65), knee: clamp(isFinite(+r.knee) && r.knee !== null && r.knee !== '' ? +r.knee : 1.0, 0, 2.5), turn: !!r.turn, over: clamp(isFinite(+r.over) && r.over !== null && r.over !== '' ? +r.over : 0.45, 0, 1.5), attic: !!r.attic, spec: normSpec('roof', r.spec, d.roof.spec) } };
 }
-// Nur die oberste Ebene darf ein Dachgeschoss sein, nur die unterste ein Keller (und nicht die einzige)
-function fixRoofFlags(s) { s.floors.forEach((f, i) => { if (i !== s.floors.length - 1 || f.cellar) f.roof = false; if (i !== 0 || s.floors.length < 2) f.cellar = false; }); }
+// Nur die oberste Ebene darf ein Dachgeschoss sein. Keller liegen als Block ganz unten (beliebig viele), mindestens eine Ebene bleibt über der Erde
+function fixRoofFlags(s) {
+  let below = true; s.floors.forEach(f => { if (!f.cellar) below = false; else if (!below) f.cellar = false; });
+  if (s.floors.length && s.floors.every(f => f.cellar)) s.floors[s.floors.length - 1].cellar = false;
+  s.floors.forEach((f, i) => { if (i !== s.floors.length - 1 || f.cellar) f.roof = false; });
+}
 function defaultState() {
   const f = newFloor('Erdgeschoss');
   return { version: 2, name: 'Mein Zuhause', wallThickness: 0.15,
@@ -1396,8 +1400,10 @@ function updateUndoButtons() { $('#btn-undo').disabled = !undoStack.length; $('#
 
 const F = () => state.floors.find(f => f.id === state.activeFloor) || state.floors[0];
 const floorIdx = () => Math.max(0, state.floors.indexOf(F()));
-function floorBase(idx) { let b = 0; for (let i = 0; i < idx; i++) b += state.floors[i].wallHeight + SLAB; if (state.floors[0]?.cellar) b -= state.floors[0].wallHeight + SLAB; return b; }
+function floorBase(idx) { let b = 0; for (let i = 0; i < idx; i++) b += state.floors[i].wallHeight + SLAB; for (const f of state.floors) { if (!f.cellar) break; b -= f.wallHeight + SLAB; } return b; }
 const hasCellar = () => !!state.floors[0]?.cellar;
+const cellarFloors = () => { const out = []; for (const f of state.floors) { if (!f.cellar) break; out.push(f); } return out; };
+const topCellar = () => cellarFloors().at(-1) || null; // der Keller direkt unter dem Erdgeschoss (dorthin führt der Gang zum Gartenhaus)
 // Grundfläche von Kellerräumen als Rechtecke (Wandaußenkante): Mitte, halbe Maße, Winkel
 function cellarRects(rs) {
   const T = state.wallThickness / 2;
@@ -1410,17 +1416,17 @@ function cellarRects(rs) {
   });
 }
 // Kelleransicht: Rings um den Keller ist das Gelände aufgeschnitten, man sieht das Erdreich (bis zur Schnitthöhe)
-const cellarView = () => hasCellar() && !!T3.renderer && !T3.whole && !T3.walk.active && floorIdx() === 0;
+const cellarView = () => hasCellar() && !!T3.renderer && !T3.whole && !T3.walk.active && !!F().cellar;
 function earthRect() {
-  const b = polyBBox(state.floors[0].rooms.flatMap(r => r.points)), m = 3;
+  const b = polyBBox(cellarFloors().flatMap(f => f.rooms.flatMap(r => r.points))), m = 3;
   return { x0: b.x0 - m, x1: b.x1 + m, z0: b.z0 - m, z1: b.z1 + m };
 }
 // Löcher im Gelände: über Kellerräumen, die vom Haus oder einem Gartenhaus überdeckt sind (ein Gang unter dem Garten bleibt unter der Erde)
 function cellarHoles() {
-  if (!hasCellar() || !state.floors[0].rooms.length) return [];
+  const crs = cellarFloors().flatMap(f => f.rooms); if (!crs.length) return [];
   if (cellarView()) { const e = earthRect(); return [{ cx: (e.x0 + e.x1) / 2, cz: (e.z0 + e.z1) / 2, hx: (e.x1 - e.x0) / 2, hz: (e.z1 - e.z0) / 2, a: 0 }]; }
   const gf = groundFloor();
-  return cellarRects(state.floors[0].rooms.filter(r => { const c = interiorPoint(r.points); return gf.rooms.some(q => pointInPoly(c, q.points)) || !!shedAt(c[0], c[1]); }));
+  return cellarRects(crs.filter(r => { const c = interiorPoint(r.points); return gf.rooms.some(q => pointInPoly(c, q.points)) || !!shedAt(c[0], c[1]); }));
 }
 const inHoleRect = (h, x, z) => { const dx = x - h.cx, dz = z - h.cz, c = Math.cos(-h.a), s = Math.sin(-h.a); return Math.abs(dx * c - dz * s) < h.hx && Math.abs(dx * s + dz * c) < h.hz; };
 const inCellarHole = (x, z) => cellarHoles().some(h => inHoleRect(h, x, z));
@@ -2733,12 +2739,13 @@ function renderFloorUI() {
   const f = F();
   // Liste im Panel
   const list = $('#floor-list'); list.innerHTML = '';
-  const many = state.floors.length > 1;
+  const many = state.floors.length > 1, nC = cellarFloors().length, nU = state.floors.length - nC;
   [...state.floors].reverse().forEach(fl => {
-    const it = document.createElement('div'); it.className = 'item' + (fl.id === f.id ? ' active' : '') + (fl.cellar ? ' fixed' : ''); it.dataset.id = fl.id;
-    const grip = !many ? '' : fl.cellar ? '<span class="grip off" title="Der Keller bleibt ganz unten. Unter „Art“ zum normalen Stockwerk machen, dann lässt er sich verschieben.">▾</span>'
-      : '<span class="grip" title="Ziehen, um die Reihenfolge zu ändern" aria-label="Reihenfolge ändern">⠿</span>';
-    it.innerHTML = `${grip}<span class="name">${fl.roof ? '⌂ ' : ''}${esc(fl.name)}</span><span class="meta">${fl.rooms.length} ${fl.rooms.length === 1 ? 'Raum' : 'Räume'}</span>`;
+    const it = document.createElement('div'); it.className = 'item' + (fl.id === f.id ? ' active' : '') + (fl.cellar ? ' cel' : ''); it.dataset.id = fl.id;
+    const movable = fl.cellar ? nC > 1 : nU > 1;
+    const grip = !many ? '' : movable ? `<span class="grip" title="Ziehen, um die Reihenfolge zu ändern${fl.cellar ? ' (Keller bleiben unter der Erde)' : ''}" aria-label="Reihenfolge ändern">⠿</span>`
+      : `<span class="grip off" title="${fl.cellar ? 'Keller bleiben unter dem Erdgeschoss. Unter „Art“ zum normalen Stockwerk machen, dann lässt sich die Ebene nach oben ziehen.' : 'Einzige Ebene über der Erde'}">${fl.cellar ? '▾' : '⠿'}</span>`;
+    it.innerHTML = `${grip}<span class="name">${fl.roof ? '⌂ ' : fl.cellar ? '▾ ' : ''}${esc(fl.name)}</span><span class="meta">${fl.rooms.length} ${fl.rooms.length === 1 ? 'Raum' : 'Räume'}</span>`;
     it.addEventListener('click', () => setActiveFloor(fl.id));
     list.append(it);
   });
@@ -2748,12 +2755,14 @@ function renderFloorUI() {
   $('#floor-name').value = f.name;
   $('#def-height').value = f.wallHeight;
   $('#floor-del').disabled = !many;
-  const fi = state.floors.indexOf(f), isTop = fi === state.floors.length - 1, canCellar = fi === 0 && many && !f.roof;
+  const fi = state.floors.indexOf(f), isTop = fi === state.floors.length - 1, canCellar = fi === nC && nU > 1 && !f.roof, canUp = f.cellar && fi === nC - 1;
   const ks = $('#floor-kind'); ks.value = f.cellar ? 'cellar' : f.roof ? 'roof' : 'normal';
+  ks.querySelector('[value="normal"]').disabled = f.cellar && !canUp;
   ks.querySelector('[value="roof"]').disabled = !isTop || f.cellar; ks.querySelector('[value="cellar"]').disabled = !canCellar && !f.cellar;
-  $('#floor-add-cellar').disabled = hasCellar();
-  $('#floor-kind-hint').textContent = f.cellar ? `Keller – liegt ${fmtM(f.wallHeight + SLAB)} unter dem Gelände. Mit einer Treppe kommst du ins Erdgeschoss.` : !isTop && fi === 0 && many ? 'Unterste Ebene – du kannst sie unter „Art“ zum Keller machen.' : isTop ? (f.roof ? `Auf diese Ebene kommt das Dach (${ROOF_TYPES[state.world.roof.type]}). Form und Deckung stellst du in der 3D-Ansicht unter „Haus & Umgebung“ ein.` : atticOn() ? 'Oben drauf sitzt ein Dachspeicher (Spitzboden). Einstellen kannst du ihn in der 3D-Ansicht unter „Haus & Umgebung“.' : 'Wähle „Dachgeschoss“ – oder setze in der 3D-Ansicht unter „Haus & Umgebung“ einen Dachspeicher obendrauf.')
-    : 'Dachgeschoss geht nur ganz oben, Keller nur ganz unten – zieh die Ebene in der Liste dorthin.';
+  $('#floor-add-cellar').textContent = nC ? '+ Keller tiefer' : '+ Keller darunter';
+  $('#floor-add-cellar').title = nC ? `Weiteres Kellergeschoss unter „${state.floors[0].name}“ anlegen (Grundriss wird übernommen)` : 'Keller unter dem Haus anlegen (Grundriss vom Erdgeschoss)';
+  $('#floor-kind-hint').textContent = f.cellar ? `Keller – der Boden liegt ${fmtM(-floorBase(fi))} unter dem Gelände.${canUp ? ' Mit einer Treppe kommst du ins Erdgeschoss.' : ' Zum normalen Stockwerk kann nur der oberste Keller werden.'}` : canCellar && !isTop ? 'Unterste Ebene über der Erde – du kannst sie unter „Art“ zum Keller machen.' : isTop ? (f.roof ? `Auf diese Ebene kommt das Dach (${ROOF_TYPES[state.world.roof.type]}). Form und Deckung stellst du in der 3D-Ansicht unter „Haus & Umgebung“ ein.` : atticOn() ? 'Oben drauf sitzt ein Dachspeicher (Spitzboden). Einstellen kannst du ihn in der 3D-Ansicht unter „Haus & Umgebung“.' : 'Wähle „Dachgeschoss“ – oder setze in der 3D-Ansicht unter „Haus & Umgebung“ einen Dachspeicher obendrauf.')
+    : 'Dachgeschoss geht nur ganz oben, Keller nur direkt über den anderen Kellern bzw. ganz unten – zieh die Ebene in der Liste dorthin.';
   // Schwebende Umschalter
   for (const id of ['#floorbar-plan', '#floorbar-3d']) {
     const bar = $(id); bar.innerHTML = '<div class="fb-title">Ebenen</div>';
@@ -2778,23 +2787,36 @@ function renderFloorUI() {
   if (P.layer !== 'site') $('#rooms-title').innerHTML = `Räume <span class="thin">${esc(f.name)}</span>`;
   $('#rooms3d-title').innerHTML = `Räume <span class="thin">${esc(f.name)}</span>`;
 }
-function floorDefaultName(i) { i -= hasCellar() ? 1 : 0; return i === 0 ? 'Erdgeschoss' : `${i}. Obergeschoss`; }
+function floorDefaultName(i) { i -= cellarFloors().length; return i === 0 ? 'Erdgeschoss' : `${i}. Obergeschoss`; }
+// Neuer Keller ganz unten: übernimmt den Grundriss der untersten Ebene (beim ersten Keller: Erdgeschoss)
 function addCellar() {
-  if (hasCellar()) { toast('Es gibt schon einen Keller.'); return; }
   checkpoint();
-  const eg = state.floors[0], f = newFloor('Keller', 2.3);
+  const n = cellarFloors().length, src = state.floors[0], f = newFloor(n ? `${n + 1}. Untergeschoss` : 'Keller', 2.3);
   f.cellar = true; f.exterior = { tex: 'beton', color: WALL_TEX.beton.color };
-  f.rooms = eg.rooms.map((r, i) => ({ id: uid(), name: eg.rooms.length > 1 ? `Kellerraum ${i + 1}` : 'Keller', points: r.points.map(q => [...q]), floor: { tex: 'beton', color: FLOOR_TEX.beton.color }, wallSpec: null }));
+  const rs = src.rooms.filter(r => !/^Gang( \d+)?$/.test(r.name) && !(n && /^Keller .+/.test(r.name) && shedAt(...interiorPoint(r.points))));
+  f.rooms = rs.map((r, i) => ({ id: uid(), name: rs.length > 1 ? `Kellerraum ${i + 1}` : 'Keller', points: r.points.map(q => [...q]), floor: { tex: 'beton', color: FLOOR_TEX.beton.color }, wallSpec: null }));
   state.floors.unshift(f); fixRoofFlags(state);
   scheduleSave(); T3.whole = false; T3.envKey = '';
   setActiveFloor(f.id, true);
-  toast('Keller angelegt – Grundriss vom Erdgeschoss übernommen. Für den Weg nach oben eine Treppe aus dem Möbel-Katalog setzen.');
+  toast(n ? `„${f.name}“ angelegt – Grundriss von „${src.name}“ übernommen. Für den Weg nach oben eine Treppe aus dem Möbel-Katalog setzen.` : 'Keller angelegt – Grundriss vom Erdgeschoss übernommen. Für den Weg nach oben eine Treppe aus dem Möbel-Katalog setzen.');
 }
 // Möbel im Gartenhaus gehören zum Erdgeschoss – wechselt das Erdgeschoss (Umsortieren, Keller), ziehen sie mit um
 function moveShedItems(from, to) {
   if (!from || !to || from === to) return;
   const mv = from.items.filter(it => shedAt(it.x, it.y, 0.05) && !from.rooms.some(r => pointInPoly([it.x, it.y], r.points)));
   if (!mv.length) return; from.items = from.items.filter(it => !mv.includes(it)); to.items.push(...mv);
+}
+// Gartenhaus-Keller und Gang liegen immer im obersten Keller – wechselt der, ziehen Räume, Türen, Treppe und Möbel mit
+function shedLinks() { return hasCellar() ? sheds().map(shedLink).filter(Boolean) : []; }
+function moveShedLinks(links, from, to) {
+  if (!from || !to || from === to || !links.length) return;
+  for (const l of links) {
+    const rs = [l.sRoom, ...l.legs], its = [...l.stairs, ...l.items.map(c => c.it)];
+    from.rooms = from.rooms.filter(r => !rs.includes(r)); to.rooms.push(...rs);
+    from.openings = from.openings.filter(o => !l.doors.includes(o)); to.openings.push(...l.doors);
+    from.openWalls = (from.openWalls || []).filter(e => !l.open.includes(e)); (to.openWalls ||= []).push(...l.open);
+    from.items = from.items.filter(it => !its.includes(it)); to.items.push(...its);
+  }
 }
 // Ebenen am Griff ziehen (Maus und Finger); der Keller bleibt unten
 function bindFloorDrag(list) {
@@ -2803,9 +2825,9 @@ function bindFloorDrag(list) {
     const row = g.closest('.item'), y0 = e.clientY; let moved = false;
     const move = ev => {
       if (!moved && Math.abs(ev.clientY - y0) < 4) return; moved = true; row.classList.add('dragging');
-      const rows = [...list.querySelectorAll('.item:not(.fixed)')].filter(x => x !== row);
+      const cel = row.classList.contains('cel'), rows = [...list.querySelectorAll(cel ? '.item.cel' : '.item:not(.cel)')].filter(x => x !== row);
       const before = rows.find(x => { const b = x.getBoundingClientRect(); return ev.clientY < b.top + b.height / 2; });
-      list.insertBefore(row, before || list.querySelector('.item.fixed'));
+      list.insertBefore(row, before || (cel ? null : list.querySelector('.item.cel')));
     };
     const up = () => {
       window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
@@ -2819,17 +2841,17 @@ function bindFloorDrag(list) {
 function reorderFloors(ids, movedId) {
   const byId = new Map(state.floors.map(f => [f.id, f])), next = ids.map(id => byId.get(id)).filter(Boolean);
   if (next.length !== state.floors.length || next.every((f, i) => f === state.floors[i])) { renderFloorUI(); return; }
-  if (next.some((f, i) => f.cellar && i > 0)) { renderFloorUI(); return; }
+  const nC = cellarFloors().length; if (next.some((f, i) => !!f.cellar !== i < nC)) { renderFloorUI(); return; }
   checkpoint();
-  const gfOld = groundFloor(), roofed = state.floors.some(f => f.roof);
+  const gfOld = groundFloor(), roofed = state.floors.some(f => f.roof), tcOld = topCellar(), links = shedLinks(), topOld = state.floors[state.floors.length - 1];
   state.floors = next;
   if (roofed) { state.floors.forEach(f => { f.roof = false; }); const top = state.floors[state.floors.length - 1]; if (!top.cellar) top.roof = true; }
-  fixRoofFlags(state); moveShedItems(gfOld, groundFloor());
+  fixRoofFlags(state); moveShedItems(gfOld, groundFloor()); moveShedLinks(links, tcOld, topCellar());
   T3.envKey = ''; scheduleSave();
   renderFloorUI(); renderPlanPanels(); requestPlanDraw(); updateStatus(); if (mode === '3d') build3D();
   const m = byId.get(movedId), i = state.floors.indexOf(m), n = state.floors.length;
   const where = i === n - 1 ? 'ganz oben' : state.floors[i - 1] ? `über „${state.floors[i - 1].name}“` : 'ganz unten';
-  toast(`„${m?.name}“ liegt jetzt ${where}.${roofed ? ' Das Dach sitzt auf der obersten Ebene.' : ''} Namen wie „Erdgeschoss“ passt du bei Bedarf unter „Name“ an.`);
+  toast(`„${m?.name}“ liegt jetzt ${where}.${roofed && state.floors[n - 1] !== topOld ? ' Das Dach sitzt jetzt auf der obersten Ebene.' : ''} Namen passt du bei Bedarf unter „Name“ an.`);
 }
 // Neue Ebene: Auswahl „individuell“ (Standard: leer, nur das Treppenhaus wird übernommen) oder „als Kopie“
 function chooseNewFloor() {
@@ -3383,7 +3405,9 @@ function buildFloor(floor, idx, active) {
   }
   for (const w of walls) buildWall(w, viewH, floor, group, pl.map.get(w.key) || [], roofHere ? rf : null);
   for (const it of floor.items) buildItem(it, group, active, idx);
-  if (floor.cellar) { const cv = active && cellarView(); buildPit(walls, group, cv ? Math.min(-base, viewH) : -base); if (cv) buildEarth(group, viewH, -base); }
+  if (floor.cellar) { // Baugrube: oberster Keller bis zum Gelände, tiefere nur über ihr eigenes Geschoss (sonst doppelte Erdwände)
+    const cv = active && cellarView(), pit = floor === topCellar() ? -base : Math.min(-base, floor.wallHeight + SLAB);
+    buildPit(walls, group, cv ? Math.min(pit, viewH) : pit); if (cv) buildEarth(group, viewH, -base, floor); }
   for (const b of floor.balconies || []) rails.push(...buildBalcony(b, walls, group));
   buildLines(floor, group, active);
   T3.floorData[idx] = { walls, placements: pl.map, rails };
@@ -3402,8 +3426,8 @@ function buildPit(walls, group, top) {
   b.flush(group);
 }
 // Erdreich um den Keller: Deckfläche auf Schnitthöhe (Löcher über den Kellerräumen), Schnittkanten bis zum Gelände
-function buildEarth(group, top, ground) {
-  const e = earthRect(), rs = cellarRects(state.floors[0].rooms);
+function buildEarth(group, top, ground, floor) {
+  const e = earthRect(), rs = cellarRects(floor.rooms);
   EARTH_U.uHoleN.value = rs.length; rs.forEach((h, i) => { EARTH_U.uHoles.value[i].set(h.cx, h.cz, h.hx + 0.03, h.hz + 0.03); EARTH_U.uHoleA.value[i] = h.a; });
   const night = state.world.night, tex = getMaterial('roof', { tex: 'kies', color: night ? '#2e241c' : '#6b5240' }).map;
   const topM = envMat('earthTop|' + night, () => { const m = new THREE.MeshStandardMaterial({ map: tex, roughness: 1, color: night ? '#9a8a80' : '#ffffff' }); holeShader(m, EARTH_U, 'earth'); return m; });
@@ -4188,7 +4212,7 @@ const groundIdx = () => state.floors.indexOf(groundFloor());
 // Kellertreppen, die oben im Gartenhaus ankommen (dort fehlt der Boden)
 const shedStairs = el => { const gi = groundIdx(); return gi > 0 ? state.floors[gi - 1].items.filter(it => isStair(it) && shedOverRect(stairRect(it)) === el) : []; };
 const stairOpens = (it, floor) => !!holeRoom(it, floor) || (floor === groundFloor() && !!shedOverRect(stairRect(it)));
-const shedCellar = el => hasCellar() ? state.floors[0].rooms.find(r => { const c = interiorPoint(r.points); return shedAt(c[0], c[1]) === el; }) || null : null;
+const shedCellar = el => hasCellar() ? topCellar().rooms.find(r => { const c = interiorPoint(r.points); return shedAt(c[0], c[1]) === el; }) || null : null;
 // Seiten: Mitte der Wand (lokal), Laufrichtung, Spannweite, Außennormale; Öffnungen als Lage entlang der Wand
 function shedSides(el) {
   const hw = el.w / 2, hd = el.d / 2, t = SHED_T, h = el.h;
@@ -5051,7 +5075,7 @@ function renderShedProps(box, s) {
     <div class="field" style="margin-top:12px"><label>Boden innen</label><div id="sh-floor"></div></div>
     <div class="btnrow"><button class="btn small" id="sh-edit">Fassade, Dach, Tür, Größe …</button></div>
     <div class="field" style="margin-top:14px"><label>Keller</label>${cel
-      ? `<p class="hint" style="margin:0 0 6px">Darunter liegt „${esc(cel.name)}“${shedStairs(el).length ? ' – eine Treppe führt hinunter' : ''}. Gang und Räume bearbeitest du auf der Ebene „${esc(state.floors[0].name)}“.</p><button class="btn small" id="sh-cellar">Keller ansehen</button>`
+      ? `<p class="hint" style="margin:0 0 6px">Darunter liegt „${esc(cel.name)}“${shedStairs(el).length ? ' – eine Treppe führt hinunter' : ''}. Gang und Räume bearbeitest du auf der Ebene „${esc(topCellar().name)}“.</p><button class="btn small" id="sh-cellar">Keller ansehen</button>`
       : `<p class="hint" style="margin:0 0 6px">Legt einen Kellerraum unter dem Gartenhaus an, mit Treppe und einem unterirdischen Gang zum Hauskeller.</p><button class="btn small" id="sh-link">Gang zum Keller anlegen</button>`}</div>`;
   $('#sh-floor').append(texPicker('floor', el.floor || SHED_FLOOR_DEF, spec => { checkpoint(); el.floor = spec; scheduleSave(); build3D(); }));
   $('#sh-furn')?.addEventListener('click', () => { setPanelTab('panel-3d', 'add', true); if (isMobile()) openSheet('panel-3d'); });
@@ -5059,7 +5083,7 @@ function renderShedProps(box, s) {
   $('#sh-walk').addEventListener('click', () => { T3.sel = { kind: 'shed', id: el.id }; T3.tool = 'walk'; syncTools3d(); startWalk(); });
   $('#sh-edit').addEventListener('click', () => editShed(el.id));
   $('#sh-link')?.addEventListener('click', () => connectShedCellar(el));
-  $('#sh-cellar')?.addEventListener('click', () => { setActiveFloor(state.floors[0].id); const c = shedToW(el, 0, 0); flyTo(new THREE.Vector3(c[0] + 6, floorBase(0) + 11, c[1] + 9), new THREE.Vector3(c[0], floorBase(0), c[1]), { dur: 1.0 }); });
+  $('#sh-cellar')?.addEventListener('click', () => { const tc = topCellar(), ti = state.floors.indexOf(tc); setActiveFloor(tc.id); const c = shedToW(el, 0, 0); flyTo(new THREE.Vector3(c[0] + 6, floorBase(ti) + 11, c[1] + 9), new THREE.Vector3(c[0], floorBase(ti), c[1]), { dur: 1.0 }); });
 }
 // Gang im Hausraster planen: gerade oder mit einem Knick, Breite 1,2 m. polys = Kellerräume, S = Kellerraum unterm Gartenhaus [x0,x1,z0,z1]
 function corridorPlan(polys, S, sc) {
@@ -5098,7 +5122,7 @@ function corridorPlan(polys, S, sc) {
 // Bestehenden Gang eines Gartenhauses finden (vor dem Verschieben): Kellerraum, Gang-Räume, Türen, offene Übergänge, Treppe, Möbel
 function shedLink(el) {
   const sRoom = shedCellar(el); if (!sRoom) return null;
-  const cel = state.floors[0], T = state.wallThickness, legs = [];
+  const cel = topCellar(), T = state.wallThickness, legs = [];
   let front = [sRoom];
   while (front.length) { const nx = cel.rooms.filter(r => /^Gang( \d+)?$/.test(r.name) && !legs.includes(r) && front.some(f => roomsTouch(f, r))); legs.push(...nx); front = nx; }
   const rs = [sRoom, ...legs], onEdge = (q, r) => r.points.some((a, i) => distToSeg(q, a, r.points[(i + 1) % r.points.length]) < T);
@@ -5110,7 +5134,7 @@ function shedLink(el) {
 // Nach dem Verschieben/Drehen: alten Gang entfernen und neu führen. Klappt das nicht → false (Aufrufer nimmt die Änderung zurück)
 function relinkShedCellar(link) {
   if (!link) return true;
-  const cel = state.floors[0], { el, sRoom, legs } = link, legSpec = legs[0] ? { floor: legs[0].floor, wallSpec: legs[0].wallSpec } : null;
+  const cel = topCellar(), { el, sRoom, legs } = link, legSpec = legs[0] ? { floor: legs[0].floor, wallSpec: legs[0].wallSpec } : null;
   cel.rooms = cel.rooms.filter(r => r !== sRoom && !legs.includes(r));
   cel.openings = cel.openings.filter(o => !link.doors.includes(o));
   cel.openWalls = (cel.openWalls || []).filter(e => !link.open.includes(e));
@@ -5128,7 +5152,7 @@ function connectShedCellar(el, { quiet = false } = {}) {
   const gf = groundFloor(), fail = (m, kind = 'error') => { if (!quiet) toast(m, kind); return null; };
   if (!gf.rooms.length) return fail('Zeichne zuerst das Haus.');
   if (shedCellar(el)) return fail('Dieses Gartenhaus hat schon einen Keller.', 'info');
-  const house = hasCellar() && state.floors[0].rooms.length ? state.floors[0].rooms : gf.rooms;
+  const house = hasCellar() && topCellar().rooms.length ? topCellar().rooms : gf.rooms;
   const a = mainAngle(house.flatMap(r => r.points.map((q, i) => [q, r.points[(i + 1) % r.points.length]])));
   const rot = (p, g) => [p[0] * Math.cos(g) - p[1] * Math.sin(g), p[0] * Math.sin(g) + p[1] * Math.cos(g)], toF = p => rot(p, -a), toW = p => rot(p, a).map(r3);
   // Kellerraum unter dem Gartenhaus, achsparallel zum Haus
@@ -5144,7 +5168,7 @@ function connectShedCellar(el, { quiet = false } = {}) {
     c.rooms = gf.rooms.map((r, i) => ({ id: uid(), name: gf.rooms.length > 1 ? `Kellerraum ${i + 1}` : 'Keller', points: r.points.map(q => [...q]), floor: { tex: 'beton', color: FLOOR_TEX.beton.color }, wallSpec: null }));
     state.floors.unshift(c); fixRoofFlags(state);
   }
-  const cel = state.floors[0], conc = { tex: 'beton', color: FLOOR_TEX.beton.color };
+  const cel = topCellar(), conc = { tex: 'beton', color: FLOOR_TEX.beton.color };
   const rectPts = r => [[r[0], r[2]], [r[1], r[2]], [r[1], r[3]], [r[0], r[3]]].map(toW);
   const sRoom = { id: uid(), name: `Keller ${shedName(el)}`, points: rectPts(S), floor: conc, wallSpec: null };
   const legRooms = plan.legs.map((l, i) => ({ id: uid(), name: plan.legs.length > 1 ? `Gang ${i + 1}` : 'Gang', points: rectPts(l), floor: conc, wallSpec: null }));
@@ -6153,14 +6177,15 @@ function initUI() {
   $('#floor-del').addEventListener('click', deleteFloor);
   $('#floor-kind').addEventListener('change', e => {
     const f = F(), v = e.target.value, i = state.floors.indexOf(f), top = i === state.floors.length - 1;
-    if ((v === 'roof' && (!top || f.cellar)) || (v === 'cellar' && (i !== 0 || state.floors.length < 2))) { renderFloorUI(); return; }
+    const nC = cellarFloors().length;
+    if ((v === 'roof' && (!top || f.cellar)) || (v === 'cellar' && !f.cellar && (i !== nC || state.floors.length - nC < 2)) || (v !== 'cellar' && f.cellar && i !== nC - 1)) { renderFloorUI(); return; }
     checkpoint();
-    const gfOld = groundFloor(), wasRoof = f.roof, wasCellar = f.cellar;
+    const gfOld = groundFloor(), wasRoof = f.roof, wasCellar = f.cellar, tcOld = topCellar(), links = shedLinks();
     f.roof = v === 'roof'; if (f.roof) state.world.roof.attic = false;
     f.cellar = v === 'cellar'; if (f.cellar && !wasCellar && !f.exterior) f.exterior = { tex: 'beton', color: WALL_TEX.beton.color };
-    fixRoofFlags(state); moveShedItems(gfOld, groundFloor());
+    fixRoofFlags(state); moveShedItems(gfOld, groundFloor()); moveShedLinks(links, tcOld, topCellar());
     T3.envKey = ''; scheduleSave(); renderFloorUI(); renderPlanPanels(); requestPlanDraw(); updateStatus(); if (mode === '3d') build3D();
-    toast(f.cellar ? `„${f.name}“ ist jetzt der Keller – er liegt ${fmtM(f.wallHeight + SLAB)} unter dem Gelände.` : f.roof ? `„${f.name}“ ist jetzt das Dachgeschoss – in der 3D-Ansicht unter „Ganzes Haus“ siehst du das Dach.`
+    toast(f.cellar ? `„${f.name}“ ist jetzt ein Keller – der Boden liegt ${fmtM(-floorBase(state.floors.indexOf(f)))} unter dem Gelände.` : f.roof ? `„${f.name}“ ist jetzt das Dachgeschoss – in der 3D-Ansicht unter „Ganzes Haus“ siehst du das Dach.`
       : wasCellar ? `„${f.name}“ ist jetzt ein normales Stockwerk über der Erde.` : wasRoof ? 'Kein Dach mehr.' : `„${f.name}“ ist ein normales Stockwerk.`);
   });
   $('#def-height').addEventListener('change', e => {
@@ -6362,7 +6387,7 @@ setupSettings();
   sp.addEventListener('pointerdown', skip); window.addEventListener('keydown', function k() { window.removeEventListener('keydown', k); if (body.classList.contains('booting')) skip(); });
   $('main').addEventListener('animationend', e => { if (e.animationName === 'appIn') finish(); });
 })();
-if (new URLSearchParams(location.search).has('debug')) window.__rp = { T3, P, W2S, get state() { return state; }, set state(v) { state = normalizeState(v); afterStateReplaced(); }, build3D, roofFrame, walkSurfaces, ceilingAt, updateWalk, stopWalk, startWalk, setMode, setWhole, setActiveFloor, flyTo, fitCamera, fitPlan, renderHouse, renderFloorUI, afterStateReplaced, computeWalls, roomsFromTemplate, FURN, uid, requestPlanDraw, renderPlanPanels, setLayer, setFov, applyTimeOfDay, GFX, gfxMeter, setGfxMode, applyGfx, shedCarry, shedPlace, defaultOpening, openFavs, setSel: s => setSel(s), groundFloor, F: () => F() };
+if (new URLSearchParams(location.search).has('debug')) window.__rp = { T3, P, W2S, get state() { return state; }, set state(v) { state = normalizeState(v); afterStateReplaced(); }, build3D, roofFrame, walkSurfaces, ceilingAt, updateWalk, stopWalk, startWalk, setMode, setWhole, setActiveFloor, flyTo, fitCamera, fitPlan, renderHouse, renderFloorUI, afterStateReplaced, computeWalls, roomsFromTemplate, FURN, uid, requestPlanDraw, renderPlanPanels, setLayer, setFov, applyTimeOfDay, GFX, gfxMeter, setGfxMode, applyGfx, shedCarry, shedPlace, defaultOpening, openFavs, connectShedCellar, shedLink, relinkShedCellar, topCellar, normGarden, setSel: s => setSel(s), groundFloor, F: () => F() };
 requestAnimationFrame(resizePlan);
 requestAnimationFrame(loop);
 </script>
