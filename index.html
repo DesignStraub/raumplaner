@@ -213,6 +213,9 @@ canvas#plan{position:absolute;inset:0;width:100%;height:100%;display:block;touch
 .floorbar button:hover{background:rgba(0,0,0,.05)}
 .floorbar button.active{background:var(--accent);color:#fff}
 .floorbar button.add{color:var(--accent);text-align:center;font-weight:600}
+.floorbar button.fl[data-move]{touch-action:none}
+.floorbar button.fl.dragging{background:var(--fill,rgba(0,0,0,.06));color:var(--text);box-shadow:0 4px 12px rgba(0,0,0,.18);position:relative;z-index:2}
+body.fl-dragging,body.fl-dragging *{cursor:grabbing !important;user-select:none;-webkit-user-select:none}
 .catalog{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
 .catalog button{min-width:0}.catalog .ct,.catalog .cs{max-width:100%;min-width:0;overflow-wrap:anywhere;hyphens:auto}
 .catalog button{font:inherit;display:flex;align-items:center;gap:8px;padding:9px 10px;border:0;border-radius:10px;background:var(--fill);cursor:pointer;font-size:12.5px;font-weight:500;color:var(--text);text-align:left}
@@ -383,8 +386,9 @@ body.booting>header,body.booting>main{animation:appIn 1.25s cubic-bezier(.2,.8,.
 <dialog id="floor-dlg" class="dlg" aria-labelledby="floor-dlg-title">
   <form method="dialog">
     <h3 id="floor-dlg-title">Neue Ebene <span class="thin" id="floor-dlg-name"></span></h3>
-    <p class="sub">Wie soll die neue Ebene beginnen?</p>
-    <button class="choice" value="stairs"><b>Individuell</b><span id="floor-dlg-stairs"></span><span>Die Ebene darunter erscheint durchscheinend als Vorlage.</span></button>
+    <div class="seg" id="floor-dlg-where" style="margin:12px 0 4px"><button type="button" data-v="top" class="active">⬆ Oben drauf</button><button type="button" data-v="cellar">▾ Keller darunter</button></div>
+    <p class="sub" id="floor-dlg-sub">Wie soll die neue Ebene beginnen?</p>
+    <button class="choice" value="stairs"><b>Individuell</b><span id="floor-dlg-stairs"></span><span id="floor-dlg-ghost">Die Ebene darunter erscheint durchscheinend als Vorlage.</span></button>
     <button class="choice" value="copy"><b>Als Kopie</b><span id="floor-dlg-src"></span></button>
     <div class="btnrow" style="justify-content:flex-end;margin-top:6px"><button class="btn small" value="cancel">Abbrechen</button></div>
   </form>
@@ -422,8 +426,8 @@ body.booting>header,body.booting>main{animation:appIn 1.25s cubic-bezier(.2,.8,.
       <section class="group" data-tab="floors">
         <h3>Ebenen</h3>
         <div class="list" id="floor-list"></div>
-        <p class="hint" id="floor-list-hint" style="margin-top:4px">Oben steht das oberste Stockwerk. Am Griff ⠿ ziehen, um die Reihenfolge zu ändern.</p>
-        <div class="btnrow"><button class="btn small" id="floor-add" title="Neues Stockwerk ganz oben anlegen">+ Ebene oben …</button><button class="btn small" id="floor-add-cellar" title="Keller unter dem Haus anlegen (Grundriss vom Erdgeschoss)">+ Keller darunter</button></div>
+        <p class="hint" id="floor-list-hint" style="margin-top:4px">Reihenfolge ändern: Ebene ziehen – hier oder in der Ebenen-Leiste am Grundriss.</p>
+        <div class="btnrow"><button class="btn small" id="floor-add" title="Neue Ebene oben drauf oder als Keller darunter">+ Neue Ebene …</button></div>
         <h3 style="margin-top:18px">Ausgewählte Ebene <span class="thin" id="floor-cur"></span></h3>
         <div class="field"><label for="floor-name">Name</label><input type="text" id="floor-name"></div>
         <div class="field"><label for="floor-kind">Art</label><select id="floor-kind"><option value="normal">Normales Stockwerk</option><option value="roof">Dachgeschoss (Dach obendrauf)</option><option value="cellar">Keller (unter der Erde)</option></select><p class="hint" id="floor-kind-hint" style="margin-top:2px"></p></div>
@@ -2742,14 +2746,14 @@ function renderFloorUI() {
   const many = state.floors.length > 1, nC = cellarFloors().length, nU = state.floors.length - nC;
   [...state.floors].reverse().forEach(fl => {
     const it = document.createElement('div'); it.className = 'item' + (fl.id === f.id ? ' active' : '') + (fl.cellar ? ' cel' : ''); it.dataset.id = fl.id;
-    const movable = fl.cellar ? nC > 1 : nU > 1;
+    const movable = fl.cellar ? nC > 1 : nU > 1; if (many && movable) it.dataset.move = '1';
     const grip = !many ? '' : movable ? `<span class="grip" title="Ziehen, um die Reihenfolge zu ändern${fl.cellar ? ' (Keller bleiben unter der Erde)' : ''}" aria-label="Reihenfolge ändern">⠿</span>`
       : `<span class="grip off" title="${fl.cellar ? 'Keller bleiben unter dem Erdgeschoss. Unter „Art“ zum normalen Stockwerk machen, dann lässt sich die Ebene nach oben ziehen.' : 'Einzige Ebene über der Erde'}">${fl.cellar ? '▾' : '⠿'}</span>`;
     it.innerHTML = `${grip}<span class="name">${fl.roof ? '⌂ ' : fl.cellar ? '▾ ' : ''}${esc(fl.name)}</span><span class="meta">${fl.rooms.length} ${fl.rooms.length === 1 ? 'Raum' : 'Räume'}</span>`;
     it.addEventListener('click', () => setActiveFloor(fl.id));
     list.append(it);
   });
-  bindFloorDrag(list);
+  bindFloorDrag(list, '.item', '.item[data-move] .grip');
   $('#floor-list-hint').hidden = !many;
   $('#floor-cur').textContent = f.name;
   $('#floor-name').value = f.name;
@@ -2759,8 +2763,6 @@ function renderFloorUI() {
   const ks = $('#floor-kind'); ks.value = f.cellar ? 'cellar' : f.roof ? 'roof' : 'normal';
   ks.querySelector('[value="normal"]').disabled = f.cellar && !canUp;
   ks.querySelector('[value="roof"]').disabled = !isTop || f.cellar; ks.querySelector('[value="cellar"]').disabled = !canCellar && !f.cellar;
-  $('#floor-add-cellar').textContent = nC ? '+ Keller tiefer' : '+ Keller darunter';
-  $('#floor-add-cellar').title = nC ? `Weiteres Kellergeschoss unter „${state.floors[0].name}“ anlegen (Grundriss wird übernommen)` : 'Keller unter dem Haus anlegen (Grundriss vom Erdgeschoss)';
   $('#floor-kind-hint').textContent = f.cellar ? `Keller – der Boden liegt ${fmtM(-floorBase(fi))} unter dem Gelände.${canUp ? ' Mit einer Treppe kommst du ins Erdgeschoss.' : ' Zum normalen Stockwerk kann nur der oberste Keller werden.'}` : canCellar && !isTop ? 'Unterste Ebene über der Erde – du kannst sie unter „Art“ zum Keller machen.' : isTop ? (f.roof ? `Auf diese Ebene kommt das Dach (${ROOF_TYPES[state.world.roof.type]}). Form und Deckung stellst du in der 3D-Ansicht unter „Haus & Umgebung“ ein.` : atticOn() ? 'Oben drauf sitzt ein Dachspeicher (Spitzboden). Einstellen kannst du ihn in der 3D-Ansicht unter „Haus & Umgebung“.' : 'Wähle „Dachgeschoss“ – oder setze in der 3D-Ansicht unter „Haus & Umgebung“ einen Dachspeicher obendrauf.')
     : 'Dachgeschoss geht nur ganz oben, Keller nur direkt über den anderen Kellern bzw. ganz unten – zieh die Ebene in der Liste dorthin.';
   // Schwebende Umschalter
@@ -2773,14 +2775,19 @@ function renderFloorUI() {
       bar.append(wb);
     }
     [...state.floors].reverse().forEach(fl => {
-      const b = document.createElement('button'); b.textContent = (fl.roof ? '⌂ ' : fl.cellar ? '▾ ' : '') + fl.name; b.title = fl.name + (fl.roof ? ' (Dachgeschoss)' : fl.cellar ? ' (Keller, unter der Erde)' : '');
+      const b = document.createElement('button'); b.textContent = (fl.roof ? '⌂ ' : fl.cellar ? '▾ ' : '') + fl.name;
+      const movable = many && (fl.cellar ? nC > 1 : nU > 1);
+      b.title = fl.name + (fl.roof ? ' (Dachgeschoss)' : fl.cellar ? ' (Keller, unter der Erde)' : '') + (movable ? ' – ziehen, um die Reihenfolge zu ändern' : '');
+      b.dataset.id = fl.id; if (movable) b.dataset.move = '1';
       if (fl.id === f.id && !(in3d && T3.whole)) b.className = 'active';
       if (!in3d && P.layer === 'site') b.className = '';
+      b.classList.add('fl'); if (fl.cellar) b.classList.add('cel');
       b.addEventListener('click', () => { if (in3d && T3.whole) { T3.whole = false; setActiveFloor(fl.id, true); } else setActiveFloor(fl.id); });
       bar.append(b);
     });
-    const add = document.createElement('button'); add.className = 'add'; add.textContent = '+ Ebene'; add.title = 'Neue Ebene oben anlegen (individuell oder als Kopie)';
-    add.addEventListener('click', chooseNewFloor);
+    bindFloorDrag(bar, '.fl', '.fl[data-move]');
+    const add = document.createElement('button'); add.className = 'add'; add.textContent = '+ Ebene'; add.title = 'Neue Ebene oben drauf oder als Keller darunter';
+    add.addEventListener('click', () => chooseNewFloor());
     bar.append(add);
     if (!in3d) { const sb = document.createElement('button'); sb.className = 'site' + (P.layer === 'site' ? ' active' : ''); sb.textContent = 'Grundstück'; sb.title = 'Grundstück & Garten gestalten'; sb.addEventListener('click', () => setLayer('site')); bar.append(sb); }
   }
@@ -2789,16 +2796,16 @@ function renderFloorUI() {
 }
 function floorDefaultName(i) { i -= cellarFloors().length; return i === 0 ? 'Erdgeschoss' : `${i}. Obergeschoss`; }
 // Neuer Keller ganz unten: übernimmt den Grundriss der untersten Ebene (beim ersten Keller: Erdgeschoss)
-function addCellar() {
+function addCellar(copy = true) {
   checkpoint();
   const n = cellarFloors().length, src = state.floors[0], f = newFloor(n ? `${n + 1}. Untergeschoss` : 'Keller', 2.3);
   f.cellar = true; f.exterior = { tex: 'beton', color: WALL_TEX.beton.color };
   const rs = src.rooms.filter(r => !/^Gang( \d+)?$/.test(r.name) && !(n && /^Keller .+/.test(r.name) && shedAt(...interiorPoint(r.points))));
-  f.rooms = rs.map((r, i) => ({ id: uid(), name: rs.length > 1 ? `Kellerraum ${i + 1}` : 'Keller', points: r.points.map(q => [...q]), floor: { tex: 'beton', color: FLOOR_TEX.beton.color }, wallSpec: null }));
+  f.rooms = !copy ? [] : rs.map((r, i) => ({ id: uid(), name: rs.length > 1 ? `Kellerraum ${i + 1}` : 'Keller', points: r.points.map(q => [...q]), floor: { tex: 'beton', color: FLOOR_TEX.beton.color }, wallSpec: null }));
   state.floors.unshift(f); fixRoofFlags(state);
   scheduleSave(); T3.whole = false; T3.envKey = '';
   setActiveFloor(f.id, true);
-  toast(n ? `„${f.name}“ angelegt – Grundriss von „${src.name}“ übernommen. Für den Weg nach oben eine Treppe aus dem Möbel-Katalog setzen.` : 'Keller angelegt – Grundriss vom Erdgeschoss übernommen. Für den Weg nach oben eine Treppe aus dem Möbel-Katalog setzen.');
+  toast(`„${f.name}“ angelegt${copy ? ` – Grundriss von „${src.name}“ übernommen` : ' – zeichne die Räume'}. Für den Weg nach oben eine Treppe aus dem Möbel-Katalog setzen.`);
 }
 // Möbel im Gartenhaus gehören zum Erdgeschoss – wechselt das Erdgeschoss (Umsortieren, Keller), ziehen sie mit um
 function moveShedItems(from, to) {
@@ -2818,25 +2825,30 @@ function moveShedLinks(links, from, to) {
     from.items = from.items.filter(it => !its.includes(it)); to.items.push(...its);
   }
 }
-// Ebenen am Griff ziehen (Maus und Finger); der Keller bleibt unten
-function bindFloorDrag(list) {
-  list.querySelectorAll('.grip:not(.off)').forEach(g => g.addEventListener('pointerdown', e => {
-    if (e.button > 0) return; e.preventDefault(); e.stopPropagation();
-    const row = g.closest('.item'), y0 = e.clientY; let moved = false;
+// Ebenen ziehen (Maus und Finger): in der Liste am Griff, in der Ebenen-Leiste direkt am Knopf. Keller bleiben unter der Erde
+function bindFloorDrag(box, rowSel, handleSel) {
+  box.querySelectorAll(handleSel).forEach(g => g.addEventListener('pointerdown', e => {
+    if (e.button > 0) return;
+    const row = g.closest(rowSel), y0 = e.clientY, cel = row.classList.contains('cel'); let moved = false;
+    if (g !== row) { e.preventDefault(); e.stopPropagation(); }
     const move = ev => {
-      if (!moved && Math.abs(ev.clientY - y0) < 4) return; moved = true; row.classList.add('dragging');
-      const cel = row.classList.contains('cel'), rows = [...list.querySelectorAll(cel ? '.item.cel' : '.item:not(.cel)')].filter(x => x !== row);
+      if (!moved && Math.abs(ev.clientY - y0) < 6) return;
+      if (!moved) { moved = true; row.classList.add('dragging'); document.body.classList.add('fl-dragging'); }
+      const rows = [...box.querySelectorAll(rowSel)].filter(x => x !== row && x.classList.contains('cel') === cel);
+      if (!rows.length) return;
       const before = rows.find(x => { const b = x.getBoundingClientRect(); return ev.clientY < b.top + b.height / 2; });
-      list.insertBefore(row, before || (cel ? null : list.querySelector('.item.cel')));
+      box.insertBefore(row, before || rows[rows.length - 1].nextSibling);
     };
     const up = () => {
       window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
-      row.classList.remove('dragging');
-      if (moved) reorderFloors([...list.querySelectorAll('.item')].map(x => x.dataset.id).reverse(), row.dataset.id);
+      row.classList.remove('dragging'); document.body.classList.remove('fl-dragging');
+      if (!moved) return;
+      row.addEventListener('click', ev => { ev.stopPropagation(); ev.preventDefault(); }, { capture: true, once: true });
+      setTimeout(() => reorderFloors([...box.querySelectorAll(rowSel)].map(x => x.dataset.id).reverse(), row.dataset.id), 0);
     };
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
   }));
-  list.querySelectorAll('.grip').forEach(g => g.addEventListener('click', e => e.stopPropagation()));
+  box.querySelectorAll('.grip').forEach(g => g.addEventListener('click', e => e.stopPropagation()));
 }
 function reorderFloors(ids, movedId) {
   const byId = new Map(state.floors.map(f => [f.id, f])), next = ids.map(id => byId.get(id)).filter(Boolean);
@@ -2854,13 +2866,30 @@ function reorderFloors(ids, movedId) {
   toast(`„${m?.name}“ liegt jetzt ${where}.${roofed && state.floors[n - 1] !== topOld ? ' Das Dach sitzt jetzt auf der obersten Ebene.' : ''} Namen passt du bei Bedarf unter „Name“ an.`);
 }
 // Neue Ebene: Auswahl „individuell“ (Standard: leer, nur das Treppenhaus wird übernommen) oder „als Kopie“
-function chooseNewFloor() {
+function chooseNewFloor(where = 'top') {
   const dlg = $('#floor-dlg'), top = state.floors[state.floors.length - 1];
-  $('#floor-dlg-name').textContent = floorDefaultName(state.floors.length);
-  $('#floor-dlg-stairs').textContent = stairRooms(top).length ? `Leere Ebene – nur das Treppenhaus (${stairRooms(top).map(r => r.name).join(', ')}) wird übernommen.` : 'Leere Ebene zum Neuzeichnen.';
-  $('#floor-dlg-src').textContent = `Alle Räume von „${F().name}“ übernehmen und anpassen.`;
+  const fill = w => {
+    dlg.querySelectorAll('#floor-dlg-where button').forEach(b => b.classList.toggle('active', b.dataset.v === w));
+    const nC = cellarFloors().length, low = state.floors[0];
+    if (w === 'cellar') {
+      $('#floor-dlg-name').textContent = nC ? `${nC + 1}. Untergeschoss` : 'Keller';
+      $('#floor-dlg-sub').textContent = nC ? `Kommt ganz nach unten, unter „${low.name}“.` : 'Kommt unter das Haus, unter die Erde.';
+      $('#floor-dlg-stairs').textContent = 'Leerer Keller zum Neuzeichnen.';
+      $('#floor-dlg-ghost').hidden = true;
+      $('#floor-dlg-src').textContent = `Die Räume von „${low.name}“ werden als Kellerräume (Beton) übernommen.`;
+    } else {
+      $('#floor-dlg-name').textContent = floorDefaultName(state.floors.length);
+      $('#floor-dlg-sub').textContent = `Kommt oben drauf, über „${top.name}“.`;
+      $('#floor-dlg-stairs').textContent = stairRooms(top).length ? `Leere Ebene – nur das Treppenhaus (${stairRooms(top).map(r => r.name).join(', ')}) wird übernommen.` : 'Leere Ebene zum Neuzeichnen.';
+      $('#floor-dlg-ghost').hidden = false;
+      $('#floor-dlg-src').textContent = `Alle Räume von „${F().cellar ? top.name : F().name}“ übernehmen und anpassen.`;
+    }
+    dlg.dataset.where = w;
+  };
+  dlg.querySelectorAll('#floor-dlg-where button').forEach(b => { b.onclick = () => fill(b.dataset.v); });
+  fill(where);
   dlg.returnValue = ''; dlg.showModal(); dlg.querySelector('[value="stairs"]').focus();
-  dlg.onclose = () => { if (dlg.returnValue === 'copy' || dlg.returnValue === 'stairs') addFloor(dlg.returnValue === 'copy'); };
+  dlg.onclose = () => { const v = dlg.returnValue; if (v !== 'copy' && v !== 'stairs') return; if (dlg.dataset.where === 'cellar') addCellar(v === 'copy'); else addFloor(v === 'copy'); };
 }
 // Räume einer Ebene, in denen eine Treppe nach oben steht (= Treppenhaus)
 function stairRooms(fl) {
@@ -2870,7 +2899,7 @@ function stairRooms(fl) {
 }
 function addFloor(copy) {
   checkpoint();
-  const cur = F(), below = state.floors[state.floors.length - 1], f = newFloor(floorDefaultName(state.floors.length), cur.wallHeight);
+  const below = state.floors[state.floors.length - 1], cur = F().cellar ? below : F(), f = newFloor(floorDefaultName(state.floors.length), cur.wallHeight);
   const clone = r => ({ id: uid(), name: r.name, points: r.points.map(p => [...p]), floor: null, wallSpec: null });
   const stairsKept = copy ? [] : stairRooms(below);
   f.rooms = copy ? cur.rooms.map(clone) : stairsKept.map(clone);
@@ -6172,8 +6201,7 @@ function initUI() {
   $('#grid-size').addEventListener('change', e => { P.grid = parseFloat(e.target.value) || 0; });
   bindText($('#project-name'), v => { state.name = v; });
   bindText($('#floor-name'), v => { F().name = v; }, () => { renderFloorUI(); $('#floor-name').focus(); updateStatus(); });
-  $('#floor-add').addEventListener('click', chooseNewFloor);
-  $('#floor-add-cellar').addEventListener('click', addCellar);
+  $('#floor-add').addEventListener('click', () => chooseNewFloor());
   $('#floor-del').addEventListener('click', deleteFloor);
   $('#floor-kind').addEventListener('change', e => {
     const f = F(), v = e.target.value, i = state.floors.indexOf(f), top = i === state.floors.length - 1;
