@@ -1,6 +1,6 @@
 # Raumplaner
 
-Eine kleine Web-App zum Einrichten von Häusern und Wohnungen – direkt im Browser, auch auf dem Handy. Kostenlos, ohne Anmeldung und **Open Source**: jeder kann mitbauen.
+Eine kleine Web-App zum Einrichten von Häusern und Wohnungen – direkt im Browser, auch auf dem Handy. Kostenlos, ohne Anmeldung und mit **offenem Quellcode**: jeder kann mitbauen.
 
 Ein Projekt von **OneHumanity Labs** – *One Planet, One Humanity*.
 
@@ -30,7 +30,11 @@ Dann http://localhost:8765 öffnen. Es wird nur `index.html` benötigt; [three.j
 
 ## Mitbauen
 
-Der Raumplaner ist Open Source unter der [MIT-Lizenz](LICENSE). Fehler melden, Ideen einbringen, Möbel ergänzen oder neue Funktionen bauen – wie das geht, steht in [CONTRIBUTING.md](CONTRIBUTING.md).
+Der Quellcode ist offen und steht unter der [PolyForm Noncommercial License 1.0.0](LICENSE): Privat, zum Lernen, in Schule, Forschung und gemeinnützigen Organisationen darf der Raumplaner frei genutzt, verändert und weitergegeben werden. **Kommerzielle Nutzung** (z. B. im eigenen Shop, für Kunden oder als bezahlter Dienst) braucht eine gesonderte Lizenz – einfach über ein [Issue](https://github.com/DesignStraub/raumplaner/issues) anfragen.
+
+Bis einschließlich Version `7359516` (1. Dezember 2026) stand der Code unter der MIT-Lizenz; diese älteren Stände bleiben MIT-lizenziert.
+
+Fehler melden, Ideen einbringen, Möbel ergänzen oder neue Funktionen bauen – wie das geht, steht in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Trailer und Short
 

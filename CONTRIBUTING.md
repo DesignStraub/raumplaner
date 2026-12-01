@@ -1,6 +1,6 @@
 # Mitbauen am Raumplaner
 
-Schön, dass du mitmachen willst! Der Raumplaner ist Open Source (MIT-Lizenz) – jede Hilfe zählt: Fehler melden, Ideen einbringen, Möbel ergänzen, Texte verbessern oder neue Funktionen bauen.
+Schön, dass du mitmachen willst! Der Quellcode des Raumplaners ist offen (PolyForm Noncommercial, siehe [LICENSE](LICENSE)) – jede Hilfe zählt: Fehler melden, Ideen einbringen, Möbel ergänzen, Texte verbessern oder neue Funktionen bauen.
 
 ## So geht's
 
@@ -27,4 +27,4 @@ Schön, dass du mitmachen willst! Der Raumplaner ist Open Source (MIT-Lizenz) �
 - Lieber klein und verständlich als groß und kompliziert.
 - Sei freundlich und respektvoll – wir bauen das gemeinsam.
 
-Mit deinem Beitrag stimmst du zu, dass er unter der MIT-Lizenz dieses Projekts veröffentlicht wird.
+Mit deinem Beitrag stimmst du zu, dass er unter der Lizenz dieses Projekts (PolyForm Noncommercial 1.0.0) veröffentlicht wird und dass OneHumanity Labs ihn zusätzlich unter einer kommerziellen Lizenz weitergeben darf. Du behältst dein Urheberrecht.
