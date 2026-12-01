@@ -50,18 +50,15 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000;color:
 .url{font:500 34px/1 -apple-system,sans-serif;color:var(--ink);letter-spacing:.01em}
 .url.gh{font-size:26px;color:var(--mute)}
 .pill{display:inline-flex;align-items:center;gap:12px;font:600 24px/1 -apple-system,sans-serif;padding:14px 26px;border-radius:999px;background:rgba(41,151,255,.16);border:1px solid rgba(41,151,255,.5);color:#cfe6ff}
-/* Open Source */
-#oss{z-index:25;opacity:0}
-#oss canvas{position:absolute;inset:0;width:100%;height:100%}
-#code{position:absolute;font:500 19px/1.6 "SF Mono",Menlo,monospace;color:#c9d1d9;background:rgba(13,17,23,.88);border:1px solid rgba(255,255,255,.1);border-radius:18px;padding:30px 34px;white-space:pre;box-shadow:0 40px 120px rgba(0,0,0,.6);overflow:hidden}
-#code .k{color:#ff7b72}#code .s{color:#a5d6ff}#code .n{color:#79c0ff}#code .c{color:#8b949e}
-#repo{position:absolute;background:rgba(22,27,34,.92);border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:28px 32px;box-shadow:0 40px 120px rgba(0,0,0,.6);font-family:-apple-system,sans-serif}
-#repo .rn{font:600 30px/1.2 -apple-system,sans-serif;color:#58a6ff}
-#repo .rn span{color:#c9d1d9;font-weight:400}
-#repo .rd{font-size:20px;color:#8b949e;margin-top:10px;max-width:560px;line-height:1.4}
-#repo .rm{display:flex;gap:22px;margin-top:18px;font-size:18px;color:#8b949e;align-items:center}
-#repo .rm i{display:inline-block;width:14px;height:14px;border-radius:50%;background:#e34c26;margin-right:8px;vertical-align:-1px}
-#repo .pub{font-size:15px;border:1px solid #30363d;border-radius:999px;padding:3px 12px;color:#8b949e;margin-left:12px;vertical-align:4px}
+/* Blaupause */
+#bpwrap{z-index:12;opacity:0;perspective:2200px;perspective-origin:50% 40%}
+#bpsheet{position:absolute;left:50%;top:50%;transform-origin:50% 50%;border-radius:4px;overflow:visible}
+#bp{display:block;border-radius:4px}
+#bpscan{position:absolute;top:-2%;bottom:-2%;width:4px;margin-left:-2px;background:#e9f4ff;box-shadow:0 0 18px 6px rgba(120,190,255,.9),0 0 60px 20px rgba(80,160,255,.45);opacity:0}
+/* Kino-Zeilen */
+.cine{font:300 54px/1.25 -apple-system,BlinkMacSystemFont,"SF Pro Display",sans-serif;letter-spacing:-.01em;color:#f5f5f7}
+.cine b{font-weight:600}
+.cine.small{font-size:40px;color:rgba(245,245,247,.9)}
 /* Hochformat */
 body.portrait .mega{font-size:96px}
 body.portrait .sub{font-size:30px}
@@ -69,7 +66,9 @@ body.portrait .cap{left:56px;right:56px}
 body.portrait .cap .ti{font-size:64px}
 body.portrait .cap .de{font-size:28px}
 body.portrait .eyebrow{font-size:16px}
-body.portrait .chips b{font-size:22px}
+body.portrait .chips b{font-size:18px;padding:10px 16px}
+body.portrait .cine{font-size:34px}
+body.portrait .cine.small{font-size:30px}
 </style>
 </head>
 <body>
@@ -78,7 +77,7 @@ body.portrait .chips b{font-size:22px}
   <canvas id="stars"></canvas>
   <div id="cardwrap"><div id="card"><iframe id="app" title="App"></iframe><div id="ripple"></div><svg id="cursor" viewBox="0 0 34 34"><path d="M4 3 L4 27 L10.5 21 L15 31 L19 29.3 L14.6 19.6 L23.5 19.6 Z" fill="#fff" stroke="#111" stroke-width="1.8" stroke-linejoin="round"/></svg></div></div>
   <div id="phonewrap"><div id="phone"><div class="scr"><div class="island"></div><iframe id="papp" title="Handy" width="390" height="844"></iframe><div class="pcur"></div></div></div></div>
-  <div id="oss" class="layer"><canvas id="osscv"></canvas><div id="code"></div><div id="repo"><div class="rn">DesignStraub / <span>raumplaner</span><span class="pub">Public</span></div><div class="rd">Grundriss zeichnen und Räume in 3D einrichten – im Browser und auf dem Handy.</div><div class="rm"><span><i></i>HTML</span><span>⚖ MIT-Lizenz</span><span>☆ Open Source</span></div></div></div>
+  <div id="bpwrap" class="layer"><div id="bpsheet"><img id="bp" alt=""><div id="bpscan"></div></div></div>
   <div class="layer" id="texts"></div>
   <div class="layer" id="vign"></div>
   <canvas class="layer" id="grain"></canvas>

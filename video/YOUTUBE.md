@@ -4,57 +4,59 @@
 
 **Titel**
 ```
-Raumplaner – Dein Zuhause in 3D planen, direkt im Browser (kostenlos & Open Source)
+Hausbau planen in 3D – Grundriss zeichnen, einrichten, durchlaufen | Raumplaner (kostenlos)
 ```
 
 **Beschreibung**
 ```
-Grundriss zeichnen, in 3D einrichten und durchs eigene Zuhause laufen – noch bevor es gebaut ist. Kostenlos, ohne Anmeldung, am Rechner, Tablet und Handy.
+Ein Haus baut man meist nur einmal. Mit dem Raumplaner plant ihr es, bevor der erste Stein gesetzt wird: Grundriss zeichnen, in 3D einrichten und durchs eigene Haus laufen. Kostenlos, ohne Anmeldung, direkt im Browser – am Rechner, Tablet und Handy.
 
 ▶ Jetzt ausprobieren: https://designstraub.github.io/raumplaner/
-⌨ Open Source (MIT) – mach mit: https://github.com/DesignStraub/raumplaner
 
-Was der Raumplaner kann:
-• Räume im Grundriss aufziehen, Wände entstehen automatisch
+Was ihr damit planen könnt:
+• Grundriss Raum für Raum, mit Türen, Fenstern und Treppen
 • Ein Klick: alles steht in 3D
-• Möbel, Türen und Fenster setzen, drehen und skalieren
-• Böden, Wandfarben und Texturen frei wählen
-• Mehrere Stockwerke, Treppen, Dach und Balkon
-• Haus im Garten oder mitten in der Stadt, bei Tag und bei Nacht
-• Ich-Perspektive: durchs Haus laufen, Türen öffnen sich von selbst
-• Läuft im Browser – ohne Installation, ohne Konto, Daten bleiben auf deinem Gerät
-
-Open Source: Jeder kann mitbauen – neue Möbel, Raumvorlagen, Funktionen oder Fehlerkorrekturen. Wie du loslegst, steht in CONTRIBUTING.md im Repository.
+• Mehrere Stockwerke und Keller
+• Satteldach, Walmdach, Pultdach oder Flachdach – mit Wohnfläche unter der Schräge
+• Einrichten: Möbel, Böden, Wandfarben und Texturen
+• Durchs Haus gehen, bevor es steht
+• Grundstück, Garten und Gartenhaus – bei Tag und am Abend
+• Blaupause exportieren: der Plan fürs Gespräch mit Architekt, Bauträger und Handwerkern
+• Eure Daten bleiben auf eurem Gerät
 
 Kapitel
-0:00 Intro
-0:12 Grundriss zeichnen & ab in 3D
-0:28 Einrichten: Möbel, Böden, Farben
-0:37 Das ganze Haus: Stockwerke, Dach, Balkon
-0:47 Garten, Stadt – und durchs Haus laufen
-1:03 Rechner, Tablet, Handy & Open Source
+0:00 Ein Haus baut man meist nur einmal
+0:07 Von der Blaupause zu 3D
+0:19 Raumplaner
+0:25 Grundriss zeichnen
+0:34 Vom Keller bis zum Dach
+0:42 Einrichten
+0:50 Durchs Haus gehen
+0:59 Grundstück & Licht
+1:05 Blaupause exportieren
+1:12 Am Rechner und am Handy
 
-Ein Projekt von OneHumanity Labs – One Planet, One Humanity.
+Ein Projekt von OneHumanity Labs.
 
-#Raumplaner #Grundriss #3D #Hausplanung #OpenSource #Einrichten #Innenarchitektur
+#Hausbau #Hausplanung #Grundriss #3D #Bauherren #Einfamilienhaus #Raumplaner
 ```
 
 **Tags**
 ```
-Raumplaner, Grundriss zeichnen, Grundriss online, 3D Raumplaner, Hausplaner, Haus planen, Wohnung planen, Zimmer einrichten, Einrichtungsplaner, Möbelplaner, Innenarchitektur, Hausbau, 3D Hausplanung kostenlos, Raumplaner kostenlos, Open Source, three.js, Browser App, Grundriss 3D
+Hausbau, Haus planen, Hausplanung, Grundriss zeichnen, Grundriss online, Grundriss 3D, 3D Hausplaner, Hausplaner kostenlos, Bauherren, Einfamilienhaus planen, Fertighaus, Neubau, Dachform, Satteldach, Walmdach, Blaupause, Bauplan, Raumplaner, Einrichtungsplaner, Wohnfläche berechnen
 ```
 
 **Angepinnter Kommentar**
 ```
-Danke fürs Anschauen! 🏡 Probier den Raumplaner direkt aus: https://designstraub.github.io/raumplaner/
-Welche Möbel oder Funktionen fehlen dir noch? Schreib's in die Kommentare – oder bau sie gleich selbst mit ein: https://github.com/DesignStraub/raumplaner
+Danke fürs Anschauen! 🏡 Plant euer Haus direkt im Browser: https://designstraub.github.io/raumplaner/
+Was fehlt euch noch für eure Hausplanung? Schreibt's in die Kommentare.
 ```
 
 **Einstellungen**
-- Kategorie: Wissenschaft & Technik (alternativ: Praktische Tipps & Styling)
+- Kategorie: Praktische Tipps & Styling (alternativ: Wissenschaft & Technik)
 - Sprache und Untertitel-Sprache: Deutsch, `untertitel-trailer.srt` hochladen
-- Thumbnail-Idee: Haus bei Nacht in der Stadt (ca. 0:52), große Schrift „Dein Haus in 3D“
-- Endbildschirm ab 1:21: Abo-Element und Link zum Short
+- Thumbnail-Idee: links die Blaupause, rechts dasselbe Haus in 3D mit Satteldach, große Schrift „Erst planen. Dann bauen.“
+- Endbildschirm ab 1:20: Abo-Element und Link zum Short
 
 ---
 
@@ -62,17 +64,16 @@ Welche Möbel oder Funktionen fehlen dir noch? Schreib's in die Kommentare – o
 
 **Titel**
 ```
-Dein Traumhaus in 3D – kostenlos im Browser 🏡 #shorts
+Ihr baut ein Haus? Plant es erst in 3D 🏡 #shorts
 ```
 
 **Beschreibung**
 ```
-Grundriss zeichnen, einrichten, durchlaufen – kostenlos und ohne Anmeldung, sogar am Handy.
+Vom Grundriss zur Blaupause und zum 3D-Haus – kostenlos und ohne Anmeldung, sogar am Handy.
 
 ▶ https://designstraub.github.io/raumplaner/
-⌨ Open Source – mach mit: https://github.com/DesignStraub/raumplaner
 
-#shorts #Raumplaner #Hausplanung #3D #Grundriss #OpenSource #Interior
+#shorts #Hausbau #Hausplanung #Grundriss #3D #Bauherren
 ```
 
 **Angepinnter Kommentar**

@@ -1,6 +1,6 @@
 # Trailer und Short
 
-Beide Videos entstehen direkt aus der echten App. Ein kleines Regie-Skript steuert sie: Es zeichnet Räume, fährt die Kamera, setzt Möbel und läuft durchs Haus. Gerendert wird Bild für Bild in virtueller Zeit. Jedes Bild ist dadurch perfekt flüssig, egal wie schnell der Rechner ist.
+Beide Videos richten sich an Bauherren: Sie zeigen, wie aus einer Blaupause ein Haus in 3D wird, und danach die wichtigsten Funktionen (Grundriss, Dachformen, Einrichten, Begehen, Grundstück und Licht, Blaupausen-Export). Beide entstehen direkt aus der echten App. Ein kleines Regie-Skript steuert sie: Es zeichnet Räume, fährt die Kamera, setzt Möbel und läuft durchs Haus. Gerendert wird Bild für Bild in virtueller Zeit. Jedes Bild ist dadurch perfekt flüssig, egal wie schnell der Rechner ist.
 
 ```bash
 cd video
@@ -15,7 +15,7 @@ Benötigt werden Google Chrome, Node.js und ffmpeg. Einen anderen Chrome-Pfad gi
 | Datei | Inhalt |
 |---|---|
 | `director.js` | Regie: Szenen, Kamerafahrten, Texte, Übergänge |
-| `stage.html` | Bühne mit App-Fenster, Handy-Rahmen, Kinobalken und Texten |
+| `stage.html` | Bühne mit App-Fenster, Handy-Rahmen, Blaupausen-Bogen, Kinobalken und Texten |
 | `demo-state.js` | Das Vorzeige-Haus (Räume, Türen, Fenster, Möbel, Balkon) |
 | `shim.js` | Virtuelle Uhr, damit jedes Bild exakt 1/30 s weiterrückt |
 | `render.mjs` | Startet Chrome, nimmt Bild für Bild auf und kodiert mit ffmpeg |

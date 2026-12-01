@@ -1,4 +1,4 @@
-/* Raumplaner – Regie für Trailer (16:9) und Short (9:16).
+/* Raumplaner – Regie für Trailer (16:9) und Short (9:16). Zielgruppe: Bauherren.
    Läuft in stage.html; render.mjs ruft pro Bild window.__frame(i) auf. */
 'use strict';
 const Q = new URLSearchParams(location.search);
@@ -263,195 +263,174 @@ function walkScene(rf, t0, t1, from = 0, to = 1) {
   at(t1, () => { const r = rf(); if (r.T3.walk.active) r.stopWalk(); });
 }
 
+/* ---------- Blaupause als Bogen auf der Bühne ---------- */
+const BPIMG = {}, BPT = { op: 0, k: 'eg', s: 1, rx: 0, ry: 0, rz: 0, x: 0, y: 0, wipe: 1, glow: 0 };
+const setBP = o => Object.assign(BPT, o);
+function applyBP() {
+  const w = $('#bpwrap'), sh = $('#bpsheet'), im = $('#bp'); w.style.opacity = BPT.op; if (BPT.op <= 0.001) return;
+  const src = BPIMG[BPT.k]; if (src && im.dataset.k !== BPT.k) { im.src = src.url; im.width = src.w; im.height = src.h; im.dataset.k = BPT.k; Object.assign(sh.style, { width: src.w + 'px', height: src.h + 'px', marginLeft: -src.w / 2 + 'px', marginTop: -src.h / 2 + 'px' }); }
+  sh.style.transform = `translate(${BPT.x}px,${BPT.y}px) rotateX(${BPT.rx}deg) rotateY(${BPT.ry}deg) rotateZ(${BPT.rz}deg) scale(${BPT.s})`;
+  im.style.clipPath = BPT.wipe >= 0.999 ? 'none' : `inset(0 ${(1 - BPT.wipe) * 100}% 0 0)`;
+  const sc = $('#bpscan'); sc.style.left = (BPT.wipe * 100) + '%'; sc.style.opacity = BPT.wipe > 0.001 && BPT.wipe < 0.999 ? 1 : 0;
+  sh.style.boxShadow = `0 60px 160px rgba(0,0,0,.65), 0 0 ${80 * BPT.glow}px rgba(80,160,255,${0.5 * BPT.glow})`;
+}
+async function makeBlueprints() {
+  const r = R(); loadState(r, { roof: 'flach' }); pump(W(), 3);
+  for (const [k, opt, pxm] of [['eg', { floors: 'cur', furn: true, dims: true }, 80], ['all', { floors: 'all', furn: true, dims: true }, 80]]) {
+    const cv = r.blueprintCanvas(opt, pxm), url = cv.toDataURL('image/png'), img = new Image(); img.src = url; await img.decode();
+    BPIMG[k] = { url, w: cv.width, h: cv.height };
+  }
+}
+const cine = (html, top, t0, t1, cls = '') => cue(text(html, { top }, 'center cine ' + cls), t0, t1, { di: 1.1, dout: 0.7, y: 12, blur: 12 });
+
+/* Wände wachsen aus dem Plan (Draufsicht → Schwenk) */
+function riseScene(r, t0, t1, P, L, fovA, fovB) {
+  at(t0, () => { CUR.show = 0; setBP({ op: 0 }); setPhone({ op: 0 }); loadState(r(), { roof: 'flach' }); clean(true); r().setMode('3d'); threeReady(r()); r().setWhole(false); r().T3.cut = 0.05; r().build3D(); setCard({ op: 1, s: 1, rx: 0, ry: 0, x: 0, y: 0, rad: 0, blur: 0, br: 1 }); });
+  during(t0, t0 + 3.4, t => { const u = eio(seg(t, t0 + 0.35, t0 + 3.2)); r().T3.cut = u >= 0.999 ? null : lerp(0.05, 2.75, u); r().build3D(); });
+  during(t0, t1, t => camPath(r(), P, L, eio(seg(t, t0, t1)), lerp(fovA, fovB, seg(t, t0, t1))));
+}
+/* Dachformen im Wechsel */
+const ROOFS = [['flach', false, 'anthrazit'], ['sattel', true, 'anthrazit'], ['walm', true, 'ziegel'], ['pult', true, 'anthrazit']];
+function roofScene(r, t0, t1, c, rad, h, a0, a1, fov, types = ROOFS) {
+  const n = types.length, d = (t1 - t0) / n;
+  types.forEach(([roof, rf, tex], i) => {
+    at(t0 + i * d, () => { loadState(r(), { roof, roofFloor: rf, roofTex: tex }); if (!i) { r().setMode('3d'); threeReady(r()); } r().setWhole(true); clean(true); setCard({ op: 1, s: 1, rx: 0, ry: 0, x: 0, y: 0, rad: 0, blur: 0, br: 1 }); setBP({ op: 0 }); });
+    if (i) flashK.push([t0 + i * d - 0.06, 0], [t0 + i * d, 0.28, eout], [t0 + i * d + 0.3, 0]);
+  });
+  during(t0, t1, t => { const u = seg(t, t0, t1); orbit(r(), c, lerp(rad, rad * 1.05, u), lerp(h, h * 1.25, sm(u)), lerp(a0, a1, u), fov); });
+}
+/* Einrichten: Möbel ploppen auf, Böden und Wände wechseln */
+function furnishScene(r, t0, t1, P, L, fov) {
+  at(t0, () => { loadState(r(), { roof: 'flach' }, stripLounge); clean(true); r().setWhole(false); r().T3.cut = 1.5; r().build3D(); setCard({ op: 1, s: 1, rx: 0, ry: 0, x: 0, y: 0, rad: 0, blur: 0, br: 1 }); setBP({ op: 0 }); });
+  during(t0, t1, t => camPath(r(), P, L, sm(seg(t, t0, t1)), fov));
+  LOUNGE_POPS.forEach((f, i) => popItem(r, 0, f, t0 + 0.6 + i * 0.3));
+  const swap = (t, fn) => at(t, () => { fn(roomOf(r(), 0, 'Lounge')); r().build3D(); });
+  const s0 = t0 + 2.9, st = (t1 - 0.6 - s0) / 5;
+  swap(s0, x => { x.floor = { tex: 'marmor', color: '#eceae4' }; });
+  swap(s0 + st, x => { x.floor = { tex: 'teppich', color: '#6f7d8c' }; });
+  swap(s0 + st * 2, x => { x.floor = { tex: 'parkett', color: '#9a6438' }; });
+  swap(s0 + st * 3, x => { x.wallSpec = { tex: 'farbe', color: '#cfdccb' }; });
+  swap(s0 + st * 4, x => { x.wallSpec = { tex: 'holz', color: '#b27c4c' }; });
+}
+
 /* =========================================================
-   TRAILER 16:9
+   TRAILER 16:9 – Zielgruppe: Bauherren
    ========================================================= */
 function trailer() {
   const r = R;
-  // ---------- 1. Eröffnung ----------
-  fadeK = [[0, 1], [0.9, 0], [5.9, 0], [6.5, 1], [6.6, 1], [7.7, 0], [11.6, 0], [11.95, 1], [12.0, 1], [12.45, 0],
-    [21.3, 0], [21.32, 0], [27.85, 0], [27.95, 0.85], [28.0, 0.85], [28.25, 0], [37.35, 0], [37.5, 0.9], [37.75, 0],
-    [46.35, 0], [46.5, 0.9], [46.75, 0], [54.3, 0], [54.5, 1], [54.85, 0], [63.2, 0], [63.45, 1], [63.85, 0],
-    [70.2, 0], [70.45, 1], [70.85, 0], [78.6, 0], [79.0, 1], [79.9, 0], [85.8, 0], [87.0, 1]];
-  barK = [[0, 0], [6.5, 0], [7.6, BAR], [11.95, BAR], [12.0, 0], [21.4, 0], [21.45, BAR], [63.4, BAR], [63.45, 0]];
-  flashK = [[0, 0], [21.32, 0], [21.45, 0.95, eout], [21.95, 0]];
-  bgK = [[0, 1], [6.5, 1]];
-  const heart = text(heartSVG(200), { left: 0, right: 0, top: '330px', textAlign: 'center' }, 'center');
-  cue(heart, 0.5, 5.0, { di: 1.4, dout: 0.8, y: 0, blur: 24, sc: 0.35 });
-  heart.onFrame = t => { const p = Math.sin(clamp((t - 2.1) / 0.55) * Math.PI) * 0.07; heart.el.querySelector('svg').style.transform = `scale(${1 + p})`; };
-  cue(text('OneHumanity Labs', { top: '590px' }, 'center eyebrow', {}), 1.3, 5.0, { di: 1.2, y: 14, blur: 6, track: 0.9 }).spEnd = 0.42;
-  cue(text('One Planet, One Humanity', { top: '640px' }, 'center sub'), 2.0, 5.0, { di: 1.0, y: 16 });
-  cue(text('präsentiert', { top: '730px', fontSize: '16px', letterSpacing: '.36em', textTransform: 'uppercase', color: 'rgba(245,245,247,.45)' }, 'center'), 2.9, 5.0, { di: 0.9, y: 10 });
+  bgK = [[0, 1]];
+  barK = [[0, BAR]];
+  fadeK = [[0, 1], [0.8, 0], [6.4, 0], [6.9, 1], [7.0, 1], [7.6, 0]];
+  flashK = [[0, 0]];
+  // ---------- 1. Kalte Eröffnung ----------
+  cine('Ein Haus baut man meist nur einmal.', '470px', 0.9, 3.4);
+  cine('Also plant es, <b>bevor</b> der erste Stein gesetzt wird.', '470px', 3.7, 6.3);
 
-  // ---------- 2. Titel über dem fertigen Haus ----------
-  at(6.3, () => { loadState(r(), { roof: 'flach' }); r().setMode('3d'); threeReady(r()); r().setWhole(true); clean(true); setCard({ op: 1, s: 1, rad: 0, rx: 0, ry: 0, x: 0, y: 0 }); });
-  during(6.3, 12.0, t => orbit(r(), [6, 5.4, 4.5], lerp(28, 22.5, sm(seg(t, 6.3, 12))), lerp(10.5, 5.5, sm(seg(t, 6.3, 12))), lerp(0.2, 0.95, seg(t, 6.3, 12)), 42));
-  const ttl = text(`Raum<span>planer</span>`, { top: '215px' }, 'center mega'); cue(ttl, 7.9, 11.1, { di: 1.2, y: 0, blur: 18, sc: 0.06, track: 0.12 }); ttl.spEnd = -0.045;
-  cue(text('Zeichnen. Einrichten. Begehen.', { top: '390px' }, 'center sub'), 8.9, 11.1, { di: 1.0 });
+  // ---------- 2. Blaupause zeichnet sich ----------
+  at(7.0, () => { setCard({ op: 0 }); setBP({ op: 1, k: 'eg', wipe: 0, glow: 0 }); });
+  during(7.0, 13.2, t => { const u = seg(t, 7.0, 13.2);
+    setBP({ wipe: eio(seg(t, 7.2, 10.6)), s: lerp(0.5, 0.66, sm(u)), rx: lerp(34, 0, eout(u)), rz: lerp(-7, 0, eout(u)), y: lerp(40, 0, eout(u)), glow: seg(t, 11.8, 13.2) }); });
+  cine('Vom ersten Strich …', '150px', 8.0, 10.6, 'small');
+  cine('… bis zum fertigen Haus.', '150px', 10.8, 13.0, 'small');
+  flashK.push([13.05, 0], [13.2, 1, eout], [13.75, 0]);
 
-  // ---------- 3. Grundriss zeichnen (App als Fenster) ----------
-  at(11.96, () => {
-    const s = loadState(r(), {}, s => { s.floors = [s.floors[0]]; Object.assign(s.floors[0], { rooms: [], openings: [], items: [] }); });
+  // ---------- 3. Wände wachsen in 3D ----------
+  riseScene(r, 13.2, 19.0, [[6, 24, 4.6], [5, 20, 9], [-1, 12, 16], [-5, 7.5, 15]], [[6, 0, 4.5], [6, 0.2, 4.5], [6, 0.8, 4.5], [6.4, 1.1, 4.4]], 40, 46);
+  cine('Ein Klick – und aus Linien werden Wände.', '780px', 15.4, 18.5, 'small');
+  fadeK.push([18.6, 0], [19.0, 1], [19.15, 1], [19.8, 0]);
+
+  // ---------- 4. Titel über dem fertigen Haus ----------
+  at(19.1, () => { loadState(r(), { roof: 'sattel', roofFloor: true, roofTex: 'anthrazit' }); r().setWhole(true); clean(true); });
+  during(19.1, 25.0, t => orbit(r(), [6, 3.6, 4.5], lerp(30, 24, sm(seg(t, 19.1, 25))), lerp(9, 5, sm(seg(t, 19.1, 25))), lerp(0.25, 0.95, seg(t, 19.1, 25)), 40));
+  const ttl = text(`Raum<span>planer</span>`, { top: '330px' }, 'center mega'); cue(ttl, 20.2, 24.3, { di: 1.4, y: 0, blur: 18, sc: 0.06, track: 0.12 }); ttl.spEnd = -0.045;
+  cue(text('Euer Haus in 3D. Bevor es gebaut wird.', { top: '505px' }, 'center sub'), 21.2, 24.3, { di: 1.0 });
+  fadeK.push([24.6, 0], [25.0, 1], [25.1, 1], [25.6, 0]);
+
+  // ---------- 5. Grundriss zeichnen ----------
+  const G = 25.05;
+  at(G, () => {
+    loadState(r(), {}, s => { s.floors = [s.floors[0]]; Object.assign(s.floors[0], { rooms: [], openings: [], items: [] }); });
     clean(false); r().setMode('plan'); W().document.querySelector('[data-tool2d="select"]').click();
-    setCard({ s: 0.72, rx: 5, ry: -17, x: 250, y: 10, rad: 18 }); void s;
-    CUR.x = 1000; CUR.y = 1180; CUR.show = 1;
+    setCard({ s: 0.66, rx: 5, ry: -17, x: 270, y: 10, rad: 18 }); CUR.x = 1000; CUR.y = 1180; CUR.show = 1;
   });
-  at(12.05, () => { const P = r().P; P.scale = 66; const cv = W().document.getElementById('plan'); P.ox = (cv.clientWidth - 12 * 66) / 2; P.oy = (cv.clientHeight - 9 * 66) / 2 + 10; r().requestPlanDraw(); });
-  during(12.0, 21.4, t => { const u = sm(seg(t, 12, 21.4)); setCard({ ry: lerp(-17, -9, u), s: lerp(0.72, 0.75, u), x: lerp(250, 225, u) }); });
-  moveCursorTo(() => elXY(W(), '[data-tool2d="rect"]'), 12.5, 13.2); click(13.25, () => W().document.querySelector('[data-tool2d="rect"]').click());
-  EG.forEach(([n, a, b], i) => drawRect(W, 13.6 + i * 1.02, a, b, n, 1.0));
-  at(19.85, () => { const f = r().state.floors[0]; f.rooms.unshift({ id: r().uid(), name: 'Wohnen & Essen', points: [[0, 0], [7, 0], [7, 3.5], [4, 3.5], [4, 6], [0, 6]], floor: null, wallSpec: null }); r().renderPlanPanels(); r().requestPlanDraw(); });
-  moveCursorTo(() => elXY(W(), '#go3d'), 20.1, 20.95); click(21.05);
-  const c1 = caption('01', 'Grundriss<br>zeichnen', 'Räume aufziehen, benennen und Ebenen anlegen.', null, { left: '110px', top: '360px', width: '520px' });
-  cue(c1, 12.7, 20.9, { di: 1.0 });
+  at(G + 0.08, () => { const P = r().P; P.scale = 66; const cv = W().document.getElementById('plan'); P.ox = (cv.clientWidth - 12 * 66) / 2; P.oy = (cv.clientHeight - 9 * 66) / 2 + 10; r().requestPlanDraw(); });
+  during(G, G + 9.0, t => { const u = sm(seg(t, G, G + 9)); setCard({ ry: lerp(-17, -9, u), s: lerp(0.66, 0.69, u), x: lerp(270, 245, u) }); });
+  moveCursorTo(() => elXY(W(), '[data-tool2d="rect"]'), G + 0.4, G + 1.1); click(G + 1.15, () => W().document.querySelector('[data-tool2d="rect"]').click());
+  EG.forEach(([n, a, b], i) => drawRect(W, G + 1.5 + i * 0.95, a, b, n, 0.95));
+  at(G + 7.4, () => { const f = r().state.floors[0]; f.rooms.unshift({ id: r().uid(), name: 'Wohnen & Essen', points: [[0, 0], [7, 0], [7, 3.5], [4, 3.5], [4, 6], [0, 6]], floor: null, wallSpec: null }); r().renderPlanPanels(); r().requestPlanDraw(); });
+  moveCursorTo(() => elXY(W(), '#go3d'), G + 7.7, G + 8.5); click(G + 8.6);
+  cue(caption('01', 'Grundriss<br>zeichnen', 'Raum für Raum, auf den Zentimeter. Mit Türen, Fenstern und Treppen.', null, { left: '110px', top: '330px', width: '520px' }), G + 0.5, G + 8.6, { di: 1.0 });
+  fadeK.push([G + 8.7, 0], [G + 9.0, 1], [G + 9.1, 1], [G + 9.5, 0]);
 
-  // ---------- 4. 3D entsteht ----------
-  at(21.45, () => {
-    CUR.show = 0; loadState(r(), { roof: 'flach' }); clean(true); r().setMode('3d'); threeReady(r()); r().setWhole(false); r().T3.cut = 0.05; r().build3D();
-    setCard({ s: 1, rx: 0, ry: 0, x: 0, y: 0, rad: 0 });
-  });
-  during(21.45, 24.4, t => { const u = eio(seg(t, 21.7, 24.3)); r().T3.cut = u >= 0.999 ? null : lerp(0.05, 2.75, u); r().build3D(); });
-  during(21.45, 28.0, t => camPath(r(), [[6, 25, 4.6], [3, 18, 13], [-3.5, 11, 16], [-5.5, 8.5, 14.5]], [[6, 0, 4.5], [6, 0.3, 4.5], [6, 0.8, 4.5], [6.3, 1.0, 4.4]], eio(seg(t, 21.45, 28.0)), lerp(40, 46, seg(t, 21.45, 28))));
-  cue(caption('02', 'In 3D erleben', 'Ein Klick – und aus dem Grundriss wird eine 3D-Welt.'), 22.9, 27.3);
+  // ---------- 6. Vom Keller bis zum Dach ----------
+  const D = 34.1;
+  at(D, () => { CUR.show = 0; });
+  roofScene(r, D, D + 8.0, [6, 3.4, 4.5], 24, 4.2, 1.15, 2.05, 40);
+  cue(caption('02', 'Vom Keller<br>bis zum Dach', null, ['Stockwerke', 'Keller', 'Treppen', 'Satteldach', 'Walmdach', 'Pultdach']), D + 0.6, D + 7.5);
+  fadeK.push([D + 7.8, 0], [D + 8.0, 0.9], [D + 8.3, 0]);
 
-  // ---------- 5. Einrichten ----------
-  at(27.98, () => { loadState(r(), { roof: 'flach' }, stripLounge); r().setWhole(false); r().T3.cut = 1.5; r().build3D(); });
-  during(27.98, 34.2, t => camPath(r(), [[2.5, 6.4, 13.5], [6.5, 5.6, 13.2], [10.5, 5.0, 12.4]], [[7.5, 0.4, 5.5], [9.0, 0.4, 6.4], [9.8, 0.3, 7.0]], sm(seg(t, 27.98, 34.2)), 44));
-  LOUNGE_POPS.forEach((f, i) => popItem(r, 0, f, 28.7 + i * 0.32));
-  const swap = (t, fn) => at(t, () => { fn(roomOf(r(), 0, 'Lounge')); r().build3D(); });
-  swap(31.2, x => { x.floor = { tex: 'marmor', color: '#eceae4' }; });
-  swap(31.75, x => { x.floor = { tex: 'teppich', color: '#6f7d8c' }; });
-  swap(32.3, x => { x.floor = { tex: 'parkett', color: '#9a6438' }; });
-  swap(32.85, x => { x.wallSpec = { tex: 'farbe', color: '#cfdccb' }; });
-  swap(33.4, x => { x.wallSpec = { tex: 'holz', color: '#b27c4c' }; });
-  // Drehen + Größe ändern an der Kücheninsel
-  let insel = null;
-  at(34.2, () => { insel = r().state.floors[0].items.find(i => i.type === 'kuecheninsel'); r().T3.sel = { kind: 'item', id: insel.id }; r().build3D(); });
-  during(34.2, 37.5, t => {
-    camPath(r(), [[6.2, 7.8, 6.6], [8.0, 7.3, 6.2]], [[9.4, 0.4, 1.6], [9.7, 0.4, 1.4]], sm(seg(t, 34.2, 37.5)), 44);
-    const g = insel && r().T3.itemGroups.get(insel.id); if (!g) return;
-    const a = eio(seg(t, 34.9, 35.7)) - eio(seg(t, 36.5, 37.2)); g.rotation.y = -a * Math.PI / 2;
-    const k = 1 + 0.35 * (eio(seg(t, 35.8, 36.4)) - eio(seg(t, 36.9, 37.4))); g.scale.set(k, 1, 1);
-  });
-  cue(caption('03', 'Einrichten', 'Möbel, Türen und Fenster setzen – drehen, skalieren, Böden und Wände frei gestalten.'), 28.5, 37.0);
-
-  // ---------- 6. Ganzes Haus ----------
-  at(37.48, () => { loadState(r(), { roof: 'flach' }); r().setWhole(true); });
-  during(37.48, 41.6, t => camPath(r(), [[2.0, 2.2, 24], [7, 4.0, 24.5], [15, 8, 22]], [[3.5, 4.6, 8], [5, 4.2, 7], [6, 3.2, 4.5]], sm(seg(t, 37.48, 41.6)), 40));
-  at(41.6, () => { loadState(r(), { roof: 'sattel', roofFloor: true, roofTex: 'anthrazit' }); r().setWhole(true); });
-  during(41.6, 46.5, t => orbit(r(), [6, 3.6, 4.5], lerp(23, 25, seg(t, 41.6, 46.5)), lerp(4.5, 9, sm(seg(t, 41.6, 46.5))), lerp(1.05, 1.95, seg(t, 41.6, 46.5)), 42));
-  cue(caption('04', 'Das ganze Haus', null, ['Stockwerke', 'Treppen', 'Dach', 'Balkon']), 38.1, 46.0);
-
-  // ---------- 7. Garten oder Stadt, Tag oder Nacht ----------
-  at(46.48, () => { loadState(r(), { roof: 'flach' }); r().setWhole(true); });
-  during(46.48, 49.3, t => orbit(r(), [6, 1.5, 4.5], lerp(33, 30, seg(t, 46.48, 49.3)), lerp(18, 15, seg(t, 46.48, 49.3)), lerp(1.25, 0.8, seg(t, 46.48, 49.3)), 42));
-  at(49.3, () => { loadState(r(), { roof: 'flach', env: 'city' }); r().setWhole(true); });
-  during(49.3, 51.7, t => camPath(r(), [[25, 9, 17], [23, 10, 4]], [[6, 2.8, 4.5], [6, 2.6, 4.5]], seg(t, 49.3, 51.7), 42));
-  at(51.7, () => { loadState(r(), { roof: 'flach', env: 'city', night: true }); r().setWhole(true); });
-  during(51.7, 54.5, t => orbit(r(), [6, 2.5, 4.5], lerp(30, 26, seg(t, 51.7, 54.5)), lerp(11, 8, seg(t, 51.7, 54.5)), lerp(-0.55, -0.2, seg(t, 51.7, 54.5)), 40));
-  flashK.push([51.62, 0], [51.7, 0.35, eout], [52.0, 0]);
-  cue(caption('', 'Garten oder Großstadt.', null), 46.9, 51.2, { dout: 0.4 });
-  cue(caption('', 'Tag oder Nacht.', null), 52.1, 54.1, { dout: 0.4 });
+  // ---------- 7. Einrichten ----------
+  const E = 42.1;
+  furnishScene(r, E, E + 8.4, [[2.5, 6.4, 13.5], [6.5, 5.6, 13.2], [10.5, 5.0, 12.4]], [[7.5, 0.4, 5.5], [9.0, 0.4, 6.4], [9.8, 0.3, 7.0]], 44);
+  cue(caption('03', 'Einrichten', 'Möbel stellen, Böden und Wände gestalten. Passt das Sofa? Ihr seht es sofort.'), E + 0.5, E + 7.9);
+  fadeK.push([E + 8.2, 0], [E + 8.4, 1], [E + 8.75, 0]);
 
   // ---------- 8. Begehen ----------
-  at(54.45, () => { loadState(r(), { roof: 'flach' }); r().setWhole(false); r().T3.cut = null; });
-  walkScene(r, 54.5, 63.4);
-  cue(caption('05', 'Begehen', 'Lauf durch dein Zuhause – über die Treppe bis ins Obergeschoss.'), 55.3, 62.8);
+  const B = 50.5;
+  at(B - 0.05, () => { loadState(r(), { roof: 'flach' }); r().setWhole(false); r().T3.cut = null; });
+  walkScene(r, B, B + 8.6);
+  cue(caption('04', 'Durchs Haus gehen', 'Wie fühlt sich die Diele an? Wie hoch ist die Treppe? Erlebt es, bevor es steht.'), B + 0.7, B + 8.0);
+  fadeK.push([B + 8.4, 0], [B + 8.6, 1], [B + 9.0, 0]);
 
-  // ---------- 9. Überall: Rechner, Tablet, Handy ----------
-  at(63.45, () => {
-    loadState(r(), { roof: 'flach' }); clean(false); r().setWhole(true); r().build3D();
-    setCard({ s: 0.6, rx: 4, ry: 16, x: -300, y: 40, rad: 18 }); setPhone({ op: 1, s: 0.95, x: 560, y: 40, ry: -16, rx: 3 });
-    loadState(R2(), { roof: 'flach' }); R2().setMode('3d'); threeReady(R2()); R2().setWhole(true); clean(true, papp.contentWindow); papp.contentWindow.document.body.classList.remove('vclean');
+  // ---------- 9. Grundstück, Garten, Licht ----------
+  const L = 59.1;
+  at(L, () => { loadState(r(), { roof: 'sattel', roofFloor: true, roofTex: 'anthrazit' }); r().setWhole(true); });
+  during(L, L + 3.2, t => orbit(r(), [6, 1.5, 4.5], lerp(34, 30, seg(t, L, L + 3.2)), lerp(17, 13, seg(t, L, L + 3.2)), lerp(1.3, 0.85, seg(t, L, L + 3.2)), 42));
+  at(L + 3.2, () => { loadState(r(), { roof: 'sattel', roofFloor: true, roofTex: 'anthrazit', night: true }); r().setWhole(true); });
+  during(L + 3.2, L + 6.6, t => orbit(r(), [6, 2.5, 4.5], lerp(30, 25, seg(t, L + 3.2, L + 6.6)), lerp(9, 6.5, seg(t, L + 3.2, L + 6.6)), lerp(-0.5, -0.15, seg(t, L + 3.2, L + 6.6)), 40));
+  flashK.push([L + 3.12, 0], [L + 3.2, 0.35, eout], [L + 3.5, 0]);
+  cue(caption('05', 'Grundstück & Licht', 'Garten, Wege, Nachbarschaft – bei Tag und am Abend.'), L + 0.5, L + 6.1);
+  fadeK.push([L + 6.3, 0], [L + 6.6, 1], [L + 6.75, 1], [L + 7.2, 0]);
+
+  // ---------- 10. Blaupause exportieren ----------
+  const X = 65.8;
+  at(X, () => { setCard({ op: 0 }); setBP({ op: 1, k: 'all', wipe: 1, glow: 0 }); });
+  during(X, X + 6.6, t => { const u = seg(t, X, X + 6.6);
+    setBP({ s: lerp(0.38, 0.44, sm(u)), rx: lerp(52, 16, eout5(seg(t, X, X + 2.2))), ry: lerp(-14, -6, sm(u)), rz: lerp(-10, -3, eout5(seg(t, X, X + 2.2))), x: lerp(420, 300, sm(u)), y: lerp(260, 40, eout5(seg(t, X, X + 2.2))), glow: 0.4 * sm(seg(t, X + 1.5, X + 3)) }); });
+  cue(caption('06', 'Blaupause<br>exportieren', 'Euer Plan zum Mitnehmen – fürs Gespräch mit Architekt, Bauträger und Handwerkern.', null, { left: '110px', top: '330px', width: '560px' }), X + 0.6, X + 6.1);
+  fadeK.push([X + 6.3, 0], [X + 6.6, 1], [X + 6.7, 1], [X + 7.1, 0]);
+
+  // ---------- 11. Überall ----------
+  const U = 72.45;
+  at(U, () => {
+    setBP({ op: 0 }); loadState(r(), { roof: 'sattel', roofFloor: true }); clean(false); r().setWhole(true); r().build3D();
+    setCard({ op: 1, s: 0.56, rx: 4, ry: 16, x: -300, y: 30, rad: 18, blur: 0, br: 1 }); setPhone({ op: 1, s: 0.86, x: 560, y: 30, ry: -16, rx: 3 });
+    loadState(R2(), { roof: 'sattel', roofFloor: true }); R2().setMode('3d'); threeReady(R2()); R2().setWhole(true); papp.contentWindow.document.body.classList.remove('vclean');
   });
-  during(63.45, 70.4, t => {
-    const u = seg(t, 63.45, 70.4);
+  during(U, U + 6.0, t => { const u = seg(t, U, U + 6);
     setCard({ ry: lerp(16, 10, sm(u)), x: lerp(-300, -290, u) }); setPhone({ ry: lerp(-16, -9, sm(u)) });
-    orbit(r(), [6, 2.4, 4.5], 26, 11, lerp(0.4, 0.9, u), 42); orbit(R2(), [6, 2.6, 4.5], 34, 14, lerp(0.9, 0.4, u), 46);
-  });
-  at(70.4, () => setPhone({ op: 0 }));
-  cue(text('Rechner. Tablet. Handy.', { top: '70px' }, 'center', {}), 64.1, 69.9).el.style.font = '700 64px/1 -apple-system,"SF Pro Display",sans-serif';
-  cue(text('<span class="chips" style="justify-content:center;display:flex;gap:14px"><b>Kostenlos</b><b>Ohne Anmeldung</b><b>Direkt im Browser</b></span>', { bottom: '58px' }, 'center'), 65.1, 69.9);
+    orbit(r(), [6, 2.6, 4.5], 26, 9, lerp(0.4, 0.9, u), 42); orbit(R2(), [6, 2.8, 4.5], 34, 12, lerp(0.9, 0.4, u), 46); });
+  at(U + 6.0, () => setPhone({ op: 0 }));
+  cue(text('<span class="chips" style="justify-content:center;display:flex;gap:14px"><b>Kostenlos</b><b>Ohne Anmeldung</b><b>Eure Daten bleiben bei euch</b></span>', { bottom: '165px' }, 'center'), U + 0.8, U + 5.6);
+  cine('Am Rechner, am Tablet und am Handy.', '160px', U + 0.3, U + 5.6, 'small');
+  fadeK.push([U + 5.7, 0], [U + 6.1, 1], [U + 6.2, 1], [U + 7.0, 0]);
 
-  // ---------- 10. Open Source ----------
-  ossScene(70.45, 78.9);
-
-  // ---------- 11. Abspann ----------
-  at(78.95, () => { setCard({ op: 1, s: 1.04, rx: 0, ry: 0, x: 0, y: 0, rad: 0, blur: 5, br: 0.42 }); clean(true); loadState(r(), { roof: 'flach', env: 'city', night: true }); r().setWhole(true); });
-  during(78.95, 87, t => orbit(r(), [6, 2.4, 4.5], 30, 10, lerp(0.3, 0.75, seg(t, 78.95, 87)), 40));
-  endCard(79.5);
-  return 87.0;
-}
-
-/* ---------- Open-Source-Szene ---------- */
-const CODE = [
-  ['c', '// Ein neues Möbelstück? Ein paar Zeilen genügen.'],
-  ['k', 'const ', 'n', 'FURN', '', ' = {'],
-  ['', '  ', 'n', 'sofa', '', ': { name: ', 's', "'Sofa'", '', ', w: ', 'n', '2.2', '', ', d: ', 'n', '0.9', '', ','],
-  ['', '    parts: [[', 's', "'b'", '', ', ', 's', "'main'", '', ', 0, 0.2, 0, 2.2, 0.4, 0.9], …] },'],
-  ['', '  ', 'n', 'haengematte', '', ': { name: ', 's', "'Hängematte'", '', ', w: ', 'n', '2.6', '', ', … },'],
-  ['', '};'],
-  [''],
-  ['c', '// Fork → Branch → Pull Request. Willkommen!'],
-];
-function codeHTML(chars) {
-  let left = chars, out = '';
-  for (const line of CODE) {
-    for (let i = 0; i < line.length; i += 2) {
-      const cls = line[i], s = line[i + 1] ?? ''; if (left <= 0) break;
-      const part = s.slice(0, left); left -= part.length; out += cls ? `<span class="${cls}">${part.replace(/</g, '&lt;')}</span>` : part.replace(/</g, '&lt;');
-    }
-    if (left <= 0) break; out += '\n'; left--;
-  }
-  return out + '<span style="color:#58a6ff">▍</span>';
-}
-const TOTAL_CODE = CODE.reduce((n, l) => n + l.filter((_, i) => i % 2).join('').length + 1, 0);
-function ossScene(t0, t1) {
-  const oss = $('#oss'), cv = $('#osscv'), code = $('#code'), repo = $('#repo'), d = devicePixelRatio || 1;
-  cv.width = VW * d; cv.height = VH * d; const x = cv.getContext('2d'); x.scale(d, d);
-  // Zielpunkte: Haus-Silhouette (Dach + Körper + Tür) aus Knoten
-  const cx = VW / 2, cy = PORT ? VH * 0.42 : 470, S = PORT ? 0.95 : 1.05;
-  const outline = [[-150, 20], [0, -110], [150, 20], [150, 170], [-150, 170], [-150, 20], [150, 20]];
-  const door = [[-30, 170], [-30, 90], [30, 90], [30, 170]];
-  const tgt = [];
-  const along = (pts, n) => { let L = 0; const segs = []; for (let i = 0; i < pts.length - 1; i++) { const l = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]); segs.push([pts[i], pts[i + 1], l]); L += l; }
-    for (let k = 0; k < n; k++) { let s = k / n * L; for (const [a, b, l] of segs) { if (s <= l) { tgt.push([a[0] + (b[0] - a[0]) * s / l, a[1] + (b[1] - a[1]) * s / l]); break; } s -= l; } } };
-  along(outline, 120); along(door, 22);
-  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const N = tgt.length + 70;
-  const nodes = Array.from({ length: N }, (_, i) => ({ sx: rnd() * VW, sy: rnd() * VH, tx: i < tgt.length ? cx + tgt[i][0] * S : cx + (rnd() - 0.5) * VW * 0.9, ty: i < tgt.length ? cy + tgt[i][1] * S : cy + (rnd() - 0.5) * VH * 0.8, d: rnd() * 0.9, ph: rnd() * 6.28, free: i >= tgt.length, red: rnd() < 0.08 }));
-  if (PORT) { Object.assign(code.style, { left: '40px', right: '40px', top: '600px', fontSize: '13px', padding: '20px 22px' }); repo.style.display = 'none'; }
-  else { Object.assign(code.style, { left: '110px', top: '700px', width: '780px', fontSize: '17px', padding: '24px 30px' }); Object.assign(repo.style, { right: '110px', top: '730px', width: '600px' }); }
-  during(t0 - 0.05, t1 + 0.4, t => {
-    const v = seg(t, t0 - 0.05, t0 + 0.3) * (1 - seg(t, t1, t1 + 0.4)); oss.style.opacity = v;
-    x.clearRect(0, 0, VW, VH);
-    const P = nodes.map(n => { const u = eout5(seg(t, t0 + 0.2 + n.d, t0 + 2.6 + n.d)); const w = n.free ? 10 : 2.5;
-      return [lerp(n.sx, n.tx, u) + Math.sin(t * 0.9 + n.ph) * w, lerp(n.sy, n.ty, u) + Math.cos(t * 0.8 + n.ph) * w, n]; });
-    x.lineWidth = 1;
-    for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) {
-      const dx = P[i][0] - P[j][0], dy = P[i][1] - P[j][1], dd = dx * dx + dy * dy; if (dd > 70 * 70) continue;
-      x.strokeStyle = `rgba(41,151,255,${(1 - Math.sqrt(dd) / 70) * 0.5})`; x.beginPath(); x.moveTo(P[i][0], P[i][1]); x.lineTo(P[j][0], P[j][1]); x.stroke();
-    }
-    for (const [px, py, n] of P) { x.fillStyle = n.red ? 'rgba(224,0,43,.95)' : n.free ? 'rgba(200,225,255,.55)' : 'rgba(235,245,255,.95)'; x.beginPath(); x.arc(px, py, n.free ? 2 : 3.2, 0, 6.283); x.fill();
-      if (!n.free) { x.fillStyle = 'rgba(41,151,255,.18)'; x.beginPath(); x.arc(px, py, 9, 0, 6.283); x.fill(); } }
-    const cu = seg(t, t0 + 1.2, t0 + 5.6); code.innerHTML = codeHTML(Math.round(cu * TOTAL_CODE));
-    const ca = eout(seg(t, t0 + 0.8, t0 + 1.8)); code.style.opacity = ca; code.style.transform = `translateY(${(1 - ca) * 40}px)`;
-    const ra = eout(seg(t, t0 + 1.8, t0 + 2.8)); repo.style.opacity = ra; repo.style.transform = `translateY(${(1 - ra) * 40}px)`;
-  });
-  at(t0 - 0.05, () => { setCard({ op: 0 }); setPhone({ op: 0 }); });
-  const top = PORT ? '120px' : '70px';
-  const h = text('Open Source.', { top }, 'center mega'); h.el.style.fontSize = PORT ? '84px' : '110px'; cue(h, t0 + 2.4, t1 - 0.2, { di: 1.0, blur: 14, sc: 0.05 });
-  cue(text('Jeder kann mitbauen.', { top: PORT ? '230px' : '200px' }, 'center sub'), t0 + 3.1, t1 - 0.2);
-  if (PORT) cue(text('<span class="pill">MIT-Lizenz · github.com/DesignStraub/raumplaner</span>', { top: '880px', fontSize: '12px' }, 'center'), t0 + 4.3, t1 - 0.2);
+  // ---------- 12. Abspann ----------
+  const A = U + 6.1;
+  at(A, () => { setCard({ op: 1, s: 1.04, rx: 0, ry: 0, x: 0, y: 0, rad: 0, blur: 5, br: 0.4 }); clean(true); loadState(r(), { roof: 'sattel', roofFloor: true, night: true }); r().setWhole(true); });
+  during(A, A + 8, t => orbit(r(), [6, 2.4, 4.5], 30, 9, lerp(0.3, 0.75, seg(t, A, A + 8)), 40));
+  endCard(A + 0.5);
+  fadeK.push([A + 7.0, 0], [A + 8.0, 1]);
+  return A + 8.0;
 }
 
 /* ---------- Abspann ---------- */
 function endCard(t0) {
-  const y0 = PORT ? 300 : 300;
+  const y0 = PORT ? 280 : 250;
   const lg = text(`<span class="applogo">${APP_ICON}<span class="mega" style="font-size:${PORT ? 62 : 120}px">Raum<span>planer</span></span></span>`, { top: y0 + 'px' }, 'center'); if (PORT) { lg.el.querySelector('svg').style.width = '70px'; lg.el.querySelector('svg').style.height = '70px'; lg.el.querySelector('.applogo').style.gap = '14px'; } cue(lg, t0, 999, { di: 1.2, blur: 16, sc: 0.06 });
-  cue(text(`<span class="url" style="${PORT ? 'font-size:24px' : ''}">designstraub.github.io/raumplaner</span>`, { top: (y0 + (PORT ? 120 : 190)) + 'px' }, 'center'), t0 + 1.0, 999);
-  cue(text(`<span class="url gh" style="${PORT ? 'font-size:17px' : ''}">Open Source auf GitHub · DesignStraub/raumplaner</span>`, { top: (y0 + (PORT ? 170 : 250)) + 'px' }, 'center'), t0 + 1.5, 999);
-  cue(text(`${heartSVG(PORT ? 54 : 64)}<div class="eyebrow" style="margin-top:16px;font-size:${PORT ? 14 : 16}px">OneHumanity Labs</div><div style="margin-top:8px;color:rgba(245,245,247,.6);font-size:${PORT ? 18 : 20}px">One Planet, One Humanity</div>`, { top: (y0 + (PORT ? 260 : 400)) + 'px' }, 'center'), t0 + 2.0, 999, { di: 1.2 });
+  cue(text('Erst planen. Dann bauen.', { top: (y0 + (PORT ? 105 : 175)) + 'px' }, 'center cine' + (PORT ? ' small' : '')), t0 + 0.8, 999, { di: 1.1, y: 12, blur: 12 });
+  cue(text(`<span class="url" style="${PORT ? 'font-size:22px' : ''}">designstraub.github.io/raumplaner</span>`, { top: (y0 + (PORT ? 175 : 265)) + 'px' }, 'center'), t0 + 1.5, 999);
+  cue(text(`${heartSVG(PORT ? 44 : 54)}<div class="eyebrow" style="margin-top:14px;font-size:${PORT ? 13 : 15}px">OneHumanity Labs</div>`, { top: (y0 + (PORT ? 260 : 360)) + 'px' }, 'center'), t0 + 2.2, 999, { di: 1.2 });
 }
 
 /* =========================================================
@@ -459,68 +438,49 @@ function endCard(t0) {
    ========================================================= */
 function short() {
   const r = R;
-  fadeK = [[0, 1], [0.45, 0], [3.2, 0], [3.4, 1], [3.5, 1], [3.8, 0], [9.75, 0], [14.4, 0], [14.55, 0.9], [14.75, 0],
-    [20.4, 0], [20.55, 0.9], [20.75, 0], [25.9, 0], [26.05, 1], [26.3, 0], [30.85, 0], [31.0, 1], [31.3, 0], [34.1, 0], [34.35, 1], [34.7, 0], [39.2, 0], [40.0, 1]];
-  flashK = [[0, 0], [9.62, 0], [9.75, 0.95, eout], [10.2, 0], [24.25, 0], [24.35, 0.4, eout], [24.65, 0]];
   bgK = [[0, 1]];
-  // Hook
-  at(0, () => { setCard({ op: 1, s: 1, rad: 0 }); clean(true); loadState(r(), { roof: 'flach', env: 'city', night: true }); r().setMode('3d'); threeReady(r()); r().setWhole(true); });
-  during(0, 3.45, t => orbit(r(), [6, 2.5, 4.5], lerp(33, 29, sm(seg(t, 0, 3.45))), lerp(14, 10.5, seg(t, 0, 3.45)), lerp(-0.55, -0.25, seg(t, 0, 3.45)), 62));
-  const h1 = text('Dein Haus.', { top: '210px' }, 'center mega'); cue(h1, 0.25, 3.0, { di: 0.7, blur: 14, sc: 0.08 });
-  const h2 = text('In 3D.', { top: '320px', color: '#2997ff' }, 'center mega'); cue(h2, 0.75, 3.0, { di: 0.7, blur: 14, sc: 0.08 });
-  cue(text('Kostenlos · direkt im Browser', { top: '450px' }, 'center sub'), 1.4, 3.0);
-  // Grundriss auf dem Handy
-  at(3.4, () => {
-    setCard({ op: 0 }); setPhone({ op: 1, s: 0.84, y: 92, rx: 0, ry: 0, x: 0 });
-    loadState(R2(), {}, s => { s.floors = [s.floors[0]]; Object.assign(s.floors[0], { rooms: [], openings: [], items: [] }); });
-    R2().setMode('plan'); papp.contentWindow.document.querySelector('[data-tool2d="rect"]').click(); CUR.show = 1; CUR.x = 200; CUR.y = 900;
-  });
-  at(3.5, () => { const P = R2().P, cv = papp.contentWindow.document.getElementById('plan'); P.scale = 27; P.ox = (cv.clientWidth - 12 * 27) / 2; P.oy = (cv.clientHeight - 9 * 27) / 2 - 30; R2().requestPlanDraw(); });
-  during(3.4, 9.8, t => setPhone({ ry: lerp(-6, 6, seg(t, 3.4, 9.8)), rx: 4 }));
-  const P2 = () => papp.contentWindow;
-  EG.slice(0, 4).forEach(([n, a, b], i) => drawRect(P2, 4.0 + i * 1.0, a, b, n, 0.95));
-  at(8.1, () => { const f = R2().state.floors[0]; f.rooms.unshift({ id: R2().uid(), name: 'Wohnen & Essen', points: [[0, 0], [7, 0], [7, 3.5], [4, 3.5], [4, 6], [0, 6]], floor: null, wallSpec: null });
-    f.rooms.push({ id: R2().uid(), name: 'Arbeitszimmer', points: [[0, 6], [4, 6], [4, 9], [0, 9]] }, { id: R2().uid(), name: 'Hauswirtschaft', points: [[4, 6], [7, 6], [7, 9], [4, 9]] });
-    R2().state = JSON.parse(JSON.stringify(R2().state)); });
-  moveCursorTo(() => elXY(P2(), '#m-go3d'), 8.5, 9.3); click(9.4);
-  const c01 = caption('01', 'Grundriss zeichnen', null, null, { left: '40px', right: '40px', top: '26px' }); c01.el.querySelector('.ti').style.fontSize = '44px'; c01.el.querySelector('.ti').style.marginTop = '10px'; cue(c01, 3.7, 9.5);
-  // 3D entsteht (Hochformat, randlos)
-  at(9.75, () => {
-    CUR.show = 0; setPhone({ op: 0 }); setCard({ op: 1, s: 1, rad: 0, rx: 0, ry: 0, x: 0, y: 0 });
-    loadState(r(), { roof: 'flach' }); r().setWhole(false); r().T3.cut = 0.05; r().build3D();
-  });
-  during(9.75, 12.2, t => { const u = eio(seg(t, 9.9, 12.1)); r().T3.cut = u >= 0.999 ? null : lerp(0.05, 2.75, u); r().build3D(); });
-  during(9.75, 14.55, t => camPath(r(), [[6, 34, 4.6], [3, 25, 17], [-2, 17, 23]], [[6, 0, 4.5], [6, 0.5, 4.5], [6, 0.8, 4.5]], eio(seg(t, 9.75, 14.55)), lerp(56, 62, seg(t, 9.75, 14.55))));
-  cue(caption('02', 'Ein Tipp – alles in 3D'), 10.4, 14.1);
+  fadeK = [[0, 1], [0.4, 0]];
+  flashK = [[0, 0]];
+  // Hook: fertiges Haus am Abend
+  at(0, () => { setCard({ op: 1, s: 1, rad: 0 }); clean(true); loadState(r(), { roof: 'sattel', roofFloor: true, night: true }); r().setMode('3d'); threeReady(r()); r().setWhole(true); });
+  during(0, 3.6, t => orbit(r(), [6, 2.5, 4.5], lerp(36, 31, sm(seg(t, 0, 3.6))), lerp(12, 9, seg(t, 0, 3.6)), lerp(-0.6, -0.3, seg(t, 0, 3.6)), 62));
+  cue(text('Ihr baut?', { top: '200px' }, 'center mega'), 0.2, 3.2, { di: 0.7, blur: 14, sc: 0.08 });
+  cue(text('Plant erst hier.', { top: '305px', color: '#2997ff', fontSize: '64px' }, 'center mega'), 0.9, 3.2, { di: 0.7, blur: 14, sc: 0.08 });
+  fadeK.push([3.3, 0], [3.6, 1], [3.7, 1], [4.1, 0]);
+  // Blaupause zeichnet sich
+  at(3.65, () => { setCard({ op: 0 }); setBP({ op: 1, k: 'eg', wipe: 0, glow: 0 }); });
+  during(3.65, 8.0, t => { const u = seg(t, 3.65, 8.0); setBP({ wipe: eio(seg(t, 3.8, 6.4)), s: lerp(0.3, 0.4, sm(u)), rx: lerp(30, 0, eout(u)), rz: lerp(-8, 0, eout(u)), glow: seg(t, 7.0, 8.0) }); });
+  cue(text('Vom Plan …', { top: '150px' }, 'center cine small'), 4.2, 7.8, { di: 1.0, y: 12, blur: 10 });
+  flashK.push([7.9, 0], [8.05, 1, eout], [8.5, 0]);
+  // … zu 3D
+  riseScene(r, 8.05, 12.4, [[6, 34, 4.6], [4, 27, 13], [-2, 17, 23]], [[6, 0, 4.5], [6, 0.4, 4.5], [6, 0.8, 4.5]], 56, 62);
+  cue(text('… zu 3D.', { top: '150px' }, 'center cine small'), 9.0, 12.0, { di: 1.0, y: 12, blur: 10 });
+  fadeK.push([12.2, 0], [12.4, 0.9], [12.7, 0]);
+  // Dachformen
+  roofScene(r, 12.4, 17.2, [6, 3.4, 4.5], 30, 8, 0.15, 0.85, 60, [ROOFS[1], ROOFS[2], ROOFS[0]]);
+  const c2 = caption('', 'Jede Dachform', null, ['Satteldach', 'Walmdach', 'Flachdach'], { left: '40px', right: '40px', top: '80px' }); c2.el.querySelector('.ti').style.fontSize = '46px'; cue(c2, 12.8, 16.8);
+  fadeK.push([17.0, 0], [17.2, 0.9], [17.5, 0]);
   // Einrichten
-  at(14.53, () => { loadState(r(), { roof: 'flach' }, stripLounge); r().setWhole(false); r().T3.cut = 1.5; r().build3D(); });
-  during(14.53, 20.55, t => camPath(r(), [[8.0, 9.5, 17.5], [10.5, 8.5, 16.5]], [[9.2, 0.3, 6.6], [9.6, 0.3, 7.0]], sm(seg(t, 14.53, 20.55)), 62));
-  LOUNGE_POPS.forEach((f, i) => popItem(r, 0, f, 15.0 + i * 0.3));
-  const swap = (t, fn) => at(t, () => { fn(roomOf(r(), 0, 'Lounge')); r().build3D(); });
-  swap(17.4, x => { x.floor = { tex: 'marmor', color: '#eceae4' }; });
-  swap(17.95, x => { x.floor = { tex: 'teppich', color: '#6f7d8c' }; });
-  swap(18.5, x => { x.floor = { tex: 'parkett', color: '#9a6438' }; });
-  swap(19.05, x => { x.wallSpec = { tex: 'farbe', color: '#cfdccb' }; });
-  swap(19.6, x => { x.wallSpec = { tex: 'holz', color: '#b27c4c' }; });
-  cue(caption('03', 'Möbel, Böden, Farben'), 15.0, 20.1);
-  // Ganzes Haus, Stadt, Nacht
-  at(20.53, () => { loadState(r(), { roof: 'sattel', roofFloor: true }); r().setWhole(true); });
-  during(20.53, 22.7, t => camPath(r(), [[2, 1.6, 30], [12, 8, 32]], [[4.5, 5, 7], [6, 3.6, 4.5]], sm(seg(t, 20.53, 22.7)), 60));
-  at(22.7, () => { loadState(r(), { roof: 'flach', env: 'city' }); r().setWhole(true); });
-  during(22.7, 24.35, t => camPath(r(), [[32, 11, 20], [30, 12, 6]], [[6, 2.8, 4.5], [6, 2.6, 4.5]], seg(t, 22.7, 24.35), 60));
-  at(24.35, () => { loadState(r(), { roof: 'flach', env: 'city', night: true }); r().setWhole(true); });
-  during(24.35, 26.05, t => orbit(r(), [6, 2.5, 4.5], 30, 12, lerp(-0.45, -0.2, seg(t, 24.35, 26.05)), 60));
-  cue(caption('04', 'Das ganze Haus', null, ['Dach', 'Balkon', 'Garten', 'Stadt', 'Nacht']), 20.9, 25.6);
+  furnishScene(r, 17.2, 22.6, [[8.0, 9.5, 17.5], [10.5, 8.5, 16.5]], [[9.2, 0.3, 6.6], [9.6, 0.3, 7.0]], 62);
+  const c3 = caption('', 'Einrichten', null, null, { left: '40px', right: '40px', top: '80px' }); c3.el.querySelector('.ti').style.fontSize = '46px'; cue(c3, 17.6, 22.2);
+  fadeK.push([22.4, 0], [22.6, 1], [22.9, 0]);
   // Begehen
-  at(26.03, () => { loadState(r(), { roof: 'flach' }); r().setWhole(false); r().T3.cut = null; });
-  walkScene(r, 26.05, 31.0, 0.3, 1);
-  cue(caption('05', 'Einfach durchlaufen'), 26.5, 30.6);
-  // Open Source + Abspann
-  ossScene(31.0, 34.2);
-  at(34.3, () => { setCard({ op: 1, s: 1.04, rad: 0, blur: 4, br: 0.42 }); clean(true); loadState(r(), { roof: 'flach', env: 'city', night: true }); r().setWhole(true); });
-  during(34.3, 40, t => orbit(r(), [6, 2.5, 4.5], 30, 11, lerp(0.3, 0.6, seg(t, 34.3, 40)), 60));
-  endCard(34.6);
-  return 40.0;
+  at(22.55, () => { loadState(r(), { roof: 'flach' }); r().setWhole(false); r().T3.cut = null; });
+  walkScene(r, 22.6, 27.6, 0.3, 1);
+  const c4 = caption('', 'Durchlaufen –<br>bevor es steht', null, null, { left: '40px', right: '40px', top: '80px' }); c4.el.querySelector('.ti').style.fontSize = '46px'; cue(c4, 23.0, 27.2);
+  fadeK.push([27.4, 0], [27.6, 1], [27.7, 1], [28.0, 0]);
+  // Blaupause exportieren
+  at(27.65, () => { setCard({ op: 0 }); setBP({ op: 1, k: 'all', wipe: 1, glow: 0 }); });
+  during(27.65, 32.0, t => { const u = seg(t, 27.65, 32); setBP({ s: lerp(0.17, 0.2, sm(u)), rx: lerp(50, 14, eout5(seg(t, 27.65, 29.6))), rz: lerp(-12, -4, eout5(seg(t, 27.65, 29.6))), y: lerp(220, 60, eout5(seg(t, 27.65, 29.6))), glow: 0.4 * sm(seg(t, 29, 30.5)) }); });
+  const c5 = caption('', 'Als Blaupause<br>exportieren', 'Für Architekt und Bauträger.', null, { left: '40px', right: '40px', top: '120px' }); c5.el.querySelector('.ti').style.fontSize = '46px'; cue(c5, 28.0, 31.6);
+  fadeK.push([31.8, 0], [32.0, 1], [32.1, 1], [32.5, 0]);
+  // Abspann
+  at(32.05, () => { setBP({ op: 0 }); setCard({ op: 1, s: 1.04, rad: 0, blur: 4, br: 0.4 }); clean(true); loadState(r(), { roof: 'sattel', roofFloor: true, night: true }); r().setWhole(true); });
+  during(32.05, 39, t => orbit(r(), [6, 2.5, 4.5], 32, 10, lerp(0.3, 0.6, seg(t, 32.05, 39)), 60));
+  endCard(32.4);
+  cue(text('<span class="pill" style="font-size:16px;padding:10px 18px">Kostenlos · ohne Anmeldung · auch am Handy</span>', { top: '760px' }, 'center'), 34.6, 999);
+  fadeK.push([38.2, 0], [39.0, 1]);
+  return 39.0;
 }
 
 /* ---------- Ablauf ---------- */
@@ -529,10 +489,11 @@ async function setup() {
   const jobs = [bootApp(app, AW, AH), bootApp(papp, 390, 844)];
   await Promise.all(jobs);
   for (const f of [app, papp]) { const win = f.contentWindow; pump(win, 4); win.__rp.state = win.buildDemoState({}); win.__rp.setMode('3d'); threeReady(win.__rp); pump(win, 30); }
+  await makeBlueprints();
   DURATION = MODE === 'short' ? short() : trailer();
   EV.sort((a, b) => a.t - b.t);
   fadeF = track(fadeK); barF = track(barK); flashF = track(flashK); bgF = track(bgK);
-  setCard({ op: 0 }); applyCard(); applyPhone();
+  setCard({ op: 0 }); applyCard(); applyPhone(); applyBP();
   window.DURATION = DURATION; window.FRAMES = Math.round(DURATION * FPS);
   window.stageReady = true;
 }
@@ -543,7 +504,7 @@ window.__frame = i => {
   for (const d of DUR) if (t >= d.a && t < d.b) { try { d.fn(t); } catch (e) { console.error('Spur', d.a, e); } }
   try { grade(R()); grade(R2()); } catch {}
   drawPops(t); drawTexts(t); drawCursor(t);
-  applyCard(); applyPhone();
+  applyCard(); applyPhone(); applyBP();
   $('#fade').style.opacity = fadeF(t); $('#flash').style.opacity = flashF(t);
   const bh = barF(t); $('#bar-t').style.height = bh + 'px'; $('#bar-b').style.height = bh + 'px';
   $('#bg').style.opacity = bgF(t); $('#stars').style.transform = `scale(${1 + t * 0.004})`;
