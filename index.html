@@ -377,6 +377,7 @@ body.booting>header,body.booting>main{animation:appIn 1.25s cubic-bezier(.2,.8,.
     <div class="menu-pop" id="menu-pop" role="menu" aria-label="Projekt" hidden>
       <button id="m-new" role="menuitem" tabindex="-1">Neues Projekt</button>
       <button id="m-export" role="menuitem" tabindex="-1">Projekt speichern (Datei)</button>
+      <button id="m-blueprint" role="menuitem" tabindex="-1">Blaupause exportieren (Bild)…</button>
       <button id="m-import" role="menuitem" tabindex="-1">Projekt öffnen (Datei)…</button>
       <button id="m-settings" role="menuitem" tabindex="-1">Einstellungen…</button>
     </div>
@@ -394,6 +395,17 @@ body.booting>header,body.booting>main{animation:appIn 1.25s cubic-bezier(.2,.8,.
   </form>
 </dialog>
 
+<dialog id="bp-dlg" class="dlg" aria-labelledby="bp-dlg-title">
+  <form method="dialog">
+    <h3 id="bp-dlg-title">Blaupause exportieren</h3>
+    <p class="sub">Dein Grundriss als Bauplan – mit Maßketten, Raumflächen und Plankopf. Zum Ausdrucken, Teilen oder fürs Gespräch mit Architekt und Handwerkern.</p>
+    <canvas id="bp-prev" style="width:100%;border-radius:10px;margin:12px 0 10px;display:block;background:#0d3b73"></canvas>
+    <div class="seg" id="bp-floors" role="radiogroup" aria-label="Ebenen"><button type="button" data-v="cur" role="radio">Diese Ebene</button><button type="button" data-v="all" role="radio">Alle Ebenen</button></div>
+    <label class="check" style="margin-top:10px"><input type="checkbox" id="bp-dims"> Maßketten</label>
+    <label class="check" style="margin-top:6px"><input type="checkbox" id="bp-furn"> Möbel einzeichnen</label>
+    <div class="btnrow" style="justify-content:flex-end;margin-top:16px"><button class="btn small" value="cancel">Abbrechen</button><button class="btn small primary" type="button" id="bp-save">Als Bild speichern</button></div>
+  </form>
+</dialog>
 <dialog id="set-dlg" class="dlg" aria-labelledby="set-dlg-title">
   <form method="dialog">
     <h3 id="set-dlg-title">Einstellungen</h3>
@@ -6376,6 +6388,152 @@ function renderGfxUI() {
   if (GFX.showFps && !el) { el = document.createElement('div'); el.id = 'fps'; el.className = 'fps'; $('#three-host').append(el); }
   if (el) { el.hidden = !GFX.showFps; el.textContent = GFX.fps ? `${Math.round(GFX.fps)} fps · ${Q().name}` : Q().name; }
 }
+/* =========================================================
+   Blaupause: Grundriss als Bauplan-Bild (PNG) exportieren
+   ========================================================= */
+const BP = { floors: 'cur', furn: true, dims: true };
+function blueprintCanvas(opt = BP, pxm = 110) {
+  const list = (opt.floors === 'all' ? state.floors : [F()]).filter(f => f.rooms.length);
+  if (!list.length) return null;
+  const T = state.wallThickness, BG = '#0d3b73', LINE = '#eaf4ff', DIM = 'rgba(234,244,255,.78)', WALLF = '#7fa6cf';
+  const mono = s => `${s}px ui-monospace, "SF Mono", Menlo, Consolas, monospace`, sans = (w, s) => `${w} ${s}px -apple-system, "Helvetica Neue", system-ui, sans-serif`;
+  // Ausdehnung je Ebene (Räume + Treppen), gleiche Ränder für Maßketten
+  const pad = opt.dims ? 2.2 : 1.0, sheets = list.map(f => { let bb = null; for (const r of f.rooms) { const b = polyBBox(r.points); bb = bb ? { x0: Math.min(bb.x0, b.x0), z0: Math.min(bb.z0, b.z0), x1: Math.max(bb.x1, b.x1), z1: Math.max(bb.z1, b.z1) } : { ...b }; } return { f, bb }; });
+  const maxD = Math.max(...sheets.map(s => s.bb.z1 - s.bb.z0)), headH = 70, footH = 150, M = 50;
+  let total = M; sheets.forEach(s => { s.x = total + pad * pxm; total += (s.bb.x1 - s.bb.x0 + 2 * pad) * pxm; }); total += M;
+  const W = Math.max(Math.round(total), 900), H = Math.round(headH + (maxD + 2 * pad) * pxm + footH);
+  const scale = Math.min(1, 9000 / W, 9000 / H), cv = document.createElement('canvas');
+  cv.width = Math.round(W * scale); cv.height = Math.round(H * scale);
+  const c = cv.getContext('2d'); c.scale(scale, scale);
+  // Papier mit Raster
+  const g = c.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(W, H) * 0.75); g.addColorStop(0, '#16508f'); g.addColorStop(1, BG);
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+  for (const [step, a] of [[0.5, 0.05], [1, 0.09], [5, 0.16]]) { c.strokeStyle = `rgba(200,225,255,${a})`; c.lineWidth = 1; c.beginPath(); for (let x = 0; x <= W; x += step * pxm) { c.moveTo(Math.round(x) + 0.5, 0); c.lineTo(Math.round(x) + 0.5, H); } for (let y = 0; y <= H; y += step * pxm) { c.moveTo(0, Math.round(y) + 0.5); c.lineTo(W, Math.round(y) + 0.5); } c.stroke(); }
+  c.strokeStyle = LINE; c.lineWidth = 2; c.strokeRect(20, 20, W - 40, H - 40); c.lineWidth = 0.8; c.strokeRect(26, 26, W - 52, H - 52);
+  const tick = (x, y, ang) => { c.beginPath(); c.moveTo(x - 6, y + 6); c.lineTo(x + 6, y - 6); c.stroke(); };
+  for (const s of sheets) {
+    const { f, bb } = s, oy = headH + pad * pxm + (maxD - (bb.z1 - bb.z0)) / 2 * pxm;
+    const X = x => s.x + (x - bb.x0) * pxm, Y = z => oy + (z - bb.z0) * pxm, P2 = p => [X(p[0]), Y(p[1])];
+    const path = pts => { c.beginPath(); pts.forEach((p, i) => { const q = P2(p); i ? c.lineTo(...q) : c.moveTo(...q); }); c.closePath(); };
+    // Ebenen-Titel
+    c.fillStyle = LINE; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.font = sans(700, 22);
+    const cx = (X(bb.x0) + X(bb.x1)) / 2; c.fillText((f.name || 'Ebene').toUpperCase(), cx, headH + 4);
+    c.font = mono(12); c.fillStyle = DIM; c.fillText(`Raumhöhe ${fmtM(f.wallHeight)} · ${fmtA(f.rooms.reduce((a, r) => a + Math.abs(polyArea(r.points)), 0))}`, cx, headH + 22);
+    // Räume leicht aufhellen
+    c.fillStyle = 'rgba(255,255,255,.045)'; f.rooms.forEach(r => { path(r.points); c.fill(); });
+    // Wände: erst die Kontur (hell, etwas breiter), dann die Füllung – so verschmelzen Wände an Ecken
+    const walls = computeWalls(f.rooms, f.openWalls), wpx = T * pxm;
+    const seg = (w, lw, col, cap = 'square') => { c.lineCap = cap; c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); c.moveTo(...P2(w.a)); c.lineTo(...P2(w.b)); c.stroke(); };
+    walls.forEach(w => seg(w, wpx + 3, LINE)); walls.forEach(w => seg(w, wpx - 1, WALLF));
+    // Schraffur in den Wänden
+    c.save(); c.beginPath(); walls.forEach(w => { const [ax, ay] = P2(w.a), [bx, by] = P2(w.b), nx = -w.u[1] * wpx / 2, ny = w.u[0] * wpx / 2, ex = w.u[0] * wpx / 2, ey = w.u[1] * wpx / 2; c.moveTo(ax - ex + nx, ay - ey + ny); c.lineTo(bx + ex + nx, by + ey + ny); c.lineTo(bx + ex - nx, by + ey - ny); c.lineTo(ax - ex - nx, ay - ey - ny); c.closePath(); }); c.clip();
+    c.strokeStyle = 'rgba(13,59,115,.45)'; c.lineWidth = 1; c.beginPath(); for (let k = -H; k < W + H; k += 7) { c.moveTo(k, 0); c.lineTo(k + H, H); } c.stroke(); c.restore();
+    // offene Übergänge gestrichelt
+    c.setLineDash([6, 5]); walls.opened.forEach(w => seg(w, 1, DIM, 'butt')); c.setLineDash([]);
+    // Türen, Fenster, Durchgänge
+    for (const o of f.openings) {
+      const hw = o.width / 2, A = [o.x - o.dir[0] * hw, o.y - o.dir[1] * hw], B = [o.x + o.dir[0] * hw, o.y + o.dir[1] * hw], a = P2(A), b = P2(B);
+      c.lineCap = 'butt'; c.strokeStyle = '#174b86'; c.lineWidth = wpx + 4; c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.stroke();
+      const n = [-o.dir[1] * wpx / 2, o.dir[0] * wpx / 2]; c.strokeStyle = LINE; c.lineWidth = 1.6;
+      for (const q of [a, b]) { c.beginPath(); c.moveTo(q[0] - n[0], q[1] - n[1]); c.lineTo(q[0] + n[0], q[1] + n[1]); c.stroke(); }
+      if (o.type === 'window') { c.lineWidth = 1.2; for (const k of [-1, 0, 1]) { c.beginPath(); c.moveTo(a[0] + n[0] * k * 0.85, a[1] + n[1] * k * 0.85); c.lineTo(b[0] + n[0] * k * 0.85, b[1] + n[1] * k * 0.85); c.stroke(); } }
+      else if (o.type === 'passage') { c.setLineDash([5, 4]); c.lineWidth = 1; c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.stroke(); c.setLineDash([]); }
+      else {
+        const Hh = [o.x + o.hingeVec[0] * hw, o.y + o.hingeVec[1] * hw], F0 = [o.x - o.hingeVec[0] * hw, o.y - o.hingeVec[1] * hw], leaf = [Hh[0] + o.face[0] * o.width, Hh[1] + o.face[1] * o.width];
+        const [hx, hy] = P2(Hh), [lx, ly] = P2(leaf), a0 = Math.atan2(F0[1] - Hh[1], F0[0] - Hh[0]), a1 = Math.atan2(o.face[1], o.face[0]);
+        let d = a1 - a0; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+        c.lineWidth = 1; c.setLineDash([4, 3]); c.beginPath(); c.arc(hx, hy, o.width * pxm, a0, a1, d < 0); c.stroke(); c.setLineDash([]);
+        c.lineWidth = 2.2; c.beginPath(); c.moveTo(hx, hy); c.lineTo(lx, ly); c.stroke();
+      }
+    }
+    // Treppen und Möbel
+    c.lineCap = 'butt';
+    for (const it of f.items) {
+      if (!FURN[it.type]) continue; const d = itemSize(it); if (!d.stair && !opt.furn) continue;
+      const co = Math.cos(it.rot), si = Math.sin(it.rot), cr = (lx, lz) => P2([it.x + lx * co - lz * si, it.y + lx * si + lz * co]);
+      const pts = [cr(-d.w / 2, -d.d / 2), cr(d.w / 2, -d.d / 2), cr(d.w / 2, d.d / 2), cr(-d.w / 2, d.d / 2)];
+      c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p)); c.closePath();
+      if (d.stair) {
+        c.strokeStyle = LINE; c.lineWidth = 1.4; c.stroke();
+        const { n, tr } = stairSteps(it, floorRise(state.floors.indexOf(f))); c.lineWidth = 0.9;
+        for (let i = 1; i < n - 1; i++) { const z = d.d / 2 - i * tr; c.beginPath(); c.moveTo(...cr(-d.w / 2, z)); c.lineTo(...cr(d.w / 2, z)); c.stroke(); }
+        c.lineWidth = 1.4; c.beginPath(); c.moveTo(...cr(0, d.d / 2 - 0.15)); c.lineTo(...cr(0, -d.d / 2 + 0.2)); c.stroke();
+        c.fillStyle = LINE; c.beginPath(); c.moveTo(...cr(0, -d.d / 2 + 0.06)); c.lineTo(...cr(-0.12, -d.d / 2 + 0.3)); c.lineTo(...cr(0.12, -d.d / 2 + 0.3)); c.closePath(); c.fill();
+      } else { c.strokeStyle = 'rgba(234,244,255,.55)'; c.lineWidth = 1; c.stroke(); c.beginPath(); c.moveTo(...pts[2]); c.lineTo(...pts[3]); c.lineWidth = 1.8; c.stroke(); }
+    }
+    // Raumstempel: Name, Fläche, Maße
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    for (const r of f.rooms) {
+      const [x, y] = P2(interiorPoint(r.points)), rb = polyBBox(r.points), maxW = rb.w * pxm - 14;
+      let fs = 15; c.font = sans(700, fs); const tw = c.measureText(r.name.toUpperCase()).width; if (tw > maxW) fs = Math.max(8, Math.floor(fs * maxW / tw));
+      c.font = sans(700, fs); c.fillStyle = LINE; c.fillText(r.name.toUpperCase(), x, y - 9);
+      const rect = r.points.length === 4 && r.points.every(p => (Math.abs(p[0] - rb.x0) < 1e-3 || Math.abs(p[0] - rb.x1) < 1e-3) && (Math.abs(p[1] - rb.z0) < 1e-3 || Math.abs(p[1] - rb.z1) < 1e-3));
+      c.font = mono(Math.min(12, fs)); c.fillStyle = DIM; c.fillText(fmtA(Math.abs(polyArea(r.points))), x, y + 8);
+      if (rect && rb.d * pxm > 60) c.fillText(`${(rb.w - T).toFixed(2).replace('.', ',')} × ${(rb.d - T).toFixed(2).replace('.', ',')}`, x, y + 23);
+    }
+    if (!opt.dims) continue;
+    // Maßketten außen: einzelne Abschnitte (alle Ecken) und Gesamtmaß
+    const xs = [...new Set(f.rooms.flatMap(r => r.points.map(p => Math.round(p[0] * 100) / 100)))].sort((a, b) => a - b);
+    const zs = [...new Set(f.rooms.flatMap(r => r.points.map(p => Math.round(p[1] * 100) / 100)))].sort((a, b) => a - b);
+    const thin = v => v.filter((q, i) => i === 0 || i === v.length - 1 || (q - v[i - 1] >= 0.25 && v[v.length - 1] - q >= 0.25));
+    const chain = (vals, horiz, off) => {
+      c.strokeStyle = DIM; c.fillStyle = LINE; c.lineWidth = 1; c.font = mono(12); c.textAlign = 'center'; c.textBaseline = 'bottom';
+      const at = v => horiz ? [X(v), Y(bb.z1) + off] : [X(bb.x1) + off, Y(v)];
+      c.beginPath(); c.moveTo(...at(vals[0])); c.lineTo(...at(vals[vals.length - 1])); c.stroke();
+      vals.forEach(v => { const [x, y] = at(v); tick(x, y); c.beginPath(); horiz ? (c.moveTo(x, y - 10), c.lineTo(x, y + 6)) : (c.moveTo(x - 10, y), c.lineTo(x + 6, y)); c.stroke(); });
+      for (let i = 1; i < vals.length; i++) {
+        const L = vals[i] - vals[i - 1]; if (L * pxm < 34) continue;
+        const [x0, y0] = at(vals[i - 1]), [x1, y1] = at(vals[i]), t = L.toFixed(2).replace('.', ',');
+        if (horiz) c.fillText(t, (x0 + x1) / 2, y0 - 4); else { c.save(); c.translate(x0 - 4, (y0 + y1) / 2); c.rotate(-Math.PI / 2); c.fillText(t, 0, 0); c.restore(); }
+      }
+    };
+    const g1 = 0.7 * pxm, g2 = 1.35 * pxm;
+    chain(thin(xs), true, g1); chain([xs[0], xs[xs.length - 1]], true, g2);
+    chain(thin(zs), false, g1); chain([zs[0], zs[zs.length - 1]], false, g2);
+  }
+  // Plankopf, Maßstabsleiste
+  const bx = W - 26 - 420, by = H - 26 - 110; c.strokeStyle = LINE; c.lineWidth = 1.4; c.strokeRect(bx, by, 420, 110);
+  c.beginPath(); c.moveTo(bx, by + 46); c.lineTo(bx + 420, by + 46); c.moveTo(bx + 230, by + 46); c.lineTo(bx + 230, by + 110); c.stroke();
+  c.fillStyle = LINE; c.textAlign = 'left'; c.textBaseline = 'middle'; c.font = sans(800, 20); c.fillText((state.name || 'Mein Zuhause').toUpperCase().slice(0, 30), bx + 14, by + 24);
+  c.font = mono(11); c.fillStyle = DIM;
+  c.fillText('GRUNDRISS · ' + (list.length > 1 ? `${list.length} EBENEN` : (list[0].name || '').toUpperCase()), bx + 14, by + 64);
+  c.fillText('WANDSTÄRKE ' + Math.round(T * 100) + ' CM · MASSE IN M', bx + 14, by + 84);
+  c.fillText('DATUM ' + new Date().toLocaleDateString('de-DE'), bx + 244, by + 64);
+  c.fillText('RAUMPLANER', bx + 244, by + 84);
+  c.font = mono(9); c.fillText('Planungsskizze, kein Bauantrag.', bx + 14, by + 100);
+  const sx = 46, sy = H - 60; c.font = mono(11); c.textAlign = 'center'; c.textBaseline = 'top';
+  for (let i = 0; i < 5; i++) { c.fillStyle = i % 2 ? 'transparent' : LINE; c.fillRect(sx + i * pxm, sy, pxm, 8); c.strokeStyle = LINE; c.lineWidth = 1; c.strokeRect(sx + i * pxm, sy, pxm, 8); c.fillStyle = LINE; c.fillText(i + '', sx + i * pxm, sy + 12); }
+  c.fillText('5 m', sx + 5 * pxm, sy + 12);
+  return cv;
+}
+function setupBlueprint() {
+  const dlg = $('#bp-dlg'), prev = $('#bp-prev');
+  const draw = () => {
+    $('#bp-floors').querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.v === BP.floors));
+    $('#bp-furn').checked = BP.furn; $('#bp-dims').checked = BP.dims;
+    const cv = blueprintCanvas(BP, 40), x = prev.getContext('2d');
+    if (!cv) { prev.width = 380; prev.height = 120; x.fillStyle = '#0d3b73'; x.fillRect(0, 0, 380, 120); x.fillStyle = '#eaf4ff'; x.font = '13px system-ui'; x.textAlign = 'center'; x.fillText('Diese Ebene hat noch keine Räume.', 190, 64); $('#bp-save').disabled = true; return; }
+    $('#bp-save').disabled = false; const w = 380, h = Math.min(320, Math.round(w * cv.height / cv.width));
+    prev.width = w * 2; prev.height = h * 2; prev.style.height = h + 'px'; x.fillStyle = '#0d3b73'; x.fillRect(0, 0, prev.width, prev.height);
+    const k = Math.min(prev.width / cv.width, prev.height / cv.height); x.drawImage(cv, (prev.width - cv.width * k) / 2, (prev.height - cv.height * k) / 2, cv.width * k, cv.height * k);
+  };
+  const open = () => { $('#menu-pop').hidden = true; $('#btn-menu').setAttribute('aria-expanded', 'false'); if (!state.floors.some(f => f.rooms.length)) { toast('Zeichne zuerst einen Raum – dann gibt es eine Blaupause.'); return; } if (!F().rooms.length) BP.floors = 'all'; draw(); dlg.showModal(); };
+  $('#m-blueprint').addEventListener('click', open);
+  $('#bp-floors').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { BP.floors = b.dataset.v; draw(); }));
+  $('#bp-furn').addEventListener('change', e => { BP.furn = e.target.checked; draw(); });
+  $('#bp-dims').addEventListener('change', e => { BP.dims = e.target.checked; draw(); });
+  $('#bp-save').addEventListener('click', () => {
+    const cv = blueprintCanvas(BP); if (!cv) return;
+    cv.toBlob(blob => {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+      const base = (state.name || 'raumplan').replace(/[^\wäöüÄÖÜß\- ]+/g, '').trim().replace(/\s+/g, '-');
+      a.download = `${base}-blaupause${BP.floors === 'all' ? '' : '-' + (F().name || '').replace(/[^\wäöüÄÖÜß\- ]+/g, '').trim().replace(/\s+/g, '-')}.png`;
+      document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      toast('Blaupause als Bild gespeichert.');
+    }, 'image/png');
+    dlg.close();
+  });
+}
 function setupSettings() {
   const dlg = $('#set-dlg');
   const open = () => { renderGfxUI(); dlg.showModal(); };
@@ -6407,7 +6565,7 @@ function loop(now) {
 }
 
 initUI();
-setupSettings();
+setupSettings(); setupBlueprint();
 (function splash() {
   const sp = $('#splash'), body = document.body, finish = () => { sp?.remove(); body.classList.remove('booting'); };
   if (!sp || reduceMotion()) { finish(); return; }
@@ -6415,7 +6573,7 @@ setupSettings();
   sp.addEventListener('pointerdown', skip); window.addEventListener('keydown', function k() { window.removeEventListener('keydown', k); if (body.classList.contains('booting')) skip(); });
   $('main').addEventListener('animationend', e => { if (e.animationName === 'appIn') finish(); });
 })();
-if (new URLSearchParams(location.search).has('debug')) window.__rp = { T3, P, W2S, get state() { return state; }, set state(v) { state = normalizeState(v); afterStateReplaced(); }, build3D, roofFrame, walkSurfaces, ceilingAt, updateWalk, stopWalk, startWalk, setMode, setWhole, setActiveFloor, flyTo, fitCamera, fitPlan, renderHouse, renderFloorUI, afterStateReplaced, computeWalls, roomsFromTemplate, FURN, uid, requestPlanDraw, renderPlanPanels, setLayer, setFov, applyTimeOfDay, GFX, gfxMeter, setGfxMode, applyGfx, shedCarry, shedPlace, defaultOpening, openFavs, connectShedCellar, shedLink, relinkShedCellar, topCellar, normGarden, setSel: s => setSel(s), groundFloor, F: () => F() };
+if (new URLSearchParams(location.search).has('debug')) window.__rp = { T3, P, W2S, get state() { return state; }, set state(v) { state = normalizeState(v); afterStateReplaced(); }, build3D, roofFrame, walkSurfaces, ceilingAt, updateWalk, stopWalk, startWalk, setMode, setWhole, setActiveFloor, flyTo, fitCamera, fitPlan, renderHouse, renderFloorUI, afterStateReplaced, computeWalls, roomsFromTemplate, FURN, uid, requestPlanDraw, renderPlanPanels, setLayer, setFov, applyTimeOfDay, GFX, gfxMeter, setGfxMode, applyGfx, shedCarry, shedPlace, defaultOpening, openFavs, connectShedCellar, shedLink, relinkShedCellar, topCellar, normGarden, blueprintCanvas, setSel: s => setSel(s), groundFloor, F: () => F() };
 requestAnimationFrame(resizePlan);
 requestAnimationFrame(loop);
 </script>
