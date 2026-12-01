@@ -51,6 +51,8 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .menu-pop{position:absolute;right:0;top:calc(100% + 8px);background:rgba(255,255,255,.85);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border:.5px solid var(--sep);border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,.16);padding:5px;min-width:220px;display:flex;flex-direction:column;z-index:60}
 .menu-pop[hidden]{display:none}
 .dlg{border:0;border-radius:16px;padding:20px;max-width:min(420px,calc(100vw - 32px));box-shadow:0 20px 60px rgba(0,0,0,.25);color:var(--text);background:var(--panel,#fff)}
+.shop-row{display:flex;flex-direction:column;gap:6px;padding:10px 0;border-top:1px solid var(--sep)}.shop-row:first-child{border-top:0}.shop-row b{font-size:14px;display:block}.shop-row span{font-size:12px;opacity:.65}
+a.btn.shop{text-decoration:none;display:inline-flex;align-items:center}a.btn.shop sup{font-size:9px;margin-left:1px}
 .dlg::backdrop{background:rgba(0,0,0,.3)}
 .dlg h3{margin:0 0 4px;font-size:17px}
 .dlg .choice{display:flex;flex-direction:column;gap:3px;width:100%;text-align:left;font:inherit;border:1px solid var(--sep);background:none;border-radius:12px;padding:12px 14px;margin-top:10px;cursor:pointer;color:var(--text)}
@@ -378,6 +380,7 @@ body.booting>header,body.booting>main{animation:appIn 1.25s cubic-bezier(.2,.8,.
       <button id="m-new" role="menuitem" tabindex="-1">Neues Projekt</button>
       <button id="m-export" role="menuitem" tabindex="-1">Projekt speichern (Datei)</button>
       <button id="m-blueprint" role="menuitem" tabindex="-1">Blaupause exportieren (Bild)…</button>
+      <button id="m-shop" role="menuitem" tabindex="-1">Einkaufsliste…</button>
       <button id="m-import" role="menuitem" tabindex="-1">Projekt öffnen (Datei)…</button>
       <button id="m-settings" role="menuitem" tabindex="-1">Einstellungen…</button>
     </div>
@@ -404,6 +407,15 @@ body.booting>header,body.booting>main{animation:appIn 1.25s cubic-bezier(.2,.8,.
     <label class="check" style="margin-top:10px"><input type="checkbox" id="bp-dims"> Maßketten</label>
     <label class="check" style="margin-top:6px"><input type="checkbox" id="bp-furn"> Möbel einzeichnen</label>
     <div class="btnrow" style="justify-content:flex-end;margin-top:16px"><button class="btn small" value="cancel">Abbrechen</button><button class="btn small primary" type="button" id="bp-save">Als Bild speichern</button></div>
+  </form>
+</dialog>
+<dialog id="shop-dlg" class="dlg" aria-labelledby="shop-dlg-title">
+  <form method="dialog">
+    <h3 id="shop-dlg-title">Einkaufsliste</h3>
+    <p class="sub">Alle Möbel aus deinem Plan – mit einem Tipp findest du Passendes im Shop.</p>
+    <div id="shop-list" style="margin-top:10px;max-height:min(55vh,460px);overflow:auto"></div>
+    <div id="shop-note"></div>
+    <div class="btnrow" style="justify-content:flex-end;margin-top:14px"><button class="btn small primary" value="ok">Fertig</button></div>
   </form>
 </dialog>
 <dialog id="set-dlg" class="dlg" aria-labelledby="set-dlg-title">
@@ -5969,6 +5981,7 @@ function renderItemProps(box, s) {
     <div class="field"><div class="valrow"><span class="lbl">Drehung</span><b data-out="rot">${deg}°</b></div><input type="range" id="p-rot" min="-180" max="180" step="1" value="${deg}">
       <div class="btnrow" style="margin-top:6px"><button class="btn small" data-rot="-90">↺ 90°</button><button class="btn small" data-rot="-15">↺ 15°</button><button class="btn small" data-rot="15">↻ 15°</button><button class="btn small" data-rot="90">↻ 90°</button></div></div>
     <p class="hint" style="margin-top:0">Zum Verschieben das Möbelstück in der Ansicht ziehen. Taste R dreht um 90°.</p>
+    ${canShop(it) ? `<div class="field" style="margin-top:12px"><label>Ähnliches finden</label><div class="btnrow">${shopLinksHTML(shopQuery(it))}</div>${shopNote()}</div>` : ''}
     <div class="btnrow" style="margin-top:12px"><button class="btn small" id="p-dup">Duplizieren</button><button class="btn small danger" id="p-del">Entfernen</button></div>`;
   bindText($('#p-name'), v => { it.name = v; });
   $('#p-color').addEventListener('change', e => { checkpoint(); it.color = e.target.value; rebuildAfterEdit(); });
@@ -6534,6 +6547,49 @@ function setupBlueprint() {
     dlg.close();
   });
 }
+/* =========================================================
+   Produkt-Links zu Shops (Affiliate)
+   Partner-IDs hier eintragen. Leer = normaler Suchlink ohne Provision.
+   Amazon: Tracking-ID aus dem PartnerNet (z. B. "raumplaner-21").
+   AWIN (OTTO, home24 …): eigene Publisher-ID in AWIN_AFF und je Shop die Advertiser-ID (mid).
+   ========================================================= */
+const AWIN_AFF = '';
+const SHOPS = [
+  { id: 'amazon', name: 'Amazon', tag: '', url: q => `https://www.amazon.de/s?k=${q}` },
+  { id: 'otto', name: 'OTTO', mid: '', url: q => `https://www.otto.de/suche/${q}/` },
+  { id: 'home24', name: 'home24', mid: '', url: q => `https://www.home24.de/suche/?query=${q}` },
+  { id: 'ikea', name: 'IKEA', mid: '', url: q => `https://www.ikea.com/de/de/search/?q=${q}` },
+];
+const shopAff = s => !!(s.tag || (AWIN_AFF && s.mid));
+const anyAff = () => SHOPS.some(shopAff);
+function shopLink(s, query) {
+  let u = s.url(encodeURIComponent(query));
+  if (s.tag) u += (u.includes('?') ? '&' : '?') + 'tag=' + encodeURIComponent(s.tag);
+  else if (AWIN_AFF && s.mid) u = `https://www.awin1.com/cread.php?awinmid=${s.mid}&awinaffid=${AWIN_AFF}&ued=${encodeURIComponent(u)}`;
+  return u;
+}
+const SHOP_QUERY = { tv: 'TV-Board', pflanze: 'Zimmerpflanze groß', teppich: 'Teppich', kueche: 'Küchenzeile', lampe: 'Stehlampe' };
+const shopQuery = it => { const d = itemSize(it); return (SHOP_QUERY[it.type] || d.name.replace(/\s*\(.*\)/, '').replace(/\s*\+.*$/, '')); };
+const canShop = it => FURN[it.type] && !FURN[it.type].stair;
+function shopLinksHTML(query, small = true) {
+  return SHOPS.map(s => `<a class="btn ${small ? 'small' : ''} shop" href="${esc(shopLink(s, query))}" target="_blank" rel="${shopAff(s) ? 'sponsored ' : ''}noopener noreferrer">${esc(s.name)}${shopAff(s) ? '<sup>*</sup>' : ''}</a>`).join('');
+}
+const shopNote = () => anyAff() ? '<p class="hint" style="margin-top:6px">* Werbelink: Kaufst du darüber ein, bekommt der Raumplaner eine kleine Provision. Für dich ändert sich am Preis nichts – und so bleibt die App kostenlos.</p>'
+  : '<p class="hint" style="margin-top:6px">Öffnet die Suche im Shop. Deine Planung bleibt auf deinem Gerät.</p>';
+function setupShopList() {
+  const dlg = $('#shop-dlg');
+  $('#m-shop').addEventListener('click', () => {
+    $('#menu-pop').hidden = true; $('#btn-menu').setAttribute('aria-expanded', 'false');
+    const groups = new Map();
+    state.floors.forEach(f => f.items.filter(canShop).forEach(it => { const q = shopQuery(it), g = groups.get(q) || { q, n: 0, floors: new Set() }; g.n++; g.floors.add(f.name); groups.set(q, g); }));
+    const list = [...groups.values()].sort((a, b) => a.q.localeCompare(b.q, 'de'));
+    $('#shop-list').innerHTML = list.length ? list.map(g => `<div class="shop-row"><div><b>${g.n}× ${esc(g.q)}</b><span>${esc([...g.floors].join(', '))}</span></div><div class="btnrow">${shopLinksHTML(g.q)}</div></div>`).join('')
+      : '<p class="hint">Noch keine Möbel im Plan. Stelle in der 3D-Einrichtung Möbel auf – dann erscheinen sie hier.</p>';
+    $('#shop-note').innerHTML = list.length ? shopNote() : '';
+    dlg.showModal();
+  });
+}
+
 function setupSettings() {
   const dlg = $('#set-dlg');
   const open = () => { renderGfxUI(); dlg.showModal(); };
@@ -6565,7 +6621,7 @@ function loop(now) {
 }
 
 initUI();
-setupSettings(); setupBlueprint();
+setupSettings(); setupBlueprint(); setupShopList();
 (function splash() {
   const sp = $('#splash'), body = document.body, finish = () => { sp?.remove(); body.classList.remove('booting'); };
   if (!sp || reduceMotion()) { finish(); return; }

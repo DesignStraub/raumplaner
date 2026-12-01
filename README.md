@@ -16,6 +16,8 @@ Ein Projekt von **OneHumanity Labs** – *One Planet, One Humanity*.
 
 **Blaupause** (Menü „…“ → „Blaupause exportieren“): Der Grundriss wird als Bauplan-Bild im Blaupausen-Look gespeichert – mit Wänden, Türen, Fenstern, Treppen, Raumnamen, Flächen, Maßketten und Plankopf. Wahlweise nur die aktuelle Ebene oder alle Ebenen nebeneinander, mit oder ohne Möbel. Eine Planungsskizze, kein Bauantrag.
 
+**Einkaufen**: Bei jedem ausgewählten Möbelstück gibt es unter „Ähnliches finden“ Links zur Suche bei Amazon, OTTO, home24 und IKEA. Unter Menü „…“ → „Einkaufsliste“ stehen alle Möbel des Plans mit Anzahl und denselben Links. Die Links können Partner-Links (Affiliate) sein; dann sind sie mit * gekennzeichnet. Die Partner-IDs stehen oben im Abschnitt „Produkt-Links zu Shops“ in `index.html` (`SHOPS`, `AWIN_AFF`). Die Planung selbst verlässt nie das Gerät.
+
 **Einstellungen** (Regler-Symbol oben, am Handy im „…“-Menü): Grafikqualität Niedrig, Mittel, Hoch oder Auto. Auto startet passend zum Gerät, senkt die Stufe, wenn es mehrere Sekunden ruckelt, und probiert einmal pro Sitzung wieder hoch, wenn es dauerhaft flüssig läuft. Auf Wunsch zeigt die 3D-Ansicht die Bildrate an. `?lite` in der Adresse erzwingt die niedrige Stufe.
 
 Türen, Fenster, Möbel und Texturen bleiben erhalten, wenn der Grundriss später geändert wird.
