@@ -558,6 +558,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -1045,90 +1046,203 @@ function plainMat(color, opts = {}) {
    Teile: ['b', mat, cx, cy, cz, sx, sy, sz]  Quader
           ['c', mat, cx, cy, cz, r, h]         Zylinder
           ['s', mat, cx, cy, cz, r]            Kugel (Low-Poly)
-   mat 'main' = Möbelfarbe, 'main2' = etwas heller. Vorderseite = +z.
+          ['t', mat, cx, cy, cz, R, r]         Ring (liegend)
+   Optional als letztes Element: { r: Kantenradius, r2: unterer Radius, rx/ry/rz: Drehung, sc: [x,y,z] Streckung }
+   mat 'main' = Möbelfarbe, 'main2' = etwas heller, 'main3' = etwas dunkler. Vorderseite = +z.
    ========================================================= */
+// Bausteine: vier Beine, Fronten mit Fugen und Griffen, eine Reihe Bücher
+const fLegs = (mat, w, d, h, s = 0.04, ins = 0.03, round = false, y0 = 0) => [-1, 1].flatMap(sx => [-1, 1].map(sz => {
+  const x = sx * (w / 2 - ins - s / 2), z = sz * (d / 2 - ins - s / 2);
+  return round ? ['c', mat, x, y0 + h / 2, z, s / 2, h, { r2: s * 0.32 }] : ['b', mat, x, y0 + h / 2, z, s, h, s];
+}));
+function fFronts(x0, x1, y0, y1, z, n, { mat = 'main', gap = 0.004, hd = 'v', hy = 't', rows = 1 } = {}) {
+  const out = [], w = (x1 - x0) / n, h = (y1 - y0) / rows;
+  for (let i = 0; i < n; i++) for (let j = 0; j < rows; j++) {
+    const cx = x0 + w * (i + 0.5), cy = y0 + h * (j + 0.5);
+    out.push(['b', mat, cx, cy, z + 0.009, w - gap, h - gap, 0.018, { r: 0.004 }]);
+    if (hd === 'v') out.push(['b', 'metal', cx + (i % 2 ? -1 : 1) * (w / 2 - 0.05), cy + (rows > 1 ? 0 : h * 0.15), z + 0.03, 0.012, Math.min(0.22, h * 0.5), 0.012, { r: 0.005 }]);
+    else if (hd === 'h') out.push(['b', 'metal', cx, hy === 'b' ? cy - h / 2 + 0.04 : cy + h / 2 - 0.05, z + 0.03, Math.min(0.2, w * 0.5), 0.012, 0.012, { r: 0.005 }]);
+    else if (hd === 'k') out.push(['c', 'metal', cx, cy + (rows > 1 ? 0 : h * 0.25), z + 0.026, 0.013, 0.02, { rx: Math.PI / 2 }]);
+  }
+  return out;
+}
+function fBooks(x0, x1, y, z, d = 0.22, seed = 1, hMax = 0.28) {
+  const out = [], cols = ['book1', 'book2', 'book3', 'book4', 'book5', 'dark']; let x = x0, s = seed * 7919;
+  const rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+  while (x < x1 - 0.02) {
+    const w = 0.018 + rnd() * 0.03, h = hMax * (0.62 + rnd() * 0.38); if (x + w > x1) break;
+    out.push(['b', cols[Math.floor(rnd() * cols.length)], x + w / 2, y + h / 2, z, w - 0.002, h, d * (0.8 + rnd() * 0.2)]);
+    x += w; if (rnd() < 0.07) x += 0.05;
+  }
+  return out;
+}
 const FURN = {
   treppe: { name: 'Treppe', w: 1.0, d: 3.6, color: '#b08a63', stair: true, parts: [] },
   treppe_schmal: { name: 'Treppe schmal', w: 0.8, d: 3.4, color: '#c9c4bb', stair: true, parts: [] },
   bett: { name: 'Doppelbett', w: 1.6, d: 2.05, color: '#8a6a4a', parts: [
-    ['b', 'main', 0, 0.175, 0, 1.6, 0.35, 2.05], ['b', 'mattress', 0, 0.45, 0.05, 1.5, 0.2, 1.9], ['b', 'main', 0, 0.6, -0.99, 1.6, 0.9, 0.07],
-    ['b', 'pillow', -0.38, 0.61, -0.72, 0.6, 0.12, 0.38], ['b', 'pillow', 0.38, 0.61, -0.72, 0.6, 0.12, 0.38], ['b', 'fabric', 0, 0.57, 0.35, 1.52, 0.04, 1.15]] },
+    ['b', 'main', 0, 0.24, 0.02, 1.6, 0.2, 2.01, { r: 0.015 }], ...fLegs('leg', 1.56, 1.97, 0.14, 0.05, 0.04, true),
+    ['b', 'main', 0, 0.62, -0.99, 1.6, 0.86, 0.07, { r: 0.02 }], ['b', 'main2', 0, 0.76, -0.945, 1.46, 0.46, 0.04, { r: 0.018 }],
+    ['b', 'mattress', 0, 0.43, 0.05, 1.52, 0.2, 1.9, { r: 0.05 }],
+    ['b', 'pillow', -0.37, 0.6, -0.74, 0.62, 0.15, 0.38, { r: 0.065 }], ['b', 'pillow', 0.37, 0.6, -0.74, 0.62, 0.15, 0.38, { r: 0.065 }],
+    ['b', 'cushion', -0.24, 0.66, -0.55, 0.4, 0.3, 0.1, { r: 0.045, rx: -0.25 }], ['b', 'cushion2', 0.24, 0.66, -0.55, 0.4, 0.3, 0.1, { r: 0.045, rx: -0.25 }],
+    ['b', 'fabric', 0, 0.555, 0.32, 1.56, 0.07, 1.3, { r: 0.03 }], ['b', 'fabric2', 0, 0.57, -0.34, 1.56, 0.09, 0.16, { r: 0.04 }],
+    ['b', 'throw', 0, 0.6, 0.72, 1.62, 0.025, 0.34, { r: 0.01 }]] },
   einzelbett: { name: 'Einzelbett', w: 0.9, d: 2.0, color: '#d8d2c8', parts: [
-    ['b', 'main', 0, 0.175, 0, 0.9, 0.35, 2.0], ['b', 'mattress', 0, 0.45, 0.04, 0.84, 0.2, 1.86], ['b', 'main', 0, 0.55, -0.965, 0.9, 0.8, 0.07],
-    ['b', 'pillow', 0, 0.61, -0.72, 0.6, 0.12, 0.36], ['b', 'fabric', 0, 0.57, 0.33, 0.86, 0.04, 1.1]] },
-  sofa: { name: 'Sofa', w: 2.2, d: 0.9, color: '#6b7787', parts: [
-    ['b', 'main', 0, 0.2, 0, 2.2, 0.4, 0.9], ['b', 'main2', -0.45, 0.47, 0.08, 0.88, 0.14, 0.7], ['b', 'main2', 0.45, 0.47, 0.08, 0.88, 0.14, 0.7],
-    ['b', 'main', 0, 0.65, -0.35, 1.8, 0.5, 0.2], ['b', 'main', -1.0, 0.5, 0, 0.2, 0.6, 0.9], ['b', 'main', 1.0, 0.5, 0, 0.2, 0.6, 0.9]] },
-  sessel: { name: 'Sessel', w: 0.9, d: 0.9, color: '#a8754f', parts: [
-    ['b', 'main', 0, 0.2, 0, 0.9, 0.4, 0.9], ['b', 'main2', 0, 0.47, 0.08, 0.5, 0.14, 0.7], ['b', 'main', 0, 0.65, -0.35, 0.5, 0.5, 0.2],
-    ['b', 'main', -0.35, 0.5, 0, 0.2, 0.6, 0.9], ['b', 'main', 0.35, 0.5, 0, 0.2, 0.6, 0.9]] },
+    ['b', 'main', 0, 0.24, 0.02, 0.9, 0.2, 1.96, { r: 0.015 }], ...fLegs('leg', 0.86, 1.92, 0.14, 0.045, 0.03, true),
+    ['b', 'main', 0, 0.57, -0.965, 0.9, 0.76, 0.07, { r: 0.02 }],
+    ['b', 'mattress', 0, 0.43, 0.04, 0.84, 0.2, 1.86, { r: 0.05 }],
+    ['b', 'pillow', 0, 0.6, -0.72, 0.62, 0.15, 0.36, { r: 0.065 }], ['b', 'cushion2', 0.1, 0.66, -0.54, 0.38, 0.28, 0.1, { r: 0.045, rx: -0.25 }],
+    ['b', 'fabric', 0, 0.555, 0.3, 0.86, 0.07, 1.24, { r: 0.03 }], ['b', 'fabric2', 0, 0.57, -0.33, 0.86, 0.09, 0.15, { r: 0.04 }]] },
+  sofa: { name: 'Sofa', w: 2.2, d: 0.9, color: '#6b7787', soft: true, parts: [
+    ['b', 'main', 0, 0.26, 0.02, 2.0, 0.24, 0.84, { r: 0.03 }], ...fLegs('leg', 2.16, 0.84, 0.14, 0.045, 0.04, true),
+    ['b', 'main', -1.0, 0.42, 0.01, 0.2, 0.56, 0.88, { r: 0.07 }], ['b', 'main', 1.0, 0.42, 0.01, 0.2, 0.56, 0.88, { r: 0.07 }],
+    ['b', 'main', 0, 0.6, -0.36, 1.82, 0.68, 0.17, { r: 0.06 }],
+    ['b', 'main2', -0.45, 0.455, 0.08, 0.89, 0.15, 0.68, { r: 0.06 }], ['b', 'main2', 0.45, 0.455, 0.08, 0.89, 0.15, 0.68, { r: 0.06 }],
+    ['b', 'main2', -0.45, 0.69, -0.22, 0.87, 0.42, 0.17, { r: 0.08, rx: -0.14 }], ['b', 'main2', 0.45, 0.69, -0.22, 0.87, 0.42, 0.17, { r: 0.08, rx: -0.14 }],
+    ['b', 'cushion', -0.74, 0.66, -0.08, 0.4, 0.36, 0.12, { r: 0.055, rx: -0.3, ry: 0.25 }], ['b', 'cushion2', 0.76, 0.66, -0.08, 0.38, 0.34, 0.12, { r: 0.055, rx: -0.3, ry: -0.2 }]] },
+  sessel: { name: 'Sessel', w: 0.9, d: 0.9, color: '#a8754f', soft: true, parts: [
+    ['b', 'main', 0, 0.26, 0.02, 0.5, 0.24, 0.84, { r: 0.03 }], ...fLegs('leg', 0.86, 0.84, 0.14, 0.045, 0.04, true),
+    ['b', 'main', -0.35, 0.42, 0.01, 0.2, 0.56, 0.88, { r: 0.07 }], ['b', 'main', 0.35, 0.42, 0.01, 0.2, 0.56, 0.88, { r: 0.07 }],
+    ['b', 'main', 0, 0.6, -0.36, 0.52, 0.68, 0.17, { r: 0.06 }],
+    ['b', 'main2', 0, 0.455, 0.08, 0.5, 0.15, 0.68, { r: 0.06 }], ['b', 'main2', 0, 0.69, -0.22, 0.49, 0.42, 0.17, { r: 0.08, rx: -0.14 }],
+    ['b', 'cushion', 0, 0.66, -0.1, 0.36, 0.32, 0.11, { r: 0.05, rx: -0.3 }]] },
   esstisch: { name: 'Esstisch', w: 1.6, d: 0.9, color: '#a57a50', parts: [
-    ['b', 'main', 0, 0.73, 0, 1.6, 0.04, 0.9], ['b', 'main', -0.72, 0.355, -0.37, 0.06, 0.71, 0.06], ['b', 'main', 0.72, 0.355, -0.37, 0.06, 0.71, 0.06],
-    ['b', 'main', -0.72, 0.355, 0.37, 0.06, 0.71, 0.06], ['b', 'main', 0.72, 0.355, 0.37, 0.06, 0.71, 0.06]] },
+    ['b', 'main', 0, 0.735, 0, 1.6, 0.04, 0.9, { r: 0.01 }],
+    ['b', 'main3', 0, 0.665, 0.36, 1.32, 0.09, 0.022], ['b', 'main3', 0, 0.665, -0.36, 1.32, 0.09, 0.022], ['b', 'main3', 0.69, 0.665, 0, 0.022, 0.09, 0.62], ['b', 'main3', -0.69, 0.665, 0, 0.022, 0.09, 0.62],
+    ...fLegs('main', 1.6, 0.9, 0.715, 0.065, 0.07),
+    ['c', 'ceramic', 0, 0.785, 0, 0.13, 0.06, { r2: 0.07 }], ['s', 'book3', 0.03, 0.81, 0.03, 0.035], ['s', 'green2', -0.04, 0.81, -0.02, 0.035], ['s', 'book1', 0.02, 0.83, -0.04, 0.032]] },
   stuhl: { name: 'Stuhl', w: 0.45, d: 0.48, color: '#3d3f44', parts: [
-    ['b', 'main', 0, 0.45, 0, 0.45, 0.04, 0.45], ['b', 'main', -0.19, 0.215, -0.19, 0.035, 0.43, 0.035], ['b', 'main', 0.19, 0.215, -0.19, 0.035, 0.43, 0.035],
-    ['b', 'main', -0.19, 0.215, 0.19, 0.035, 0.43, 0.035], ['b', 'main', 0.19, 0.215, 0.19, 0.035, 0.43, 0.035], ['b', 'main', 0, 0.71, -0.205, 0.45, 0.48, 0.04]] },
+    ['b', 'main', 0, 0.45, 0.01, 0.45, 0.035, 0.44, { r: 0.008 }], ['b', 'main2', 0, 0.475, 0.02, 0.41, 0.025, 0.38, { r: 0.011 }],
+    ['b', 'main', -0.195, 0.215, 0.195, 0.03, 0.43, 0.03], ['b', 'main', 0.195, 0.215, 0.195, 0.03, 0.43, 0.03],
+    ['b', 'main', -0.195, 0.475, -0.205, 0.03, 0.95, 0.03], ['b', 'main', 0.195, 0.475, -0.205, 0.03, 0.95, 0.03],
+    ['b', 'main', 0, 0.83, -0.21, 0.37, 0.2, 0.025, { r: 0.008 }],
+    ['b', 'main', -0.195, 0.15, 0, 0.018, 0.018, 0.37], ['b', 'main', 0.195, 0.15, 0, 0.018, 0.018, 0.37]] },
   couchtisch: { name: 'Couchtisch', w: 1.1, d: 0.6, color: '#c8a27a', parts: [
-    ['b', 'main', 0, 0.4, 0, 1.1, 0.04, 0.6], ['b', 'dark', -0.5, 0.19, -0.25, 0.04, 0.38, 0.04], ['b', 'dark', 0.5, 0.19, -0.25, 0.04, 0.38, 0.04],
-    ['b', 'dark', -0.5, 0.19, 0.25, 0.04, 0.38, 0.04], ['b', 'dark', 0.5, 0.19, 0.25, 0.04, 0.38, 0.04]] },
+    ['b', 'main', 0, 0.4, 0, 1.1, 0.04, 0.6, { r: 0.012 }], ['b', 'main', 0, 0.12, 0, 1.0, 0.025, 0.5, { r: 0.006 }],
+    ...fLegs('dark', 1.1, 0.6, 0.38, 0.035, 0.03),
+    ['b', 'book2', 0.25, 0.435, 0.06, 0.24, 0.03, 0.17], ['b', 'book5', 0.26, 0.4625, 0.05, 0.21, 0.025, 0.15],
+    ['c', 'ceramic', -0.28, 0.46, -0.06, 0.07, 0.08, { r2: 0.045 }], ['b', 'book1', -0.2, 0.1475, 0.02, 0.28, 0.03, 0.2]] },
   schreibtisch: { name: 'Schreibtisch', w: 1.4, d: 0.7, color: '#e9e6e0', parts: [
-    ['b', 'main', 0, 0.735, 0, 1.4, 0.03, 0.7], ['b', 'dark', -0.66, 0.36, 0, 0.04, 0.72, 0.64], ['b', 'dark', 0.66, 0.36, 0, 0.04, 0.72, 0.64],
-    ['b', 'dark', 0.2, 0.98, -0.2, 0.55, 0.34, 0.02], ['b', 'dark', 0.2, 0.8, -0.2, 0.08, 0.1, 0.08]] },
+    ['b', 'main', 0, 0.735, 0, 1.4, 0.03, 0.7, { r: 0.008 }],
+    ['b', 'dark', -0.66, 0.36, 0, 0.04, 0.72, 0.64, { r: 0.01 }], ['b', 'dark', 0.66, 0.36, 0, 0.04, 0.72, 0.64, { r: 0.01 }], ['b', 'dark', 0, 0.62, -0.3, 1.28, 0.18, 0.015],
+    ['b', 'dark', 0.2, 0.756, -0.2, 0.22, 0.012, 0.16, { r: 0.004 }], ['b', 'dark', 0.2, 0.86, -0.22, 0.05, 0.2, 0.025], ['b', 'dark', 0.2, 1.04, -0.2, 0.62, 0.37, 0.02, { r: 0.006 }],
+    ['b', 'screen', 0.2, 1.045, -0.189, 0.6, 0.34, 0.004],
+    ['b', 'dark2', 0.15, 0.758, 0.1, 0.42, 0.015, 0.13, { r: 0.004 }], ['b', 'dark2', 0.46, 0.761, 0.12, 0.06, 0.022, 0.1, { r: 0.01 }],
+    ['c', 'ceramic', -0.42, 0.8, 0.05, 0.04, 0.1],
+    ['c', 'dark', -0.55, 0.76, -0.22, 0.07, 0.02], ['c', 'dark', -0.55, 0.95, -0.22, 0.01, 0.38], ['b', 'dark', -0.55, 1.14, -0.2, 0.012, 0.012, 0.06], ['c', 'paper', -0.55, 1.12, -0.16, 0.05, 0.09, { r2: 0.08 }]] },
   schrank: { name: 'Kleiderschrank', w: 1.8, d: 0.6, color: '#efece6', parts: [
-    ['b', 'main', 0, 1.05, 0, 1.8, 2.1, 0.6], ['b', 'dark', -0.3, 1.05, 0.301, 0.008, 2.0, 0.004], ['b', 'dark', 0.3, 1.05, 0.301, 0.008, 2.0, 0.004],
-    ['b', 'metal', -0.36, 1.05, 0.315, 0.02, 0.3, 0.02], ['b', 'metal', -0.24, 1.05, 0.315, 0.02, 0.3, 0.02], ['b', 'metal', 0.36, 1.05, 0.315, 0.02, 0.3, 0.02]] },
+    ['b', 'main', 0, 1.08, -0.01, 1.8, 2.04, 0.58, { r: 0.006 }], ['b', 'main3', 0, 0.03, -0.01, 1.74, 0.06, 0.54],
+    ...fFronts(-0.9, 0.9, 0.065, 2.095, 0.28, 3, { hd: 'v' })] },
   regal: { name: 'Regal', w: 1.0, d: 0.35, color: '#b8916a', parts: [
     ['b', 'main', -0.49, 0.95, 0, 0.02, 1.9, 0.35], ['b', 'main', 0.49, 0.95, 0, 0.02, 1.9, 0.35], ['b', 'main', 0, 0.95, -0.17, 0.96, 1.9, 0.01],
     ['b', 'main', 0, 0.02, 0, 0.96, 0.025, 0.35], ['b', 'main', 0, 0.48, 0, 0.96, 0.025, 0.35], ['b', 'main', 0, 0.94, 0, 0.96, 0.025, 0.35],
     ['b', 'main', 0, 1.4, 0, 0.96, 0.025, 0.35], ['b', 'main', 0, 1.88, 0, 0.96, 0.025, 0.35],
-    ['b', 'book1', -0.25, 0.62, 0, 0.3, 0.25, 0.24], ['b', 'book2', 0.2, 1.08, 0, 0.35, 0.26, 0.24], ['b', 'book3', -0.1, 1.53, 0, 0.4, 0.24, 0.24]] },
+    ...fBooks(-0.47, -0.04, 0.0325, -0.02, 0.24, 1, 0.3), ['b', 'fabric', 0.22, 0.16, 0, 0.4, 0.25, 0.28, { r: 0.012 }],
+    ...fBooks(-0.12, 0.47, 0.4925, -0.02, 0.24, 2, 0.3), ['b', 'main3', -0.3, 0.57, 0, 0.26, 0.15, 0.24, { r: 0.008 }],
+    ...fBooks(-0.47, 0.18, 0.9525, -0.02, 0.24, 3, 0.32), ['c', 'ceramic2', 0.33, 1.05, 0, 0.05, 0.2, { r2: 0.04 }],
+    ...fBooks(-0.47, 0.08, 1.4125, -0.02, 0.24, 4, 0.3), ['c', 'ceramic', 0.3, 1.4725, 0, 0.06, 0.12, { r2: 0.045 }], ['s', 'green', 0.3, 1.62, 0, 0.1], ['s', 'green2', 0.36, 1.58, 0.05, 0.06]] },
   kueche: { name: 'Küchenzeile', w: 2.4, d: 0.62, color: '#f2f1ee', parts: [
-    ['b', 'main', 0, 0.43, 0, 2.4, 0.86, 0.6], ['b', 'counter', 0, 0.88, 0.01, 2.4, 0.04, 0.62], ['b', 'metal', -0.5, 0.902, 0.03, 0.6, 0.01, 0.4],
-    ['b', 'dark', 0.6, 0.902, 0.03, 0.6, 0.01, 0.5], ['b', 'dark', -0.6, 0.43, 0.301, 0.008, 0.8, 0.004], ['b', 'dark', 0, 0.43, 0.301, 0.008, 0.8, 0.004],
-    ['b', 'dark', 0.6, 0.43, 0.301, 0.008, 0.8, 0.004], ['b', 'main', 0, 1.85, -0.13, 2.4, 0.7, 0.35]] },
+    ['b', 'main', 0, 0.47, -0.02, 2.4, 0.78, 0.56, { r: 0.004 }], ['b', 'dark', 0, 0.04, -0.04, 2.36, 0.08, 0.5],
+    ...fFronts(-1.2, 1.2, 0.085, 0.855, 0.26, 4, { hd: 'h' }), ['b', 'screen', 0.6, 0.5, 0.281, 0.5, 0.32, 0.006],
+    ['b', 'counter', 0, 0.88, 0.01, 2.4, 0.04, 0.62, { r: 0.006 }],
+    ['b', 'metal', -0.5, 0.902, 0.03, 0.6, 0.006, 0.44], ['b', 'steel', -0.5, 0.905, 0.04, 0.5, 0.004, 0.34],
+    ['c', 'chrome', -0.5, 0.95, -0.2, 0.022, 0.1], ['c', 'chrome', -0.5, 1.06, -0.2, 0.014, 0.14], ['c', 'chrome', -0.5, 1.13, -0.13, 0.012, 0.15, { rx: Math.PI / 2 }], ['c', 'chrome', -0.5, 1.1, -0.06, 0.011, 0.06],
+    ['b', 'screen', 0.6, 0.902, 0.03, 0.58, 0.006, 0.5],
+    ['t', 'burner', 0.46, 0.906, -0.09, 0.075, 0.004], ['t', 'burner', 0.74, 0.906, -0.09, 0.06, 0.004], ['t', 'burner', 0.46, 0.906, 0.15, 0.06, 0.004], ['t', 'burner', 0.74, 0.906, 0.15, 0.075, 0.004],
+    ['b', 'wood', 0.02, 0.912, -0.12, 0.36, 0.02, 0.24, { r: 0.006 }], ['c', 'ceramic2', -1.0, 0.97, -0.18, 0.05, 0.14],
+    ['b', 'main', 0, 1.85, -0.14, 2.4, 0.7, 0.33, { r: 0.004 }], ...fFronts(-1.2, 1.2, 1.502, 2.198, 0.025, 4, { hd: 'h', hy: 'b' }),
+    ['b', 'shade', 0, 1.494, -0.06, 2.3, 0.012, 0.04]] },
   kuehlschrank: { name: 'Kühlschrank', w: 0.6, d: 0.65, color: '#e8e8e6', parts: [
-    ['b', 'main', 0, 0.925, 0, 0.6, 1.85, 0.65], ['b', 'dark', 0, 1.2, 0.326, 0.6, 0.01, 0.004], ['b', 'metal', 0.24, 1.5, 0.34, 0.02, 0.4, 0.03], ['b', 'metal', 0.24, 0.8, 0.34, 0.02, 0.3, 0.03]] },
+    ['b', 'main', 0, 0.94, -0.03, 0.6, 1.82, 0.58, { r: 0.015 }], ['b', 'dark', 0, 0.03, 0.18, 0.56, 0.06, 0.2],
+    ['b', 'main2', 0, 1.48, 0.275, 0.594, 0.72, 0.03, { r: 0.012 }], ['b', 'main2', 0, 0.585, 0.275, 0.594, 1.05, 0.03, { r: 0.012 }],
+    ['b', 'chrome', 0.25, 1.3, 0.305, 0.018, 0.32, 0.022, { r: 0.007 }], ['b', 'chrome', 0.25, 0.9, 0.305, 0.018, 0.3, 0.022, { r: 0.007 }]] },
   badewanne: { name: 'Badewanne', w: 1.7, d: 0.75, color: '#f7f7f5', parts: [
-    ['b', 'main', 0, 0.275, 0, 1.7, 0.55, 0.75], ['b', 'water', 0, 0.545, 0, 1.5, 0.012, 0.55], ['b', 'metal', -0.75, 0.62, 0, 0.04, 0.12, 0.04]] },
+    ['b', 'main', 0, 0.29, 0.33, 1.7, 0.58, 0.09, { r: 0.03 }], ['b', 'main', 0, 0.29, -0.33, 1.7, 0.58, 0.09, { r: 0.03 }],
+    ['b', 'main', -0.8, 0.29, 0, 0.1, 0.58, 0.6, { r: 0.03 }], ['b', 'main', 0.8, 0.29, 0, 0.1, 0.58, 0.6, { r: 0.03 }],
+    ['b', 'main', 0, 0.1, 0, 1.55, 0.2, 0.62], ['b', 'water', 0, 0.42, 0, 1.52, 0.01, 0.58],
+    ['c', 'chrome', -0.8, 0.62, 0, 0.018, 0.08], ['c', 'chrome', -0.75, 0.655, 0, 0.012, 0.11, { rz: Math.PI / 2 }],
+    ['c', 'chrome', -0.8, 0.59, 0.15, 0.022, 0.03], ['c', 'chrome', -0.8, 0.59, -0.15, 0.022, 0.03]] },
   dusche: { name: 'Dusche', w: 0.9, d: 0.9, color: '#f4f4f2', parts: [
-    ['b', 'main', 0, 0.04, 0, 0.9, 0.08, 0.9], ['b', 'glass', 0, 1.05, 0.445, 0.9, 1.95, 0.01], ['b', 'glass', 0.445, 1.05, 0, 0.01, 1.95, 0.9],
-    ['c', 'metal', -0.3, 1.0, -0.42, 0.012, 2.0], ['c', 'metal', -0.3, 1.98, -0.35, 0.09, 0.02]] },
+    ['b', 'main', 0, 0.035, 0, 0.9, 0.07, 0.9, { r: 0.015 }], ['c', 'steel', 0, 0.071, 0, 0.045, 0.004],
+    ['b', 'glass', 0, 1.04, 0.445, 0.9, 1.94, 0.008], ['b', 'glass', 0.445, 1.04, 0, 0.008, 1.94, 0.9],
+    ['b', 'chrome', 0, 2.01, 0.445, 0.9, 0.02, 0.02], ['b', 'chrome', 0.445, 2.01, 0, 0.02, 0.02, 0.9], ['b', 'chrome', 0.445, 1.04, 0.445, 0.02, 1.94, 0.02],
+    ['b', 'chrome', 0.05, 1.05, 0.462, 0.016, 0.3, 0.016, { r: 0.006 }],
+    ['c', 'chrome', -0.3, 1.1, -0.42, 0.012, 1.8], ['c', 'chrome', -0.3, 2.0, -0.37, 0.008, 0.1, { rx: Math.PI / 2 }], ['c', 'chrome', -0.3, 1.99, -0.3, 0.12, 0.012],
+    ['b', 'chrome', -0.3, 1.0, -0.425, 0.16, 0.06, 0.04, { r: 0.012 }], ['c', 'chrome', -0.22, 1.4, -0.4, 0.02, 0.18]] },
   wc: { name: 'WC', w: 0.4, d: 0.65, color: '#f7f7f5', parts: [
-    ['b', 'main', 0, 0.2, 0.05, 0.36, 0.4, 0.5], ['b', 'main', 0, 0.6, -0.24, 0.38, 0.4, 0.16], ['b', 'pillow', 0, 0.415, 0.08, 0.38, 0.03, 0.44]] },
+    ['c', 'main', 0, 0.2, 0.06, 0.17, 0.4, { r2: 0.13, sc: [1, 1, 1.35] }], ['c', 'pillow', 0, 0.41, 0.07, 0.18, 0.025, { sc: [1, 1, 1.35] }],
+    ['b', 'main', 0, 0.62, -0.245, 0.38, 0.4, 0.15, { r: 0.02 }], ['b', 'chrome', 0, 0.825, -0.245, 0.08, 0.01, 0.05, { r: 0.004 }]] },
   waschbecken: { name: 'Waschtisch', w: 0.6, d: 0.45, color: '#7b8a8f', parts: [
-    ['b', 'main', 0, 0.4, 0, 0.6, 0.8, 0.45], ['b', 'ceramic', 0, 0.83, 0.02, 0.58, 0.06, 0.43], ['b', 'metal', 0, 0.92, -0.15, 0.03, 0.12, 0.03]] },
+    ['b', 'main', 0, 0.55, -0.01, 0.6, 0.5, 0.42, { r: 0.005 }], ['b', 'main2', 0, 0.55, 0.205, 0.59, 0.49, 0.018, { r: 0.005 }],
+    ['b', 'chrome', 0, 0.75, 0.225, 0.2, 0.012, 0.012, { r: 0.005 }],
+    ['b', 'ceramic', 0, 0.83, 0.01, 0.6, 0.06, 0.44, { r: 0.02 }], ['c', 'ceramic2', 0, 0.861, 0.04, 0.2, 0.004, { sc: [1.15, 1, 0.8] }], ['c', 'steel', 0, 0.864, 0.04, 0.02, 0.004],
+    ['c', 'chrome', 0, 0.92, -0.15, 0.016, 0.12], ['c', 'chrome', 0, 0.97, -0.1, 0.01, 0.1, { rx: Math.PI / 2 }]] },
   tv: { name: 'TV-Board + TV', w: 1.6, d: 0.4, color: '#2f3135', parts: [
-    ['b', 'main', 0, 0.25, 0, 1.6, 0.5, 0.4], ['b', 'screen', 0, 0.95, -0.05, 1.2, 0.7, 0.04], ['b', 'dark', 0, 0.56, -0.05, 0.3, 0.12, 0.15]] },
+    ['b', 'main', 0, 0.29, 0, 1.6, 0.42, 0.4, { r: 0.006 }], ...fLegs('metal', 1.6, 0.4, 0.08, 0.025, 0.06, true),
+    ...fFronts(-0.8, 0.8, 0.085, 0.495, 0.2, 3, { mat: 'main2', hd: 'none' }),
+    ['b', 'dark', 0, 0.506, -0.05, 0.36, 0.012, 0.18, { r: 0.004 }], ['b', 'dark', 0, 0.55, -0.07, 0.06, 0.08, 0.03],
+    ['b', 'dark', 0, 0.95, -0.06, 1.24, 0.72, 0.03, { r: 0.006 }], ['b', 'screen', 0, 0.955, -0.044, 1.21, 0.69, 0.003],
+    ['b', 'dark2', 0, 0.535, 0.1, 0.9, 0.06, 0.08, { r: 0.02 }]] },
   pflanze: { name: 'Pflanze', w: 0.5, d: 0.5, color: '#c8b8a6', parts: [
-    ['c', 'main', 0, 0.2, 0, 0.2, 0.4], ['s', 'green', 0, 0.78, 0, 0.36], ['s', 'green2', 0.12, 1.02, 0.05, 0.22]] },
+    ['c', 'main', 0, 0.19, 0, 0.19, 0.38, { r2: 0.15 }], ['c', 'main3', 0, 0.385, 0, 0.2, 0.02], ['c', 'soil', 0, 0.39, 0, 0.17, 0.012],
+    ['c', 'leg', 0, 0.55, 0, 0.012, 0.36], ['c', 'leg', 0.06, 0.6, 0.03, 0.008, 0.4, { rz: -0.3 }], ['c', 'leg', -0.06, 0.58, -0.02, 0.008, 0.36, { rz: 0.35 }],
+    ['s', 'green', 0, 0.85, 0, 0.24, { sc: [1, 0.8, 1] }], ['s', 'green2', 0.15, 0.98, 0.06, 0.17], ['s', 'green3', -0.14, 0.95, -0.05, 0.16],
+    ['s', 'green2', 0.02, 1.12, -0.04, 0.14], ['s', 'green', -0.08, 0.72, 0.14, 0.13], ['s', 'green3', 0.13, 0.75, -0.12, 0.12]] },
   teppich: { name: 'Teppich', w: 2.0, d: 1.4, color: '#b65b4a', parts: [['b', 'main', 0, 0.006, 0, 2.0, 0.012, 1.4]] },
   lampe: { name: 'Stehlampe', w: 0.4, d: 0.4, color: '#f3ead8', parts: [
-    ['c', 'dark', 0, 0.02, 0, 0.15, 0.04], ['c', 'metal', 0, 0.8, 0, 0.015, 1.6], ['c', 'shade', 0, 1.6, 0, 0.2, 0.3]] },
-  ecksofa: { name: 'Ecksofa', w: 2.6, d: 1.8, color: '#8d8a84', parts: [
-    ['b', 'main', 0, 0.2, -0.45, 2.6, 0.4, 0.9], ['b', 'main', 0.85, 0.2, 0.45, 0.9, 0.4, 0.9],
-    ['b', 'main2', 0, 0.47, -0.35, 2.2, 0.14, 0.7], ['b', 'main2', 0.75, 0.47, 0.42, 0.7, 0.14, 0.85],
-    ['b', 'main', 0, 0.625, -0.8, 2.6, 0.45, 0.2], ['b', 'main', -1.2, 0.5, -0.45, 0.2, 0.6, 0.9], ['b', 'main', 1.2, 0.5, 0, 0.2, 0.6, 1.8]] },
+    ['c', 'dark', 0, 0.012, 0, 0.15, 0.024, { r2: 0.155 }], ['c', 'dark', 0, 0.034, 0, 0.05, 0.02], ['c', 'metal', 0, 0.8, 0, 0.012, 1.56],
+    ['c', 'metal', 0, 1.47, 0, 0.025, 0.05], ['c', 'shade', 0, 1.6, 0, 0.17, 0.3, { r2: 0.21 }]] },
+  ecksofa: { name: 'Ecksofa', w: 2.6, d: 1.8, color: '#8d8a84', soft: true, parts: [
+    ['b', 'main', -0.05, 0.26, -0.45, 2.4, 0.24, 0.86, { r: 0.03 }], ['b', 'main', 0.75, 0.26, 0.45, 0.7, 0.24, 0.9, { r: 0.03 }],
+    ['c', 'leg', -1.22, 0.07, -0.84, 0.022, 0.14, { r2: 0.014 }], ['c', 'leg', 1.22, 0.07, -0.84, 0.022, 0.14, { r2: 0.014 }], ['c', 'leg', -1.22, 0.07, -0.06, 0.022, 0.14, { r2: 0.014 }],
+    ['c', 'leg', 1.22, 0.07, 0.84, 0.022, 0.14, { r2: 0.014 }], ['c', 'leg', 0.46, 0.07, 0.84, 0.022, 0.14, { r2: 0.014 }],
+    ['b', 'main', -1.2, 0.42, -0.45, 0.2, 0.56, 0.9, { r: 0.07 }], ['b', 'main', 1.2, 0.42, 0, 0.2, 0.56, 1.8, { r: 0.07 }],
+    ['b', 'main', -0.04, 0.6, -0.81, 2.3, 0.68, 0.17, { r: 0.06 }],
+    ['b', 'main2', -0.71, 0.455, -0.36, 0.74, 0.15, 0.68, { r: 0.06 }], ['b', 'main2', 0.03, 0.455, -0.36, 0.74, 0.15, 0.68, { r: 0.06 }], ['b', 'main2', 0.75, 0.455, 0.08, 0.68, 0.15, 1.58, { r: 0.06 }],
+    ['b', 'main2', -0.71, 0.69, -0.67, 0.73, 0.42, 0.17, { r: 0.08, rx: -0.14 }], ['b', 'main2', 0.03, 0.69, -0.67, 0.73, 0.42, 0.17, { r: 0.08, rx: -0.14 }], ['b', 'main2', 0.75, 0.69, -0.67, 0.67, 0.42, 0.17, { r: 0.08, rx: -0.14 }],
+    ['b', 'cushion', -0.95, 0.66, -0.53, 0.4, 0.36, 0.12, { r: 0.055, rx: -0.3, ry: 0.3 }], ['b', 'cushion2', 0.95, 0.66, -0.5, 0.38, 0.34, 0.12, { r: 0.055, rx: -0.3, ry: -0.6 }]] },
   sideboard: { name: 'Sideboard', w: 1.8, d: 0.45, color: '#5b4636', parts: [
-    ['b', 'main', 0, 0.45, 0, 1.8, 0.7, 0.45], ['b', 'dark', -0.3, 0.45, 0.226, 0.008, 0.64, 0.004], ['b', 'dark', 0.3, 0.45, 0.226, 0.008, 0.64, 0.004],
-    ['b', 'dark', -0.85, 0.05, -0.18, 0.04, 0.1, 0.04], ['b', 'dark', 0.85, 0.05, -0.18, 0.04, 0.1, 0.04], ['b', 'dark', -0.85, 0.05, 0.18, 0.04, 0.1, 0.04], ['b', 'dark', 0.85, 0.05, 0.18, 0.04, 0.1, 0.04]] },
+    ['b', 'main', 0, 0.47, -0.01, 1.8, 0.66, 0.43, { r: 0.006 }], ...fLegs('leg', 1.76, 0.4, 0.14, 0.035, 0.05, true),
+    ...fFronts(-0.9, 0.9, 0.145, 0.795, 0.205, 4, { mat: 'main2', hd: 'k' }),
+    ['c', 'ceramic', -0.55, 0.9, 0, 0.06, 0.2, { r2: 0.045 }], ['b', 'book4', 0.4, 0.815, 0, 0.3, 0.03, 0.22], ['b', 'book5', 0.42, 0.8425, 0, 0.26, 0.025, 0.2],
+    ['c', 'ceramic2', 0.05, 0.83, 0.02, 0.1, 0.06, { r2: 0.05 }]] },
   nachttisch: { name: 'Nachttisch', w: 0.45, d: 0.4, color: '#c9b49a', parts: [
-    ['b', 'main', 0, 0.25, 0, 0.45, 0.5, 0.4], ['b', 'dark', 0, 0.34, 0.201, 0.41, 0.006, 0.004], ['b', 'metal', 0, 0.42, 0.21, 0.08, 0.02, 0.02]] },
+    ['b', 'main', 0, 0.33, -0.01, 0.45, 0.36, 0.38, { r: 0.006 }], ...fLegs('leg', 0.43, 0.36, 0.15, 0.03, 0.03, true),
+    ...fFronts(-0.225, 0.225, 0.152, 0.508, 0.18, 1, { rows: 2, mat: 'main2', hd: 'k' }),
+    ['c', 'ceramic', 0.1, 0.6, -0.06, 0.05, 0.18, { r2: 0.06 }], ['c', 'paper', 0.1, 0.76, -0.06, 0.08, 0.14, { r2: 0.1 }],
+    ['b', 'book2', -0.1, 0.525, 0.04, 0.16, 0.03, 0.22]] },
   kommode: { name: 'Kommode', w: 1.0, d: 0.5, color: '#efe9df', parts: [
-    ['b', 'main', 0, 0.45, 0, 1.0, 0.9, 0.5], ['b', 'dark', 0, 0.3, 0.251, 0.96, 0.006, 0.004], ['b', 'dark', 0, 0.6, 0.251, 0.96, 0.006, 0.004],
-    ['b', 'metal', 0, 0.16, 0.26, 0.12, 0.02, 0.02], ['b', 'metal', 0, 0.45, 0.26, 0.12, 0.02, 0.02], ['b', 'metal', 0, 0.75, 0.26, 0.12, 0.02, 0.02]] },
+    ['b', 'main', 0, 0.5, -0.01, 1.0, 0.8, 0.48, { r: 0.006 }], ...fLegs('leg', 0.96, 0.44, 0.1, 0.035, 0.03, true),
+    ...fFronts(-0.5, 0.5, 0.105, 0.895, 0.23, 1, { rows: 3, hd: 'h' }),
+    ['c', 'ceramic2', 0.3, 0.99, 0, 0.06, 0.18, { r2: 0.04 }], ['b', 'dark', -0.2, 0.98, -0.12, 0.2, 0.16, 0.015, { rx: -0.15 }], ['b', 'book5', -0.2, 0.981, -0.111, 0.16, 0.12, 0.004, { rx: -0.15 }]] },
   kuecheninsel: { name: 'Kücheninsel', w: 1.9, d: 1.0, color: '#2f3b45', parts: [
-    ['b', 'main', 0, 0.43, 0, 1.8, 0.86, 0.9], ['b', 'counter', 0, 0.88, 0, 1.9, 0.04, 1.0], ['b', 'metal', 0.4, 0.902, 0, 0.5, 0.01, 0.4]] },
+    ['b', 'main', 0, 0.47, 0, 1.8, 0.78, 0.9, { r: 0.004 }], ['b', 'dark', 0, 0.04, 0, 1.74, 0.08, 0.84],
+    ...fFronts(-0.9, 0.9, 0.085, 0.855, 0.45, 3, { hd: 'h' }),
+    ['b', 'counter', 0, 0.88, 0, 1.9, 0.04, 1.0, { r: 0.006 }],
+    ['b', 'metal', 0.4, 0.902, 0, 0.5, 0.006, 0.4], ['b', 'steel', 0.4, 0.905, 0.02, 0.42, 0.004, 0.32],
+    ['c', 'chrome', 0.4, 1.0, -0.17, 0.015, 0.2], ['c', 'chrome', 0.4, 1.1, -0.1, 0.011, 0.15, { rx: Math.PI / 2 }],
+    ['c', 'wood', -0.45, 0.93, 0, 0.14, 0.06, { r2: 0.08 }], ['s', 'book1', -0.42, 0.965, 0.03, 0.04], ['s', 'book3', -0.49, 0.965, -0.02, 0.04], ['s', 'green2', -0.44, 0.97, -0.05, 0.035]] },
   barhocker: { name: 'Barhocker', w: 0.4, d: 0.4, color: '#3d3f44', parts: [
-    ['c', 'main', 0, 0.75, 0, 0.18, 0.05], ['c', 'metal', 0, 0.37, 0, 0.025, 0.72], ['c', 'metal', 0, 0.01, 0, 0.2, 0.02], ['c', 'metal', 0, 0.3, 0, 0.15, 0.015]] },
+    ['c', 'main', 0, 0.75, 0, 0.18, 0.06], ['c', 'metal', 0, 0.37, 0, 0.025, 0.72], ['c', 'metal', 0, 0.012, 0, 0.19, 0.024, { r2: 0.2 }], ['t', 'metal', 0, 0.3, 0, 0.15, 0.009]] },
   rundtisch: { name: 'Runder Tisch', w: 1.1, d: 1.1, color: '#ece7df', parts: [
-    ['c', 'main', 0, 0.73, 0, 0.55, 0.04], ['c', 'dark', 0, 0.355, 0, 0.05, 0.71], ['c', 'dark', 0, 0.015, 0, 0.26, 0.03]] },
-  buerostuhl: { name: 'Bürostuhl', w: 0.6, d: 0.6, color: '#2b2d31', parts: [
-    ['c', 'dark', 0, 0.05, 0, 0.3, 0.03], ['c', 'metal', 0, 0.27, 0, 0.03, 0.42], ['b', 'main', 0, 0.5, 0, 0.5, 0.08, 0.5], ['b', 'main', 0, 0.82, -0.23, 0.46, 0.5, 0.06]] },
+    ['c', 'main', 0, 0.73, 0, 0.55, 0.04], ['c', 'dark', 0, 0.355, 0, 0.05, 0.71], ['c', 'dark', 0, 0.015, 0, 0.26, 0.03, { r2: 0.27 }],
+    ['c', 'ceramic', 0, 0.83, 0, 0.05, 0.16, { r2: 0.035 }], ['s', 'green2', 0, 0.96, 0, 0.08]] },
+  buerostuhl: { name: 'Bürostuhl', w: 0.6, d: 0.6, color: '#2b2d31', soft: true, parts: [
+    ...[0, 1, 2, 3, 4].flatMap(i => { const a = i * Math.PI * 2 / 5 + 0.3; return [['b', 'dark', Math.cos(a) * 0.14, 0.07, -Math.sin(a) * 0.14, 0.27, 0.03, 0.04, { ry: a }], ['s', 'dark2', Math.cos(a) * 0.27, 0.028, -Math.sin(a) * 0.27, 0.028]]; }),
+    ['c', 'dark', 0, 0.08, 0, 0.04, 0.06], ['c', 'chrome', 0, 0.27, 0, 0.022, 0.34],
+    ['b', 'main', 0, 0.48, 0.02, 0.5, 0.08, 0.48, { r: 0.035 }], ['b', 'main', 0, 0.86, -0.24, 0.46, 0.5, 0.06, { r: 0.03, rx: 0.08 }], ['b', 'dark', 0, 0.58, -0.25, 0.05, 0.22, 0.02],
+    ['b', 'dark', -0.24, 0.58, 0, 0.025, 0.18, 0.03], ['b', 'dark', 0.24, 0.58, 0, 0.025, 0.18, 0.03], ['b', 'dark', -0.24, 0.68, 0, 0.06, 0.025, 0.24, { r: 0.01 }], ['b', 'dark', 0.24, 0.68, 0, 0.06, 0.025, 0.24, { r: 0.01 }]] },
   waschmaschine: { name: 'Waschmaschine', w: 0.6, d: 0.6, color: '#f2f2f0', parts: [
-    ['b', 'main', 0, 0.425, 0, 0.6, 0.85, 0.6], ['b', 'dark', 0, 0.42, 0.301, 0.34, 0.34, 0.006], ['b', 'glass', 0, 0.42, 0.306, 0.28, 0.28, 0.006], ['b', 'metal', 0, 0.78, 0.302, 0.56, 0.08, 0.004]] },
+    ['b', 'main', 0, 0.425, 0, 0.6, 0.85, 0.6, { r: 0.015 }],
+    ['b', 'main2', 0, 0.785, 0.3, 0.58, 0.1, 0.004], ['b', 'main3', -0.18, 0.785, 0.303, 0.16, 0.05, 0.006], ['b', 'screen', 0.02, 0.785, 0.303, 0.1, 0.035, 0.004],
+    ['c', 'dark2', 0.18, 0.785, 0.31, 0.03, 0.02, { rx: Math.PI / 2 }],
+    ['t', 'metal', 0, 0.42, 0.305, 0.16, 0.022, { rx: Math.PI / 2 }], ['c', 'glass', 0, 0.42, 0.306, 0.15, 0.01, { rx: Math.PI / 2 }], ['c', 'steel', 0, 0.42, 0.296, 0.14, 0.006, { rx: Math.PI / 2 }]] },
   garderobe: { name: 'Garderobe', w: 1.0, d: 0.35, color: '#c8a27a', parts: [
     ['b', 'main', 0, 1.0, -0.16, 1.0, 1.6, 0.03], ['b', 'main', 0, 1.7, -0.02, 1.0, 0.03, 0.3], ['b', 'main', 0, 0.45, -0.02, 1.0, 0.04, 0.3],
-    ['b', 'metal', -0.3, 1.5, -0.1, 0.02, 0.02, 0.1], ['b', 'metal', 0, 1.5, -0.1, 0.02, 0.02, 0.1], ['b', 'metal', 0.3, 1.5, -0.1, 0.02, 0.02, 0.1]] },
+    ['b', 'main', -0.48, 0.215, -0.02, 0.04, 0.43, 0.3], ['b', 'main', 0.48, 0.215, -0.02, 0.04, 0.43, 0.3], ['b', 'cushion', 0, 0.485, -0.02, 0.92, 0.04, 0.28, { r: 0.018 }],
+    ['c', 'metal', -0.3, 1.5, -0.1, 0.01, 0.1, { rx: Math.PI / 2 }], ['c', 'metal', 0, 1.5, -0.1, 0.01, 0.1, { rx: Math.PI / 2 }], ['c', 'metal', 0.3, 1.5, -0.1, 0.01, 0.1, { rx: Math.PI / 2 }],
+    ['b', 'fabric', -0.3, 1.15, -0.08, 0.34, 0.66, 0.1, { r: 0.04 }], ['b', 'throw', 0.02, 1.2, -0.09, 0.3, 0.56, 0.08, { r: 0.035 }],
+    ['b', 'dark', -0.2, 0.05, 0, 0.11, 0.08, 0.26, { r: 0.03 }], ['b', 'dark', -0.06, 0.05, 0, 0.11, 0.08, 0.26, { r: 0.03 }]] },
   // Laden & Gastro
   theke: { name: 'Verkaufstheke', w: 2.0, d: 0.7, color: '#e9e4dc', parts: [
     ['b', 'main', 0, 0.5, 0.05, 2.0, 1.0, 0.6], ['b', 'counter', 0, 1.02, 0, 2.04, 0.04, 0.72], ['b', 'dark', 0, 0.05, 0.06, 1.96, 0.1, 0.56],
@@ -1173,7 +1287,7 @@ const FURN = {
 const furnHCache = {};
 function furnHeight(type) {
   if (furnHCache[type] != null) return furnHCache[type];
-  let h = 0; for (const p of FURN[type].parts) h = Math.max(h, p[0] === 's' ? p[3] + p[5] : p[3] + p[6] / 2);
+  let h = 0; for (const p of FURN[type].parts) h = Math.max(h, p[0] === 's' ? p[3] + p[5] : p[0] === 't' ? p[3] + p[6] : p[3] + p[6] / 2);
   return (furnHCache[type] = h || 1);
 }
 const sizeLimits = type => FURN[type]?.stair ? { w: [0.6, 3], d: [1.5, 8] } : { w: [0.1, 12], d: [0.1, 12], h: [0.05, 4] };
@@ -1192,6 +1306,22 @@ function furnMat(key, color) {
   switch (key) {
     case 'main': return plainMat(color, { roughness: 0.75 });
     case 'main2': return plainMat(shadeHex(color, 0.12), { roughness: 0.85 });
+    case 'main3': return plainMat(shadeHex(color, -0.18), { roughness: 0.75 });
+    case 'leg': return plainMat('#3b2f27', { roughness: 0.55 });
+    case 'wood': return plainMat('#b08458', { roughness: 0.6 });
+    case 'chrome': return plainMat('#dfe3e8', { roughness: 0.12, metalness: 1 });
+    case 'steel': return plainMat('#8c9298', { roughness: 0.35, metalness: 0.8 });
+    case 'dark2': return plainMat('#4a4d53', { roughness: 0.5 });
+    case 'burner': return plainMat('#6a6d73', { roughness: 0.4, metalness: 0.4 });
+    case 'fabric2': return plainMat('#a9b6c6', { roughness: 0.95 });
+    case 'cushion': return plainMat('#dcc8a4', { roughness: 0.95 });
+    case 'cushion2': return plainMat('#a5604a', { roughness: 0.95 });
+    case 'throw': return plainMat('#c19a5b', { roughness: 0.95 });
+    case 'paper': return plainMat('#fbf5e6', { roughness: 0.9, emissive: '#fff1d6', emissiveIntensity: 0.45 });
+    case 'soil': return plainMat('#3d2c22', { roughness: 1 });
+    case 'ceramic2': return plainMat('#d9dcde', { roughness: 0.25 });
+    case 'green3': return plainMat('#3c6a33', { roughness: 0.9, flatShading: true });
+    case 'book4': return plainMat('#5d8a64'); case 'book5': return plainMat('#e9dfc8');
     case 'shade': return plainMat(color, { roughness: 0.9, emissive: color, emissiveIntensity: 0.35 });
     case 'mattress': return plainMat('#f3f1ec', { roughness: 0.95 });
     case 'pillow': return plainMat('#ffffff', { roughness: 0.95 });
@@ -3024,7 +3154,7 @@ const T3 = { renderer: null, scene: null, camera: null, controls: null, labels: 
   tool: 'select', sel: null, hl: [], cut: null, showLabels: true, showLines: true, fitted: false, drag: null,
   whole: false, floorData: [], roofGroup: null, lamps: [], lights: {}, stars: null, skyDay: null, skyNight: null, skyNightCity: null, anims: [], cat: 'alle', catQuery: '',
   walk: { active: false, yaw: 0, pitch: 0, keys: new Set(), saved: null, look: null, move: null } };
-let CAP_MAT, FRAME_MAT, LEAF_MAT, HANDLE_MAT, GLASS_MAT, HL_MAT, PREV_OK, PREV_BAD, SLAB_MAT, CEIL_MAT, STAIR_MATS;
+let CAP_MAT, FRAME_MAT, LEAF_MAT, LEAF_PANEL_MAT, SILL_OUT_MAT, SILL_IN_MAT, PLINTH_MAT, HANDLE_MAT, GLASS_MAT, HL_MAT, PREV_OK, PREV_BAD, SLAB_MAT, CEIL_MAT, STAIR_MATS;
 
 function init3D() {
   const host = $('#three-host');
@@ -3080,6 +3210,10 @@ function init3D() {
   FRAME_MAT = new THREE.MeshStandardMaterial({ color: '#f4f4f2', roughness: 0.6 });
   LEAF_MAT = new THREE.MeshStandardMaterial({ color: '#a8774a', roughness: 0.7 });
   HANDLE_MAT = new THREE.MeshStandardMaterial({ color: '#9aa0a6', roughness: 0.3, metalness: 0.7 });
+  LEAF_PANEL_MAT = new THREE.MeshStandardMaterial({ color: '#99693f', roughness: 0.75 });
+  SILL_OUT_MAT = new THREE.MeshStandardMaterial({ color: '#9ea3a8', roughness: 0.4, metalness: 0.5 });
+  SILL_IN_MAT = new THREE.MeshStandardMaterial({ color: '#efede8', roughness: 0.35 });
+  PLINTH_MAT = new THREE.MeshStandardMaterial({ color: '#77736d', roughness: 0.95 });
   GLASS_MAT = new THREE.MeshStandardMaterial({ color: '#bcd9ea', roughness: 0.05, transparent: true, opacity: 0.35, depthWrite: false });
   HL_MAT = new THREE.MeshBasicMaterial({ color: '#0071e3', transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   PREV_OK = new THREE.MeshBasicMaterial({ color: '#34c759', transparent: true, opacity: 0.45, depthWrite: false });
@@ -3568,6 +3702,17 @@ function buildWall(w, viewH, floor, parent, ops, rf) {
     buildOpening(g, w, o, x0, x1, bottom, top, viewH, H, [mL, mR, rev]);
   }
   addPart(cur, L / 2 + eB, 0, null);
+  // Sockel: dunkler Streifen unten an den Außenwänden des Erdgeschosses (unterbrochen an Türen und bodentiefen Fenstern)
+  if (ext && !gl && floor === groundFloor() && !floor.cellar && viewH > 0.05) {
+    const z = (!w.L ? 1 : -1) * (T / 2 + 0.008), hP = Math.min(0.3, viewH), spans = [];
+    let c0 = -L / 2 - (w.ext_a ? T / 2 + 0.014 : 0);
+    for (const { o, pos } of ops.slice().sort((p, q) => p.pos - q.pos)) { if (openingBottom(o) > hP) continue; const a = -L / 2 + pos - o.width / 2; spans.push([c0, a]); c0 = a + o.width; }
+    spans.push([c0, L / 2 + (w.ext_b ? T / 2 + 0.014 : 0)]);
+    for (const [a, b] of spans) if (b - a > 0.01) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(b - a, hP + 0.06, 0.016), PLINTH_MAT); m.position.set((a + b) / 2, (hP - 0.06) / 2, z);
+      m.receiveShadow = true; m.raycast = () => {}; g.add(m);
+    }
+  }
   parent.add(g); T3.wallGroups.set(w.key, g);
 }
 function buildOpening(g, w, o, x0, x1, bottom, top, viewH, H, mats) {
@@ -3601,8 +3746,19 @@ function buildOpening(g, w, o, x0, x1, bottom, top, viewH, H, mats) {
       } else {
         const leaf = new THREE.Mesh(new THREE.BoxGeometry(lw, lh, 0.04), LEAF_MAT);
         leaf.position.set(dir * lw / 2, lh / 2, 0); leaf.castShadow = true; leaf.receiveShadow = true; pivot.add(leaf);
+        // Zwei flache Kassetten je Seite
+        if (lh > 1.4 && lw > 0.45) for (const zs of [1, -1]) for (const [py, ph] of [[lh * 0.73, lh * 0.36], [lh * 0.28, lh * 0.4]]) {
+          const pn = new THREE.Mesh(new THREE.BoxGeometry(lw - 0.22, ph, 0.006), LEAF_PANEL_MAT); pn.position.set(dir * lw / 2, py, zs * 0.0215); pn.receiveShadow = true; pivot.add(pn);
+        }
       }
-      if (1.05 < bottom + lh) for (const zs of [1, -1]) { const k = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.025, 0.025), HANDLE_MAT); k.position.set(dir * (lw - 0.1), 1.05, zs * 0.04); pivot.add(k); }
+      // Drücker mit Rosette und Schlüsselschild auf beiden Seiten
+      if (1.05 < bottom + lh) for (const zs of [1, -1]) {
+        const hx = dir * (lw - 0.075), add = (geo, x, y, z, rx = 0, rz = 0) => { const k = new THREE.Mesh(geo, HANDLE_MAT); k.position.set(x, y, z); k.rotation.set(rx, 0, rz); k.castShadow = true; pivot.add(k); };
+        add(new THREE.CylinderGeometry(0.026, 0.026, 0.01, 20), hx, 1.05, zs * 0.025, Math.PI / 2);
+        add(new THREE.CylinderGeometry(0.009, 0.009, 0.05, 10), hx, 1.05, zs * 0.045, Math.PI / 2);
+        add(new THREE.CylinderGeometry(0.0095, 0.0095, 0.13, 12), hx - dir * 0.06, 1.05, zs * 0.068, 0, Math.PI / 2);
+        add(new THREE.CylinderGeometry(0.018, 0.018, 0.008, 16), hx, 0.93, zs * 0.024, Math.PI / 2);
+      }
     }
   } else if (o.type === 'passage') buildPassage(og, w, o, x0, x1, bottom, top, viewH, mats, box);
   else buildWindow(og, w, o, x0, x1, bottom, top, viewH, box);
@@ -3683,8 +3839,23 @@ function buildWindow(og, w, o, x0, x1, bottom, top, viewH, box) {
     for (let j = 1; j < nr; j++) box(fm, cx, bottom + h * j / nr, 0, W - fw, bar, 0.03);
   }
   box(GLASS_MAT, cx, bottom + h / 2, 0, W - 2 * fw, h - 2 * fw, 0.012, og, false);
+  // Flügelrahmen um jede Scheibe, etwas schmaler und flacher als der Blendrahmen (sichtbare Stufe wie beim echten Fenster)
+  if (style !== 'fest' && style !== 'sprossen') {
+    const xs = [x0 + fw, ...cols.flatMap(x => [x - fw / 2, x + fw / 2]), x1 - fw], sw = 0.04, y0 = bottom + fw, y1 = sashTop - (sashTop < top ? fw / 2 : fw), my = (y0 + y1) / 2;
+    if (y1 - y0 > 0.12) for (let i = 0; i + 1 < xs.length; i += 2) {
+      const a = xs[i], b = xs[i + 1], mx = (a + b) / 2; if (b - a < 0.12) continue;
+      box(fm, a + sw / 2, my, 0, sw, y1 - y0, fd * 0.7); box(fm, b - sw / 2, my, 0, sw, y1 - y0, fd * 0.7);
+      box(fm, mx, y0 + sw / 2, 0, b - a - 2 * sw, sw, fd * 0.7); box(fm, mx, y1 - sw / 2, 0, b - a - 2 * sw, sw, fd * 0.7);
+    }
+  }
   // außen = Seite ohne Raum (bei Innenfenstern: Seite L)
   const sOut = !w.L ? 1 : !w.R ? -1 : 1, zO = sOut * (T / 2), zI = -zO;
+  // Fensterbänke: außen Alu mit Überstand, innen heller Stein (nur in Außenwänden, nicht bei bodentiefen Fenstern)
+  if ((!w.L || !w.R) && bottom > 0.05 && bottom < viewH) {
+    const rv = Math.max(0, (T - fd) / 2), dO = rv + 0.05, dI = rv + 0.03;
+    box(SILL_OUT_MAT, cx, bottom - 0.004, sOut * (fd / 2 + dO / 2), W + 0.04, 0.024, dO);
+    box(SILL_IN_MAT, cx, bottom - 0.005, -sOut * (fd / 2 + dI / 2), W + 0.1, 0.026, dI);
+  }
   if (style !== 'fest') { const n = style === 'drei' ? 3 : style === 'zwei' || (style === 'oberlicht' && W > 1.0) ? 2 : 1, sh = Math.min(sashTop - bottom, h); for (let i = 0; i < n; i++) { const sx = x0 + W * (i + (n === 1 ? 0.8 : i % 2 ? 0.15 : 0.85)) / n; if (bottom + sh / 2 < viewH) box(HANDLE_MAT, sx, bottom + sh / 2, zI * 0 - sOut * (fd / 2 + 0.02), 0.025, 0.13, 0.03); } }
   // Sonnenschutz
   const amt = o.shadeAmt ?? 0, kind = o.shade; if (!kind || kind === 'none') return;
@@ -3723,20 +3894,30 @@ function buildWindow(og, w, o, x0, x1, bottom, top, viewH, box) {
     }
   }
 }
+const FURN_SOFT = new Set(['mattress', 'pillow', 'fabric', 'fabric2', 'cushion', 'cushion2', 'throw']), FLAT_FURN = new Set(['green', 'green2', 'green3']);
 function buildItem(it, parent, active, idx = floorIdx()) {
   const d = FURN[it.type]; if (!d) return;
   const g = new THREE.Group(); g.position.set(it.x, 0, it.y); g.rotation.y = -it.rot; g.userData = { kind: 'item', id: it.id };
   if (d.stair) buildStair(it, g, floorRise(idx));
   const sz = itemSize(it), inner = new THREE.Group(); inner.scale.set(sz.w / d.w, d.stair ? 1 : sz.h / sz.h0, sz.d / d.d); g.add(inner);
+  const lite = Q().lite;
   d.parts.forEach((p, k) => {
     // Jedes Teil minimal unterschiedlich groß: bündige Flächen zweier Teile liegen so nie exakt aufeinander (kein Flimmern)
-    const e = 0.0008 * (1 + (k % 5));
+    const e = 0.0008 * (1 + (k % 5)), o = p[p.length - 1] && typeof p[p.length - 1] === 'object' ? p[p.length - 1] : {};
     let geo;
-    if (p[0] === 'b') { geo = new THREE.BoxGeometry(Math.max(0.002, p[5] - e), Math.max(0.002, p[6] - e), Math.max(0.002, p[7] - e)); }
-    else if (p[0] === 'c') { geo = new THREE.CylinderGeometry(Math.max(0.002, p[5] - e / 2), Math.max(0.002, p[5] - e / 2), Math.max(0.002, p[6] - e), 20); }
-    else { geo = new THREE.IcosahedronGeometry(p[5], 1); }
+    if (p[0] === 'b') {
+      // Abgerundete Kanten: Polster weich, Holz und Metall mit feiner Fase (fängt Licht an den Kanten)
+      const sx = Math.max(0.002, p[5] - e), sy = Math.max(0.002, p[6] - e), sz = Math.max(0.002, p[7] - e), mn = Math.min(sx, sy, sz);
+      const soft = FURN_SOFT.has(p[1]) || (d.soft && (p[1] === 'main' || p[1] === 'main2'));
+      const r = Math.min(o.r ?? (soft ? Math.min(0.06, mn * 0.3) : Math.min(0.005, mn * 0.2)), mn / 2 - 0.0005);
+      geo = r >= 0.0025 && !lite ? new RoundedBoxGeometry(sx, sy, sz, r > 0.012 ? 3 : 1, r) : new THREE.BoxGeometry(sx, sy, sz);
+    } else if (p[0] === 'c') { const r = Math.max(0.002, p[5] - e / 2); geo = new THREE.CylinderGeometry(r, o.r2 != null ? Math.max(0.002, o.r2 - e / 2) : r, Math.max(0.002, p[6] - e), lite ? 14 : 28); }
+    else if (p[0] === 't') { geo = new THREE.TorusGeometry(p[5], p[6], 8, lite ? 18 : 36); geo.rotateX(Math.PI / 2); }
+    else { geo = new THREE.IcosahedronGeometry(p[5], FLAT_FURN.has(p[1]) || lite ? 1 : 3); }
     const m = new THREE.Mesh(geo, furnMat(p[1], it.color));
     m.position.set(p[2], p[3], p[4]); m.castShadow = p[1] !== 'glass'; m.receiveShadow = true;
+    if (o.rx || o.ry || o.rz) m.rotation.set(o.rx || 0, o.ry || 0, o.rz || 0);
+    if (o.sc) m.scale.set(...o.sc);
     inner.add(m);
   });
   parent.add(g); if (active) T3.itemGroups.set(it.id, g);
@@ -3853,6 +4034,30 @@ function buildPitched(f, g, R, roofMat, soffit, fascia, addMesh) {
     }
   }
   addMesh(topB.build(), roofMat, lg); addMesh(under.build(), soffit, lg); addMesh(edge.build(), fascia, lg);
+  // Dachrinnen an den Traufen, Fallrohre an der Wand entlang bis zum Boden, First- und Gratziegel
+  const zinc = plainMat('#8d9399', { roughness: 0.4, metalness: 0.6 }), cap = plainMat(shadeHex(R.spec?.color || '#8a4b3a', -0.22), { roughness: 0.8 });
+  const _a = new THREE.Vector3(), _b = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+  const pipe = (a, b, r, mat = zinc, seg = 12) => {
+    _a.set(...a); _b.set(...b); const v = _b.clone().sub(_a), L = v.length(); if (L < 0.01) return;
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, L, seg), mat); m.position.copy(_a).add(_b).multiplyScalar(0.5);
+    m.quaternion.setFromUnitVectors(up, v.normalize()); m.castShadow = true; m.userData = { kind: 'roof' }; lg.add(m);
+  };
+  const T = state.wallThickness, gy = -(f.base + f.knee) - 0.02, zw = Wz + T / 2 + 0.06, xp = Math.max(0.2, Lx - 0.25);
+  const gutter = (x0, x1, z, y, alongZ = false) => alongZ ? pipe([z, y, x0], [z, y, x1], 0.055) : pipe([x0, y, z], [x1, y, z], 0.055);
+  const drain = (x, z, y, sz) => { pipe([x, y, z], [x, y - 0.25, sz * zw], 0.04); pipe([x, y - 0.25, sz * zw], [x, gy, sz * zw], 0.04); };
+  if (R.type === 'pult') {
+    const X = Lx + o * 0.78, yG = -o * tA - 0.06, z = -Wz - o - 0.05;
+    gutter(-X, X, z, yG); drain(xp, z, yG, -1); drain(-xp, z, yG, -1);
+  } else {
+    const yG = yE - tv - 0.06, X = R.type === 'sattel' ? Lx + o * 0.78 : Lx + o;
+    for (const sg of [1, -1]) { gutter(-X, X, sg * (Z + 0.05), yG); drain(sg * xp, sg * (Z + 0.05), yG, sg); }
+    if (R.type === 'sattel') pipe([-X, yR + 0.015, 0], [X, yR + 0.015, 0], 0.075, cap, 16);
+    else {
+      for (const sg of [1, -1]) gutter(-Z - 0.05, Z + 0.05, sg * (X + 0.05), yG, true);
+      const r = Math.max(0, Lx - Wz); if (r > 0.01) pipe([-r, yR + 0.015, 0], [r, yR + 0.015, 0], 0.075, cap, 16);
+      for (const sx of [1, -1]) for (const sz of [1, -1]) pipe([sx * r, yR + 0.015, 0], [sx * X, yE + 0.015, sz * Z], 0.06, cap, 12);
+    }
+  }
 }
 
 /* ---------- Umgebung: Garten oder Stadt, Tag oder Nacht ---------- */
