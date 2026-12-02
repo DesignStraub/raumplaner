@@ -176,14 +176,14 @@ function drawPops(t) {
 }
 // Zeiger in der App (Maus) bzw. Finger auf dem Handy
 const cursor = $('#cursor'), ripple = $('#ripple'), pcur = $('.pcur');
-const CUR = { x: -100, y: -100, show: 0, down: 0, clickT: -9 };
+const CUR = { x: -100, y: -100, show: 0, down: 0, clickT: -9, card: false };
 function drawCursor(t) {
-  const target = PORT ? pcur : cursor;
-  if (PORT) { cursor.style.opacity = 0; pcur.style.left = CUR.x + 'px'; pcur.style.top = CUR.y + 'px'; pcur.style.opacity = CUR.show * (0.55 + CUR.down * 0.45); pcur.style.transform = `scale(${1 - CUR.down * 0.18})`; }
+  const card = !PORT || CUR.card, target = card ? cursor : pcur;
+  if (!card) { cursor.style.opacity = 0; pcur.style.left = CUR.x + 'px'; pcur.style.top = CUR.y + 'px'; pcur.style.opacity = CUR.show * (0.55 + CUR.down * 0.45); pcur.style.transform = `scale(${1 - CUR.down * 0.18})`; }
   else { cursor.style.transform = `translate(${CUR.x - 4}px,${CUR.y - 3}px) scale(${1 - CUR.down * 0.12})`; cursor.style.opacity = CUR.show; }
   const u = seg(t, CUR.clickT, CUR.clickT + 0.5);
   ripple.style.left = CUR.x + 'px'; ripple.style.top = CUR.y + 'px';
-  ripple.style.opacity = !PORT && u > 0 && u < 1 ? (1 - u) * 0.9 : 0; ripple.style.transform = `scale(${0.3 + eout(u) * 1.1})`;
+  ripple.style.opacity = card && u > 0 && u < 1 ? (1 - u) * 0.9 : 0; ripple.style.transform = `scale(${0.3 + eout(u) * 1.1})`;
   void target;
 }
 function ptr(win, type, wx, wy) {
@@ -232,7 +232,7 @@ const LOUNGE_POPS = [
 ];
 const stripLounge = s => { const f = s.floors[0]; f.items = f.items.filter(it => !(it.x > 7 && it.y > 6)); };
 // Gehweg durchs Haus (Wohnen → Tür → Diele → Treppe → Galerie), nach Weglänge gleichmäßig abgetastet
-const WALK = [[1.4, 4.66], [2.9, 4.66], [4.35, 4.66], [4.95, 4.58], [5.6, 4.45], [7.2, 4.45], [8.3, 4.47], [8.55, 4.85], [8.2, 5.4], [7.5, 5.55]];
+const WALK = [[1.4, 4.66], [2.9, 4.66], [4.35, 4.66], [4.95, 4.5], [5.6, 4.3], [7.2, 4.3], [8.3, 4.34], [8.6, 4.85], [8.2, 5.4], [7.5, 5.55]];
 const WALK_LUT = (() => { const pts = [], len = [0]; for (let i = 0; i <= 600; i++) { pts.push(spline(WALK, i / 600)); if (i) len.push(len[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); } return { pts, len, L: len[600] }; })();
 function walkAt(u) { // u = Anteil der Weglänge
   const { pts, len, L } = WALK_LUT, d = clamp(u) * L; let i = 1; while (i < 600 && len[i] < d) i++;
@@ -286,7 +286,7 @@ const cine = (html, top, t0, t1, cls = '') => cue(text(html, { top }, 'center ci
 /* Wände wachsen aus dem Plan (Draufsicht → Schwenk) */
 function riseScene(r, t0, t1, P, L, fovA, fovB) {
   at(t0, () => { CUR.show = 0; setBP({ op: 0 }); setPhone({ op: 0 }); loadState(r(), { roof: 'flach' }); clean(true); r().setMode('3d'); threeReady(r()); r().setWhole(false); r().T3.cut = 0.05; r().build3D(); setCard({ op: 1, s: 1, rx: 0, ry: 0, x: 0, y: 0, rad: 0, blur: 0, br: 1 }); });
-  during(t0, t0 + 3.4, t => { const u = eio(seg(t, t0 + 0.35, t0 + 3.2)); r().T3.cut = u >= 0.999 ? null : lerp(0.05, 2.75, u); r().build3D(); });
+  during(t0, t0 + 3.4, t => { const u = eio(seg(t, t0 + 0.3, Math.min(t0 + 3.2, t1 - 0.3))); r().T3.cut = u >= 0.999 ? null : lerp(0.05, 2.75, u); r().build3D(); });
   during(t0, t1, t => camPath(r(), P, L, eio(seg(t, t0, t1)), lerp(fovA, fovB, seg(t, t0, t1))));
 }
 /* Dachformen im Wechsel */
@@ -441,46 +441,85 @@ function short() {
   bgK = [[0, 1]];
   fadeK = [[0, 1], [0.4, 0]];
   flashK = [[0, 0]];
-  // Hook: fertiges Haus am Abend
+  const capS = (title, t0, t1, chips = null, top = '70px') => { const c = caption('', title, null, chips, { left: '40px', right: '40px', top }); c.el.querySelector('.ti').style.fontSize = '44px'; return cue(c, t0, t1); };
+  const UI = { op: 1, s: 0.8, rx: 0, ry: 0, x: 0, y: 34, rad: 26, blur: 0, br: 1 }; // App als Handy-Bildschirm, Platz für Titel darüber
+  const tap = (sel, t0, t1, fn) => { moveCursorTo(() => elXY(W(), sel), t0, t1); click(t1 + 0.05, fn || (() => W().document.querySelector(sel)?.click())); };
+
+  // 1) Hook: fertiges Haus am Abend
   at(0, () => { setCard({ op: 1, s: 1, rad: 0 }); clean(true); loadState(r(), { roof: 'sattel', roofFloor: true, night: true }); r().setMode('3d'); threeReady(r()); r().setWhole(true); });
-  during(0, 3.6, t => orbit(r(), [6, 2.5, 4.5], lerp(36, 31, sm(seg(t, 0, 3.6))), lerp(12, 9, seg(t, 0, 3.6)), lerp(-0.6, -0.3, seg(t, 0, 3.6)), 62));
-  cue(text('Ihr baut?', { top: '200px' }, 'center mega'), 0.2, 3.2, { di: 0.7, blur: 14, sc: 0.08 });
-  cue(text('Plant erst hier.', { top: '305px', color: '#2997ff', fontSize: '64px' }, 'center mega'), 0.9, 3.2, { di: 0.7, blur: 14, sc: 0.08 });
-  fadeK.push([3.3, 0], [3.6, 1], [3.7, 1], [4.1, 0]);
-  // Blaupause zeichnet sich
-  at(3.65, () => { setCard({ op: 0 }); setBP({ op: 1, k: 'eg', wipe: 0, glow: 0 }); });
-  during(3.65, 8.0, t => { const u = seg(t, 3.65, 8.0); setBP({ wipe: eio(seg(t, 3.8, 6.4)), s: lerp(0.3, 0.4, sm(u)), rx: lerp(30, 0, eout(u)), rz: lerp(-8, 0, eout(u)), glow: seg(t, 7.0, 8.0) }); });
-  cue(text('Vom Plan …', { top: '150px' }, 'center cine small'), 4.2, 7.8, { di: 1.0, y: 12, blur: 10 });
-  flashK.push([7.9, 0], [8.05, 1, eout], [8.5, 0]);
-  // … zu 3D
-  riseScene(r, 8.05, 12.4, [[6, 34, 4.6], [4, 27, 13], [-2, 17, 23]], [[6, 0, 4.5], [6, 0.4, 4.5], [6, 0.8, 4.5]], 56, 62);
-  cue(text('… zu 3D.', { top: '150px' }, 'center cine small'), 9.0, 12.0, { di: 1.0, y: 12, blur: 10 });
-  fadeK.push([12.2, 0], [12.4, 0.9], [12.7, 0]);
-  // Dachformen
-  roofScene(r, 12.4, 17.2, [6, 3.4, 4.5], 30, 8, 0.15, 0.85, 60, [ROOFS[1], ROOFS[2], ROOFS[0]]);
-  const c2 = caption('', 'Jede Dachform', null, ['Satteldach', 'Walmdach', 'Flachdach'], { left: '40px', right: '40px', top: '80px' }); c2.el.querySelector('.ti').style.fontSize = '46px'; cue(c2, 12.8, 16.8);
-  fadeK.push([17.0, 0], [17.2, 0.9], [17.5, 0]);
-  // Einrichten
-  furnishScene(r, 17.2, 22.6, [[8.0, 9.5, 17.5], [10.5, 8.5, 16.5]], [[9.2, 0.3, 6.6], [9.6, 0.3, 7.0]], 62);
-  const c3 = caption('', 'Einrichten', null, null, { left: '40px', right: '40px', top: '80px' }); c3.el.querySelector('.ti').style.fontSize = '46px'; cue(c3, 17.6, 22.2);
-  fadeK.push([22.4, 0], [22.6, 1], [22.9, 0]);
-  // Begehen
-  at(22.55, () => { loadState(r(), { roof: 'flach' }); r().setWhole(false); r().T3.cut = null; });
-  walkScene(r, 22.6, 27.6, 0.3, 1);
-  const c4 = caption('', 'Durchlaufen –<br>bevor es steht', null, null, { left: '40px', right: '40px', top: '80px' }); c4.el.querySelector('.ti').style.fontSize = '46px'; cue(c4, 23.0, 27.2);
-  fadeK.push([27.4, 0], [27.6, 1], [27.7, 1], [28.0, 0]);
-  // Blaupause exportieren
-  at(27.65, () => { setCard({ op: 0 }); setBP({ op: 1, k: 'all', wipe: 1, glow: 0 }); });
-  during(27.65, 32.0, t => { const u = seg(t, 27.65, 32); setBP({ s: lerp(0.17, 0.2, sm(u)), rx: lerp(50, 14, eout5(seg(t, 27.65, 29.6))), rz: lerp(-12, -4, eout5(seg(t, 27.65, 29.6))), y: lerp(220, 60, eout5(seg(t, 27.65, 29.6))), glow: 0.4 * sm(seg(t, 29, 30.5)) }); });
-  const c5 = caption('', 'Als Blaupause<br>exportieren', 'Für Architekt und Bauträger.', null, { left: '40px', right: '40px', top: '120px' }); c5.el.querySelector('.ti').style.fontSize = '46px'; cue(c5, 28.0, 31.6);
-  fadeK.push([31.8, 0], [32.0, 1], [32.1, 1], [32.5, 0]);
-  // Abspann
-  at(32.05, () => { setBP({ op: 0 }); setCard({ op: 1, s: 1.04, rad: 0, blur: 4, br: 0.4 }); clean(true); loadState(r(), { roof: 'sattel', roofFloor: true, night: true }); r().setWhole(true); });
-  during(32.05, 39, t => orbit(r(), [6, 2.5, 4.5], 32, 10, lerp(0.3, 0.6, seg(t, 32.05, 39)), 60));
-  endCard(32.4);
-  cue(text('<span class="pill" style="font-size:16px;padding:10px 18px">Kostenlos · ohne Anmeldung · auch am Handy</span>', { top: '760px' }, 'center'), 34.6, 999);
-  fadeK.push([38.2, 0], [39.0, 1]);
-  return 39.0;
+  during(0, 3.1, t => orbit(r(), [6, 2.5, 4.5], lerp(36, 31, sm(seg(t, 0, 3.1))), lerp(12, 9, seg(t, 0, 3.1)), lerp(-0.6, -0.3, seg(t, 0, 3.1)), 62));
+  cue(text('Ihr baut?', { top: '200px' }, 'center mega'), 0.15, 2.7, { di: 0.6, blur: 14, sc: 0.08 });
+  cue(text('Plant erst hier.', { top: '305px', color: '#2997ff', fontSize: '64px' }, 'center mega'), 0.8, 2.7, { di: 0.6, blur: 14, sc: 0.08 });
+  fadeK.push([2.85, 0], [3.05, 1], [3.1, 1], [3.35, 0]);
+
+  // 2) Grundriss am Handy zeichnen → ein Tipp auf 3D
+  const G = 3.1;
+  at(G, () => {
+    loadState(r(), {}, s => { s.floors = [s.floors[0]]; Object.assign(s.floors[0], { rooms: [], openings: [], items: [] }); });
+    clean(false); r().setMode('plan'); setCard(UI); CUR.card = true; CUR.x = 300; CUR.y = 980; CUR.show = 1;
+  });
+  at(G + 0.06, () => { const P = r().P, cv = W().document.getElementById('plan'); P.scale = 40; P.ox = (cv.clientWidth - 12 * 40) / 2; P.oy = (cv.clientHeight - 9 * 40) / 2 - 30; r().requestPlanDraw(); });
+  tap('#m-draw', G + 0.15, G + 0.55);
+  tap('[data-mtool="rect"]', G + 0.7, G + 1.0);
+  EG.slice(0, 4).forEach(([n, a, b], i) => drawRect(W, G + 1.15 + i * 0.62, a, b, n, 0.62));
+  at(G + 3.7, () => { const f = r().state.floors[0], add = (name, points) => f.rooms.push({ id: r().uid(), name, points, floor: null, wallSpec: null });
+    add('Wohnen & Essen', [[0, 0], [7, 0], [7, 3.5], [4, 3.5], [4, 6], [0, 6]]); add('Arbeitszimmer', [[0, 6], [4, 6], [4, 9], [0, 9]]); add('Hauswirtschaft', [[4, 6], [7, 6], [7, 9], [4, 9]]);
+    r().renderPlanPanels(); r().requestPlanDraw(); });
+  tap('#m-go3d', G + 3.8, G + 4.3, () => {});
+  capS('Grundriss zeichnen', G + 0.2, G + 4.4, null, '22px');
+  flashK.push([G + 4.4, 0], [G + 4.5, 1, eout], [G + 4.95, 0]);
+
+  // 3) … zu 3D: Wände wachsen
+  const Z = G + 4.5;
+  at(Z, () => { CUR.show = 0; CUR.card = false; });
+  riseScene(r, Z, Z + 2.6, [[6, 34, 4.6], [4, 27, 13], [-2, 17, 23]], [[6, 0, 4.5], [6, 0.4, 4.5], [6, 0.8, 4.5]], 56, 62);
+  capS('Ein Tipp: 3D', Z + 0.4, Z + 2.4);
+  fadeK.push([Z + 2.4, 0], [Z + 2.6, 0.9], [Z + 2.85, 0]);
+
+  // 4) Dachformen
+  const D = Z + 2.6;
+  roofScene(r, D, D + 3.0, [6, 3.4, 4.5], 30, 8, 0.15, 0.7, 60, [ROOFS[1], ROOFS[2], ROOFS[0]]);
+  capS('Jede Dachform', D + 0.2, D + 2.8, ['Satteldach', 'Walmdach', 'Flachdach']);
+  fadeK.push([D + 2.8, 0], [D + 3.0, 0.9], [D + 3.25, 0]);
+
+  // 5) Einrichten
+  const E = D + 3.0;
+  furnishScene(r, E, E + 4.2, [[8.0, 9.5, 17.5], [10.5, 8.5, 16.5]], [[9.2, 0.3, 6.6], [9.6, 0.3, 7.0]], 62);
+  capS('Einrichten', E + 0.3, E + 3.9, ['Möbel', 'Böden', 'Farben']);
+  fadeK.push([E + 4.0, 0], [E + 4.2, 1], [E + 4.45, 0]);
+
+  // 6) Begehen
+  const B = E + 4.2;
+  at(B - 0.05, () => { loadState(r(), { roof: 'flach' }); r().setWhole(false); r().T3.cut = null; });
+  walkScene(r, B, B + 4.0, 0.3, 1);
+  capS('Durchlaufen –<br>bevor es steht', B + 0.3, B + 3.7);
+  fadeK.push([B + 3.8, 0], [B + 4.0, 1], [B + 4.1, 1], [B + 4.35, 0]);
+
+  // 7) Blaupause: Menü → Blaupause exportieren → Dialog mit Vorschau
+  const X = B + 4.05;
+  at(X, () => { setBP({ op: 0 }); loadState(r(), { roof: 'sattel', roofFloor: true }); clean(false); r().setMode('3d'); r().setWhole(true); setCard(UI); CUR.card = true; CUR.x = 300; CUR.y = 700; CUR.show = 1; });
+  during(X, X + 3.0, t => orbit(r(), [6, 2.6, 4.5], 40, 14, lerp(0.35, 0.6, seg(t, X, X + 3)), 58));
+  tap('#btn-menu', X + 0.15, X + 0.5);
+  tap('#m-blueprint', X + 0.65, X + 1.0);
+  moveCursorTo(() => elXY(W(), '#bp-save'), X + 1.6, X + 2.1); click(X + 2.15);
+  capS('Als Blaupause<br>exportieren', X + 0.2, X + 2.8, null, '10px');
+  flashK.push([X + 2.75, 0], [X + 2.9, 0.8, eout], [X + 3.3, 0]);
+  // … und als Bogen auf die Bühne
+  const S = X + 2.9;
+  at(S, () => { const d = W().document.getElementById('bp-dlg'); try { d.close(); } catch {} CUR.show = 0; CUR.card = false; setCard({ op: 0 }); setBP({ op: 1, k: 'all', wipe: 1, glow: 0 }); });
+  during(S, S + 1.9, t => { setBP({ s: lerp(0.17, 0.2, sm(seg(t, S, S + 1.9))), rx: lerp(50, 14, eout5(seg(t, S, S + 1.4))), rz: lerp(-12, -4, eout5(seg(t, S, S + 1.4))), y: lerp(220, 60, eout5(seg(t, S, S + 1.4))), glow: 0.4 * sm(seg(t, S + 0.6, S + 1.6)) }); });
+  cue(text('Für Architekt und Bauträger.', { top: '230px' }, 'center cine small'), S + 0.2, S + 1.7, { di: 0.7, y: 10, blur: 10 });
+  fadeK.push([S + 1.7, 0], [S + 1.9, 1], [S + 2.0, 1], [S + 2.3, 0]);
+
+  // 8) Abspann
+  const A = S + 1.95;
+  at(A, () => { setBP({ op: 0 }); setCard({ op: 1, s: 1.04, rx: 0, ry: 0, x: 0, y: 0, rad: 0, blur: 4, br: 0.4 }); clean(true); loadState(r(), { roof: 'sattel', roofFloor: true, night: true }); r().setWhole(true); });
+  during(A, A + 5.2, t => orbit(r(), [6, 2.5, 4.5], 32, 10, lerp(0.3, 0.55, seg(t, A, A + 5.2)), 60));
+  endCard(A + 0.2);
+  cue(text('<span class="pill" style="font-size:16px;padding:10px 18px">Kostenlos · ohne Anmeldung · auch am Handy</span>', { top: '760px' }, 'center'), A + 1.6, 999);
+  fadeK.push([A + 4.5, 0], [A + 5.2, 1]);
+  window.SHORT_T = { G, Z, D, E, B, X, S, A };
+  return A + 5.2;
 }
 
 /* ---------- Ablauf ---------- */

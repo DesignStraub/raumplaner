@@ -84,17 +84,19 @@ Der Schnitt von der Blaupause zu 3D (weißer Blitz bei 0:13,2) ist der beste Mom
 
 ---
 
-## Short (9:16, 0:39)
+## Short (9:16, 0:31)
+
+Der Short zeigt die App selbst im Hochformat: Grundriss mit dem Finger zeichnen, ein Tipp auf 3D, Blaupause über das Menü exportieren. Die Sätze sitzen dicht hintereinander, damit keine langen Pausen entstehen.
 
 | Datei | Start | Fenster | Bild | Text |
 |---|---|---|---|---|
-| 01.mp3 | 0:00,2 | 3,2 s | Haus am Abend, „Ihr baut?“ | Ihr baut? Plant erst hier. |
-| 02.mp3 | 0:05,9 | 6,1 s | Blaupause → Wände wachsen | Vom Plan … zu 3D – mit einem Klick. |
-| 03.mp3 | 0:12,8 | 4,2 s | Dachformen wechseln | Jede Dachform. |
-| 04.mp3 | 0:17,6 | 4,6 s | Möbel, Böden | Einrichten, Böden, Farben. |
-| 05.mp3 | 0:23,0 | 4,4 s | Treppe hoch | Und durchlaufen – bevor es steht. |
-| 06.mp3 | 0:28,0 | 3,8 s | Blaupause schwebt herein | Als Blaupause für den Architekten. |
-| 07.mp3 | 0:32,6 | 6,0 s | Abspann | Raumplaner. Kostenlos. Link in der Beschreibung. |
+| 01.mp3 | 0:00,25 | 2,6 s | Haus am Abend, „Ihr baut?“ | Ihr baut? Plant erst hier. |
+| 02.mp3 | 0:04,4 | 3,3 s | Grundriss am Handy zeichnen, Tipp auf 3D | Vom Plan … zu 3D – mit einem Klick. |
+| 03.mp3 | 0:10,45 | 2,4 s | Dachformen wechseln | Jede Dachform. |
+| 04.mp3 | 0:13,5 | 3,6 s | Möbel, Böden, Farben | Einrichten, Böden, Farben. |
+| 05.mp3 | 0:17,7 | 3,4 s | Treppe hoch | Und durchlaufen – bevor es steht. |
+| 06.mp3 | 0:21,75 | 2,4 s | Menü → Blaupause exportieren | Als Blaupause für den Architekten. |
+| 07.mp3 | 0:26,7 | 4,4 s | Abspann | Raumplaner. Kostenlos. Link in der Beschreibung. |
 
 ---
 
