@@ -68,7 +68,7 @@ Raumplaner. Kostenlos. Link in der Beschreibung.
 |---|---|---|---|---|
 | 01.mp3 | 0:00,9 | 2,6 s | Schwarz, Text | Ein Haus baut man meist nur einmal. |
 | 02.mp3 | 0:03,7 | 2,8 s | Schwarz, Text | Also plant es, bevor der erste Stein gesetzt wird. |
-| 03.mp3 | 0:08,0 | 4,8 s | Blaupause zeichnet sich | Vom ersten Strich … bis zum fertigen Haus. |
+| 03.mp3 | 0:09,2 | 3,8 s | Blaupause zeichnet sich | Vom ersten Strich … bis zum fertigen Haus. |
 | 04.mp3 | 0:15,0 | 3,6 s | Wände wachsen in 3D | Ein Klick – und aus Linien werden Wände. |
 | 05.mp3 | 0:20,4 | 4,0 s | Titel über dem Haus mit Satteldach | Raumplaner. Euer Haus in 3D – bevor es gebaut wird. |
 | 06.mp3 | 0:25,6 | 8,0 s | Grundriss wird gezeichnet | Zeichnet euren Grundriss Raum für Raum – mit Türen, Fenstern und Treppen. |
@@ -89,7 +89,7 @@ Der Schnitt von der Blaupause zu 3D (weißer Blitz bei 0:13,2) ist der beste Mom
 | Datei | Start | Fenster | Bild | Text |
 |---|---|---|---|---|
 | 01.mp3 | 0:00,2 | 3,2 s | Haus am Abend, „Ihr baut?“ | Ihr baut? Plant erst hier. |
-| 02.mp3 | 0:04,2 | 7,8 s | Blaupause → Wände wachsen | Vom Plan … zu 3D – mit einem Klick. |
+| 02.mp3 | 0:05,9 | 6,1 s | Blaupause → Wände wachsen | Vom Plan … zu 3D – mit einem Klick. |
 | 03.mp3 | 0:12,8 | 4,2 s | Dachformen wechseln | Jede Dachform. |
 | 04.mp3 | 0:17,6 | 4,6 s | Möbel, Böden | Einrichten, Böden, Farben. |
 | 05.mp3 | 0:23,0 | 4,4 s | Treppe hoch | Und durchlaufen – bevor es steht. |

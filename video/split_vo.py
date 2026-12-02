@@ -49,6 +49,9 @@ fin = min(range(G), key=lambda k: best[n - 2][k] + seg_cost(n - 1, gaps[k][2], d
 idx = [fin]
 for i in range(n - 2, 0, -1): idx.append(prev[i][idx[-1]])
 cuts = [gaps[j] for j in reversed(idx)]
+# Wenn die <break>-Pausen eindeutig zu erkennen sind (genau n-1 lange Pausen), direkt dort schneiden
+long_gaps = [g for g in gaps if g[0] >= 1.5]
+if len(long_gaps) == n - 1: cuts = long_gaps
 
 out_dir = os.path.join(here, 'vo', name)
 os.makedirs(out_dir, exist_ok=True)
