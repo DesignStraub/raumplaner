@@ -69,7 +69,7 @@ Ihr baut ein Haus? Plant es erst in 3D 🏡 #shorts
 
 **Beschreibung**
 ```
-Vom Grundriss zur Blaupause und zum 3D-Haus – kostenlos und ohne Anmeldung, sogar am Handy.
+Grundriss mit dem Finger zeichnen, ein Tipp – und euer Haus steht in 3D. Dachform wählen, einrichten, durchlaufen und als Blaupause exportieren. Kostenlos und ohne Anmeldung, direkt am Handy.
 
 ▶ https://designstraub.github.io/raumplaner/
 
