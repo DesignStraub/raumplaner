@@ -3192,7 +3192,13 @@ function slabGeometry(pts, holes = [], inset = 0) {
   pa.needsUpdate = true;
   return g;
 }
-function viewHeight(floor) { return (T3.walk.active || T3.whole || floor !== F()) ? floor.wallHeight : Math.min(floor.wallHeight, T3.cut ?? floor.wallHeight); }
+function viewHeight(floor) {
+  if (T3.walk.active || T3.whole || floor !== F()) {
+    // Dachgeschoss von außen oder beim Begehen: Außenwände laufen als Giebel bis unters Dach (nicht auf Raumhöhe kappen)
+    const rf = roofFrame(); return rf && rf.rf === floor && rf.type !== 'flach' ? 1e3 : floor.wallHeight;
+  }
+  return Math.min(floor.wallHeight, T3.cut ?? floor.wallHeight);
+}
 const labelsVisible = () => T3.showLabels && !T3.walk.active && !T3.whole;
 const labelHTML = r => `${esc(r.name)}<span class="thin">${fmtA(Math.abs(polyArea(r.points)))}</span>`;
 
@@ -5369,12 +5375,16 @@ function walkTry(nx, nz, ox, oz, feet, fi) {
   if (ceilingAt(nx, nz, floorAtHeight(base)) - base < HEAD + 0.02) return false; // zu niedrig (Dachschräge)
   return true;
 }
-const _dv = new THREE.Vector3();
+const _dv = new THREE.Vector3(), _fw = new THREE.Vector3();
 function updateDoors(dt) {
   const p = T3.camera.position;
+  T3.camera.getWorldDirection(_fw); const fl = Math.hypot(_fw.x, _fw.z) || 1;
   for (const d of T3.doors) {
     d.pivot.parent.getWorldPosition(_dv);
-    const dx = p.x - _dv.x, dz = p.z - _dv.z, near = Math.abs(p.y - EYE - _dv.y) < 1.2 && Math.hypot(dx, dz) < 1.9;
+    const dx = p.x - _dv.x, dz = p.z - _dv.z, dist = Math.hypot(dx, dz);
+    // Nur die Tür öffnen, auf die man zugeht (oder in der man steht) – nicht jede Tür, an der man im Flur vorbeiläuft
+    const facing = dist > 1e-3 ? -(dx * _fw.x + dz * _fw.z) / (dist * fl) : 1;
+    const near = Math.abs(p.y - EYE - _dv.y) < 1.2 && (dist < 0.75 || (dist < 1.9 && facing > 0.78) || (d.open > 0.3 && dist < 1.3));
     if (near && d.open < 0.02) {
       // Seite merken, auf der man steht → Tür öffnet sich von einem weg
       const side = dx * d.o.face[0] + dz * d.o.face[1];
