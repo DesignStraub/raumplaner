@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0c11">
+<script>(function(){var p;try{p=localStorage.getItem('rp-theme')}catch(e){}p=p||'dark';var d=p==='dark'||(p==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';})();</script>
 <title>Raumplaner</title>
 <style>
 :root{
@@ -165,7 +167,7 @@ canvas#plan{position:absolute;inset:0;width:100%;height:100%;display:block;touch
   #project-name{width:auto;flex:1;min-width:50px;max-width:170px;padding:7px 6px}
   .spacer{display:none}
   .tabs button{padding:5px 11px}
-  @media (max-width: 480px){ #btn-settings{display:none} }
+  @media (max-width: 480px){ #btn-settings,#btn-theme{display:none} }
   .fps{top:auto;bottom:calc(84px + env(safe-area-inset-bottom))}
   .tab-long{display:none}
   input[type=text],input[type=number],select{font-size:16px}
@@ -333,10 +335,66 @@ body.booting>header,body.booting>main{animation:appIn 1.25s cubic-bezier(.2,.8,.
 .label3d.lbl-hidden{opacity:0;pointer-events:none}
 .label3d{transition:opacity .5s}
 @media (prefers-reduced-motion: reduce){#splash{display:none}body.booting>header,body.booting>main{animation:none}.view.enter{animation:none}}
+
+/* ---------- Kino-Look: Schriften + Dunkelmodus ---------- */
+:root{--font-ui:"Manrope",-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;--font-display:"Manrope",-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Arial,sans-serif;--font-serif:"Instrument Serif","Iowan Old Style","Times New Roman",serif;
+  --panel:#fff;--active:#fff;--hover:#dedee3;--menu:rgba(255,255,255,.85);--label-bg:rgba(255,255,255,.78);--label-fg:#1d1d1f;--thin:#6e6e73;--status:#515154;--warn:#fff4e5;--site:#2f6b2a;--hl:rgba(0,0,0,.05);color-scheme:light}
+body,.btn,input,select,button{font-family:var(--font-ui)}
+body{letter-spacing:-.005em}
+.brand,h3,.sheet-head,.cat-title,.label3d b,#cine-title b,#splash .st,#splash .oh .ln{font-family:var(--font-display)}
+.brand b{font-weight:800;letter-spacing:-.035em}
+.brand .thin,h3 .thin,#splash .st span,#cine-title b i{font-family:var(--font-serif);font-style:italic;font-weight:400;letter-spacing:0;margin-left:.06em}
+.brand .thin{font-size:1.18em}
+h3{font-weight:800;letter-spacing:-.03em}
+h3 .thin{font-size:1.12em;color:var(--thin)}
+.sheet-head{font-weight:800}
+#cine-title b{font-weight:800;letter-spacing:-.04em}
+#cine-title small{letter-spacing:.32em;font-weight:500}
+#cine-title span{font-family:var(--font-serif);font-style:italic;font-size:20px;letter-spacing:.01em}
+#splash .st{font-weight:800}
+#splash .st span{font-size:1.12em;color:#c9c9cf}
+.tabs button.active,.seg button.active,.draftbar .kinds button.active{background:var(--active)}
+.btn:hover{background:var(--hover)}
+.btn.primary:hover{background:var(--accent);filter:brightness(1.08)}
+.menu-pop{background:var(--menu)}
+.statusbar{color:var(--status)}
+.zoombox .btn:hover,.floorbar button:hover{background:var(--hl)}
+.label3d{background:var(--label-bg);color:var(--label-fg)}
+.warnbox{background:var(--warn)}
+.floorbar button.site{color:var(--site)}
+.cat-chips button.active{background:var(--text);color:var(--bg)}
+.theme-ico .sun{display:none}
+[data-theme="dark"] .theme-ico .sun{display:inline}[data-theme="dark"] .theme-ico .moon{display:none}
+html[data-theme="dark"]{color-scheme:dark;
+  --bg:#0a0c11; --card:#13161d; --fill:#1a1e26; --fill-2:#242934; --sep:rgba(255,255,255,.08);
+  --text:#eef0f4; --muted:#8a91a0; --accent:#3d8bff; --accent-weak:rgba(61,139,255,.16);
+  --danger:#ff5a4f; --glass:rgba(14,17,23,.68);
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 28px rgba(0,0,0,.45);
+  --panel:#14171e; --active:#2e3441; --hover:#2c323d; --menu:rgba(20,23,30,.88); --label-bg:rgba(12,14,19,.72); --label-fg:#f2f4f8; --thin:#a3aab8; --status:#c3c8d2; --warn:#3a2a12; --site:#7fd07a; --hl:rgba(255,255,255,.07)}
+[data-theme="dark"] header{border-bottom-color:rgba(255,255,255,.06);box-shadow:0 1px 0 rgba(0,0,0,.6)}
+[data-theme="dark"] section.group{box-shadow:inset 0 0 0 .5px rgba(255,255,255,.05)}
+[data-theme="dark"] .tabs,[data-theme="dark"] .seg,[data-theme="dark"] .draftbar .kinds{background:rgba(255,255,255,.07)}
+[data-theme="dark"] .tabs button.active,[data-theme="dark"] .seg button.active{box-shadow:0 2px 8px rgba(0,0,0,.5),inset 0 .5px 0 rgba(255,255,255,.08)}
+[data-theme="dark"] .ptabs button[aria-selected="true"]{box-shadow:0 1px 4px rgba(0,0,0,.5),inset 0 .5px 0 rgba(255,255,255,.06)}
+[data-theme="dark"] .menu-pop,[data-theme="dark"] .dlg{box-shadow:0 20px 60px rgba(0,0,0,.7),inset 0 0 0 .5px rgba(255,255,255,.07)}
+[data-theme="dark"] .dlg::backdrop{background:rgba(0,0,0,.6)}
+[data-theme="dark"] .label3d{box-shadow:0 2px 12px rgba(0,0,0,.5),inset 0 0 0 .5px rgba(255,255,255,.08)}
+[data-theme="dark"] .item .x:hover{background:rgba(255,90,79,.18)}
+[data-theme="dark"] input[type=color]::-webkit-color-swatch{border-color:rgba(255,255,255,.2)}
+[data-theme="dark"] .sheet-head:before{background:rgba(255,255,255,.25)}
+[data-theme="dark"] .texpick canvas,[data-theme="dark"] .dot,[data-theme="dark"] .catalog .sw{box-shadow:inset 0 0 0 .5px rgba(255,255,255,.2)}
+[data-theme="dark"] .brand svg{stroke:var(--accent);filter:drop-shadow(0 0 8px rgba(61,139,255,.55))}
+/* Grundriss im Dunkeln: wie ein Plan auf dem Leuchttisch (Helligkeit gespiegelt, Farbtöne bleiben) */
+[data-theme="dark"] canvas#plan{filter:invert(.92) hue-rotate(180deg) saturate(.8) contrast(1.05)}
+/* Filmkorn über der 3D-Ansicht */
+#stage-3d::after{content:"";position:absolute;inset:-60px;pointer-events:none;z-index:5;opacity:.07;mix-blend-mode:overlay;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1.6 -.3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");animation:grain .9s steps(6) infinite}
+html.theme-switch *{transition:none!important}
+@keyframes grain{0%{transform:translate(0,0)}17%{transform:translate(-22px,14px)}33%{transform:translate(18px,-26px)}50%{transform:translate(-30px,-8px)}67%{transform:translate(26px,20px)}83%{transform:translate(-8px,30px)}100%{transform:translate(0,0)}}
+@media (prefers-reduced-motion: reduce){#stage-3d::after{animation:none}}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -373,6 +431,7 @@ body.booting>header,body.booting>main{animation:appIn 1.25s cubic-bezier(.2,.8,.
   <button class="btn icon" id="btn-undo" title="Rückgängig (Strg/Cmd+Z)" aria-label="Rückgängig"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
   <button class="btn icon" id="btn-redo" title="Wiederholen (Strg/Cmd+Umschalt+Z)" aria-label="Wiederholen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
   <button class="btn icon" id="btn-full" title="Vollbild" aria-label="Vollbild" aria-pressed="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path class="fs-on" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path class="fs-off" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" style="display:none"/></svg></button>
+  <button class="btn icon theme-ico" id="btn-theme" title="Hell / Dunkel" aria-label="Hell oder dunkel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path class="moon" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></svg></button>
   <button class="btn icon" id="btn-settings" title="Einstellungen" aria-label="Einstellungen" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg></button>
   <div class="menu">
     <button class="btn icon" id="btn-menu" aria-label="Menü" title="Projekt" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-pop"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
@@ -422,6 +481,9 @@ body.booting>header,body.booting>main{animation:appIn 1.25s cubic-bezier(.2,.8,.
   <form method="dialog">
     <h3 id="set-dlg-title">Einstellungen</h3>
     <p class="sub">Gilt nur für dieses Gerät.</p>
+    <div class="field" style="margin-top:14px"><label>Darstellung</label>
+      <div class="seg" id="theme-seg" role="radiogroup" aria-label="Darstellung"><button type="button" data-v="auto" role="radio">System</button><button type="button" data-v="light" role="radio">Hell</button><button type="button" data-v="dark" role="radio">Dunkel</button></div>
+    </div>
     <div class="field" style="margin-top:14px"><label>Grafikqualität</label>
       <div class="seg" id="gfx-seg" role="radiogroup" aria-label="Grafikqualität"><button type="button" data-v="auto" role="radio">Auto</button><button type="button" data-v="low" role="radio">Niedrig</button><button type="button" data-v="mid" role="radio">Mittel</button><button type="button" data-v="high" role="radio">Hoch</button></div>
     </div>
@@ -3239,7 +3301,7 @@ function ensureComposer() {
   const vignette = new ShaderPass({
     uniforms: { tDiffuse: { value: null }, amount: { value: 0.32 } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'uniform sampler2D tDiffuse; uniform float amount; varying vec2 vUv; void main(){ vec4 c = texture2D(tDiffuse, vUv); vec2 d = (vUv - 0.5) * vec2(1.0, 0.85); c.rgb *= 1.0 - amount * smoothstep(0.25, 0.75, length(d)); float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722)); c.rgb = max(mix(vec3(l), c.rgb, 1.1), 0.0); gl_FragColor = c; }',
+    fragmentShader: 'uniform sampler2D tDiffuse; uniform float amount; varying vec2 vUv; void main(){ vec2 d = (vUv - 0.5) * vec2(1.0, 0.85); float r = length(d); vec2 ca = (vUv - 0.5) * 0.0035 * smoothstep(0.2, 0.7, r); vec4 c = texture2D(tDiffuse, vUv); c.r = texture2D(tDiffuse, vUv + ca).r; c.b = texture2D(tDiffuse, vUv - ca).b; c.rgb *= 1.0 - amount * smoothstep(0.25, 0.75, r); float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722)); float t = l / (1.0 + l); c.rgb *= mix(vec3(0.94, 1.0, 1.07), vec3(1.07, 1.0, 0.92), smoothstep(0.1, 0.6, t)); c.rgb = max(mix(vec3(l), c.rgb, 1.08), 0.0); gl_FragColor = c; }',
   });
   composer.addPass(vignette); composer.addPass(new OutputPass());
   Object.assign(T3, { composer, bloom, vignette });
@@ -6812,7 +6874,24 @@ function setupSettings() {
   $('#m-settings').addEventListener('click', () => { $('#menu-pop').hidden = true; $('#btn-menu').setAttribute('aria-expanded', 'false'); open(); });
   $('#gfx-seg').querySelectorAll('button').forEach(b => b.addEventListener('click', () => setGfxMode(b.dataset.v)));
   $('#gfx-fps').addEventListener('change', e => { GFX.showFps = e.target.checked; saveGfx(); renderGfxUI(); });
-  renderGfxUI();
+  $('#theme-seg').querySelectorAll('button').forEach(b => b.addEventListener('click', () => setTheme(b.dataset.v)));
+  $('#btn-theme').addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+  matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { if (themePref() === 'auto') setTheme('auto'); });
+  renderGfxUI(); renderThemeUI();
+}
+// Darstellung: hell, dunkel oder wie das System (Standard: dunkel, Kino-Look)
+function themePref() { try { return localStorage.getItem('rp-theme') || 'dark'; } catch { return 'dark'; } }
+function setTheme(p) {
+  try { localStorage.setItem('rp-theme', p); } catch {}
+  const root = document.documentElement; root.classList.add('theme-switch'); requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('theme-switch'))); // ohne Überblenden umschalten
+  const dark = p === 'dark' || (p === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#0a0c11' : '#f5f5f7');
+  renderThemeUI();
+}
+function renderThemeUI() {
+  const p = themePref();
+  $('#theme-seg')?.querySelectorAll('button').forEach(b => { const on = b.dataset.v === p; b.classList.toggle('active', on); b.setAttribute('aria-checked', on); });
 }
 let last = performance.now();
 function loop(now) {
