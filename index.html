@@ -388,6 +388,52 @@ html[data-theme="dark"]{color-scheme:dark;
 [data-theme="dark"] canvas#plan{filter:invert(.92) hue-rotate(180deg) saturate(.8) contrast(1.05)}
 /* Filmkorn über der 3D-Ansicht */
 #stage-3d::after{content:"";position:absolute;inset:-60px;pointer-events:none;z-index:5;opacity:.07;mix-blend-mode:overlay;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1.6 -.3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");animation:grain .9s steps(6) infinite}
+
+/* ---------- Lotse „Erste Schritte“, Schwebeleiste an der Auswahl, Hilfe ---------- */
+.guide{position:absolute;top:12px;left:12px;z-index:6;width:268px;background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-radius:16px;box-shadow:var(--shadow);padding:10px 10px 8px;font-size:13px;animation:fadeUp .4s cubic-bezier(.2,.8,.2,1)}
+.guide[hidden]{display:none}
+.guide .gh{display:flex;align-items:center;gap:9px;cursor:pointer;padding:2px 2px 2px 4px;user-select:none;-webkit-user-select:none}
+.guide .gh b{flex:1;font-weight:700;letter-spacing:-.01em}
+.guide .gh small{color:var(--muted);font-variant-numeric:tabular-nums}
+.guide .ring{width:22px;height:22px;flex:none;transform:rotate(-90deg)}
+.guide .ring circle{fill:none;stroke-width:3}
+.guide .gx{border:0;background:none;color:var(--muted);width:26px;height:26px;border-radius:8px;cursor:pointer;font-size:16px;line-height:1;flex:none}
+.guide .gx:hover{background:var(--hl);color:var(--text)}
+.guide ol{list-style:none;margin:6px 0 0;padding:0}
+.guide li{display:flex;align-items:center;gap:9px;padding:6px 6px;border-radius:10px;line-height:1.25}
+.guide li .ck{width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--muted);flex:none;display:grid;place-items:center;color:#fff;font-size:11px;font-weight:800}
+.guide li.done .ck{background:#30b45a;box-shadow:none}
+.guide li.done span{color:var(--muted)}
+.guide li.next{background:var(--accent-weak)}
+.guide li.next span{font-weight:600}
+.guide li button{margin-left:auto;flex:none}
+.guide .gf{display:flex;justify-content:space-between;align-items:center;margin-top:4px;padding:4px 4px 0;border-top:.5px solid var(--sep);font-size:12px}
+.guide .gf button{border:0;background:none;color:var(--accent);font:inherit;font-weight:600;cursor:pointer;padding:4px 0}
+.guide.min{width:auto;padding:7px 8px}
+.guide.min ol,.guide.min .gf{display:none}
+.guide.min .gx{display:none}
+.stage:has(#draftbar:not([hidden])) .guide,.stage:has(#walk-overlay:not([hidden])) .guide,.cine .guide,body.vclean .guide,body.booting .guide{display:none!important}
+.ctxbar{position:absolute;left:0;top:0;z-index:7;display:flex;gap:2px;align-items:center;padding:4px;border-radius:14px;background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);box-shadow:var(--shadow);transform:translate(-50%,-100%);white-space:nowrap;transition:opacity .15s}
+.ctxbar[hidden]{display:none}
+.ctxbar b{padding:0 6px 0 9px;font-size:12.5px;font-weight:700;max-width:150px;overflow:hidden;text-overflow:ellipsis}
+.ctxbar button{border:0;background:none;color:var(--text);width:34px;height:34px;border-radius:10px;display:grid;place-items:center;cursor:pointer;flex:none}
+.ctxbar button:hover{background:var(--hl)}
+.ctxbar button.danger{color:var(--danger)}
+.ctxbar button.txt{width:auto;padding:0 14px;font:inherit;font-size:13px;font-weight:600;background:var(--accent);color:#fff;border-radius:11px}
+.ctxbar svg{width:18px;height:18px}
+.ctxbar.dock{left:50%!important;top:auto!important;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%)}
+.cine .ctxbar,body.vclean .ctxbar{display:none!important}
+.keys{display:grid;grid-template-columns:minmax(0,120px) 1fr;gap:6px 12px;font-size:13px;align-items:center;margin:8px 0 14px}
+.keys kbd{font:600 11.5px/1 var(--font-ui);background:var(--fill-2);border-radius:6px;padding:4px 7px;box-shadow:inset 0 -1px 0 rgba(0,0,0,.15);white-space:nowrap;justify-self:start}
+.help-h{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:14px 0 0}
+@media (max-width: 820px){
+  .guide{top:46px;left:8px;width:min(268px,calc(100% - 140px))}
+  .guide.min{max-width:calc(100% - 140px)}
+  .statusbar{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .guide .gh b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .guide:not(.min){width:calc(100% - 16px);z-index:8}
+  body:has(#view-3d:not([hidden]) .ctxbar.dock:not([hidden])) #toast{bottom:calc(140px + env(safe-area-inset-bottom))}
+}
 html.theme-switch *{transition:none!important}
 @keyframes grain{0%{transform:translate(0,0)}17%{transform:translate(-22px,14px)}33%{transform:translate(18px,-26px)}50%{transform:translate(-30px,-8px)}67%{transform:translate(26px,20px)}83%{transform:translate(-8px,30px)}100%{transform:translate(0,0)}}
 @media (prefers-reduced-motion: reduce){#stage-3d::after{animation:none}}
@@ -442,6 +488,8 @@ html.theme-switch *{transition:none!important}
       <button id="m-shop" role="menuitem" tabindex="-1">Einkaufsliste…</button>
       <button id="m-import" role="menuitem" tabindex="-1">Projekt öffnen (Datei)…</button>
       <button id="m-settings" role="menuitem" tabindex="-1">Einstellungen…</button>
+      <button id="m-guide" role="menuitem" tabindex="-1">Erste Schritte</button>
+      <button id="m-help" role="menuitem" tabindex="-1">Hilfe &amp; Tastenkürzel…</button>
     </div>
   </div>
   <input type="file" id="file-import" accept=".json,application/json" hidden>
@@ -475,6 +523,22 @@ html.theme-switch *{transition:none!important}
     <div id="shop-list" style="margin-top:10px;max-height:min(55vh,460px);overflow:auto"></div>
     <div id="shop-note"></div>
     <div class="btnrow" style="justify-content:flex-end;margin-top:14px"><button class="btn small primary" value="ok">Fertig</button></div>
+  </form>
+</dialog>
+<dialog id="help-dlg" class="dlg" aria-labelledby="help-dlg-title">
+  <form method="dialog">
+    <h3 id="help-dlg-title">Hilfe <span class="thin">&amp; Tastenkürzel</span></h3>
+    <p class="sub">So kommst du am schnellsten zu deinem Haus.</p>
+    <p class="help-h">In drei Schritten</p>
+    <div class="keys"><kbd>1</kbd><span><b>Grundriss</b>: Räume als Rechteck aufziehen oder eine Vorlage wählen.</span><kbd>2</kbd><span><b>3D</b>: Türen, Fenster und Möbel setzen, Böden und Wände gestalten.</span><kbd>3</kbd><span><b>Begehen</b>: durchs Haus laufen und als Blaupause exportieren.</span></div>
+    <p class="help-h">Überall</p>
+    <div class="keys"><kbd>Strg/⌘ Z</kbd><span>Rückgängig (Umschalt = wiederholen)</span><kbd>Entf</kbd><span>Auswahl löschen</span><kbd>Esc</kbd><span>Abbrechen / Auswahl aufheben</span><kbd>?</kbd><span>Diese Hilfe</span></div>
+    <p class="help-h">Grundriss</p>
+    <div class="keys"><kbd>V</kbd><span>Auswählen</span><kbd>R</kbd><span>Rechteck-Raum</span><kbd>P</kbd><span>Vieleck-Raum (Enter = fertig)</span><kbd>Leertaste + Ziehen</kbd><span>Ansicht verschieben</span></div>
+    <p class="help-h">3D</p>
+    <div class="keys"><kbd>T</kbd><span>Tür setzen</span><kbd>F</kbd><span>Fenster setzen</span><kbd>M</kbd><span>Möbel-Katalog</span><kbd>R</kbd><span>Möbelstück drehen</span><kbd>B</kbd><span>Begehen (W A S D, Maus zum Umsehen)</span></div>
+    <p class="hint">Am Handy: mit einem Finger drehen, mit zwei Fingern zoomen und verschieben. Antippen wählt aus.</p>
+    <div class="btnrow" style="justify-content:flex-end;margin-top:14px"><button class="btn small primary" value="ok">Alles klar</button></div>
   </form>
 </dialog>
 <dialog id="set-dlg" class="dlg" aria-labelledby="set-dlg-title">
@@ -586,6 +650,7 @@ html.theme-switch *{transition:none!important}
         <button class="btn" id="walk-stop">Beenden</button>
       </div>
       <div class="statusbar" id="status-3d"></div>
+      <div class="ctxbar" id="ctxbar" hidden></div>
       <div class="mobilebar" id="mobilebar-3d"></div>
     </div>
     <aside class="right" id="panel-3d" data-tabs="edit:Auswahl:props,add:Möbel:sofa,house:Haus:house,env:Umgebung:tree,view:Ansicht:eye">
@@ -1612,7 +1677,7 @@ if (!state) { state = defaultState(); state.floors[0].rooms = roomsFromTemplate(
 
 const undoStack = [], redoStack = [];
 const snapshot = () => JSON.stringify(state);
-function pushUndo(snap) { undoStack.push(snap); if (undoStack.length > 100) undoStack.shift(); redoStack.length = 0; updateUndoButtons(); }
+function pushUndo(snap) { undoStack.push(snap); if (undoStack.length > 100) undoStack.shift(); redoStack.length = 0; updateUndoButtons(); if (mode === 'plan') guideDone('draw'); }
 const checkpoint = () => pushUndo(snapshot());
 function undo() { if (!undoStack.length) return; redoStack.push(snapshot()); state = JSON.parse(undoStack.pop()); afterStateReplaced(); }
 function redo() { if (!redoStack.length) return; undoStack.push(snapshot()); state = JSON.parse(redoStack.pop()); afterStateReplaced(); }
@@ -2578,7 +2643,7 @@ function label(text, x, y, color) {
   ctx.fillStyle = color; ctx.fillText(text, x, y + 0.5);
 }
 const TOOL_HINTS = {
-  select: 'Raum antippen/anklicken zum Auswählen. Ecken ziehen zum Verformen (nur dieser Raum – mit Alt-Taste ziehen angrenzende Räume mit), Raum ziehen zum Verschieben. Knapp außerhalb einer Ecke ziehen = drehen (15°-Schritte, Umschalt = stufenlos; am Handy Raum halten und mit zweitem Finger drehen). Doppelklick auf eine Kante fügt eine Ecke ein, auf eine Ecke löscht sie.',
+  select: 'Raum anklicken = auswählen, ziehen = verschieben, Ecke ziehen = verformen. Mehr: Alt zieht Nachbarräume mit. Knapp außerhalb einer Ecke ziehen = drehen (15°-Schritte, Umschalt = stufenlos; am Handy Raum halten und mit zweitem Finger drehen). Doppelklick auf eine Kante fügt eine Ecke ein, auf eine Ecke löscht sie.',
   rect: 'Ziehe ein Rechteck auf, um einen Raum anzulegen.',
   poly: 'Setze Punkt für Punkt die Ecken. Auf den ersten Punkt klicken oder „Raum fertig“ schließt den Raum. Umschalt-Taste = gerade Linien.',
   balcony: 'Balkon als Rechteck außen an eine Außenwand ziehen (oder antippen für 3 × 1,5 m). Das Geländer kommt automatisch an die freien Seiten. Für den Zugang eine Tür in die Wand setzen.',
@@ -5143,7 +5208,7 @@ function applyHighlight() {
 function setSel(s) {
   T3.dirty = true; T3.sel = s; applyHighlight(); renderProps(); renderRooms3d();
   if (s) setPanelTab('panel-3d', 'edit', true);
-  if (s && isMobile()) openSheet('panel-3d');
+  renderCtxBar();
 }
 
 const raycaster = new THREE.Raycaster();
@@ -5351,8 +5416,8 @@ function addItem(type) {
   scheduleSave();
   T3.tool = 'select'; syncTools3d();
   T3.sel = { kind: 'item', id: it.id };
-  build3D();
-  if (isMobile()) openSheet('panel-3d');
+  build3D(); guideDone('furn');
+  if (isMobile()) closeSheets(); // Handy: Blatt zu, damit man das Möbelstück sieht (Leiste darüber führt zu den Details)
   toast(`${d.name} in „${room.name}“ gestellt – zum Verschieben ziehen.`);
 }
 function rotateItem(id, delta) {
@@ -5530,6 +5595,7 @@ const WALK_TEXT = {
   locked: 'W A S D = laufen · Maus = umsehen · Leertaste = springen · Umschalt = langsam · Esc = Maus freigeben',
 };
 function startWalk() {
+  setTimeout(() => { if (T3.walk.active) guideDone('walk'); }, 0);
   const sh = T3.sel?.kind === 'shed' ? shedById(T3.sel.id) : null;
   if (sh && F() !== groundFloor()) setActiveFloor(groundFloor().id);
   if (!rooms().length && !sh) { toast('Auf dieser Ebene gibt es keine Räume.', 'error'); T3.tool = 'select'; syncTools3d(); return; }
@@ -5793,7 +5859,7 @@ function key3d(e, isDown) {
 window.addEventListener('blur', () => T3.walk.keys.clear());
 
 const TOOL3D_HINTS = {
-  select: () => isMobile() ? 'Antippen = auswählen · Tür/Möbel ziehen = verschieben · 2 Finger = zoomen' : 'Klick = auswählen · Türen & Möbel ziehen = verschieben · Linke Maus = drehen · Rechte = schieben',
+  select: () => isMobile() ? 'Tippen = wählen · Ziehen = schieben · 2 Finger = zoomen' : 'Klick = auswählen · Türen & Möbel ziehen = verschieben · Linke Maus = drehen · Rechte = schieben',
   door: () => 'Auf eine Wand tippen/klicken, um eine Tür einzubauen.',
   window: () => 'Auf eine Wand tippen/klicken, um ein Fenster einzubauen.',
   furniture: () => 'Wähle ein Möbelstück aus der Liste.',
@@ -5841,6 +5907,7 @@ function unplacedHTML() {
 }
 function bindUnplaced(box) { box.querySelectorAll('[data-del-open]').forEach(b => b.addEventListener('click', () => { checkpoint(); F().openings = F().openings.filter(x => x.id !== b.dataset.delOpen); rebuildAfterEdit(); })); }
 function renderProps() {
+  renderCtxBar();
   const box = $('#props'); const s = T3.sel;
   if (!s) {
     box.innerHTML = `<h3>Eigenschaften</h3><p class="hint">${isMobile() ? 'Tippe' : 'Klicke'} auf eine <b>Wand</b>, einen <b>Boden</b>, eine <b>Tür</b>, ein <b>Fenster</b> oder ein <b>Möbelstück</b>. Türen, Fenster und Möbel kannst du direkt mit der Maus bzw. dem Finger verschieben.</p>${unplacedHTML()}`;
@@ -6462,6 +6529,7 @@ function setMode(m) {
   $('#view-plan').hidden = m !== 'plan'; $('#view-3d').hidden = m !== '3d';
   if (was) { const v = $(m === 'plan' ? '#view-plan' : '#view-3d'); v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter'); }
   $('#tab-plan').classList.toggle('active', m === 'plan'); $('#tab-3d').classList.toggle('active', m === '3d');
+  if (m === '3d') guideDone('3d'); renderGuide(); renderCtxBar();
   if (m === 'plan') { renderPlanPanels(); requestAnimationFrame(resizePlan); }
   else {
     if (T3.cut != null && T3.cut >= F().wallHeight) T3.cut = null;
@@ -6628,6 +6696,7 @@ function initUI() {
     if (mod && !typing && e.key.toLowerCase() === 'z') { e.preventDefault(); if (T3.walk.active) return; e.shiftKey ? redo() : undo(); return; }
     if (mod && !typing && e.key.toLowerCase() === 'y') { e.preventDefault(); if (!T3.walk.active) redo(); return; }
     if (typing || mod) return;
+    if (e.key === '?' && !T3.walk.active) { e.preventDefault(); openHelp(); return; }
     if (mode === 'plan') planKey(e); else key3d(e, true);
   });
   window.addEventListener('keyup', e => { if (mode === '3d') key3d(e, false); });
@@ -6867,6 +6936,96 @@ function setupShopList() {
   });
 }
 
+
+/* =========================================================
+   Lotse „Erste Schritte“ · Schwebeleiste an der Auswahl · Hilfe
+   ========================================================= */
+const GUIDE_STEPS = [
+  { k: 'draw', s: 'Raum zeichnen', t: 'Grundriss zeichnen oder anpassen', go: () => { setMode('plan'); setPlanTool('rect'); toast(isMobile() ? 'Mit dem Finger ein Rechteck aufziehen – oder einen Raum antippen und Ecken ziehen.' : 'Ziehe ein Rechteck auf – oder klicke einen Raum an und ziehe an seinen Ecken.'); } },
+  { k: '3d', s: 'Ab in 3D', t: 'Ein Klick: alles in 3D', go: () => setMode('3d') },
+  { k: 'furn', s: 'Möbel aufstellen', t: 'Ein Möbelstück aufstellen', go: () => { setMode('3d'); if (mode === '3d') showCatalog(); } },
+  { k: 'walk', s: 'Durchs Haus gehen', t: 'Durchs Haus gehen', go: () => { setMode('3d'); if (mode === '3d') setTool3d('walk'); } },
+];
+function guideState() { try { return Object.assign({ done: [], off: false, min: isMobile() }, JSON.parse(localStorage.getItem('rp-guide') || '{}')); } catch { return { done: [], off: false, min: isMobile() }; } }
+function guideSave(g) { try { localStorage.setItem('rp-guide', JSON.stringify(g)); } catch {} }
+function guideDone(k) {
+  const g = guideState(); if (g.done.includes(k)) return;
+  g.done.push(k); g.min = true; guideSave(g); renderGuide(true); // nach jedem Schritt klein: zeigt nur noch den nächsten
+}
+function renderGuide(pulse) {
+  let el = $('#guide');
+  if (!el) { el = document.createElement('div'); el.id = 'guide'; el.className = 'guide'; el.hidden = true; }
+  const g = guideState(), stage = $(mode === '3d' ? '#stage-3d' : '#plan-stage');
+  if (el.parentNode !== stage) stage.append(el);
+  if (g.off || navigator.webdriver) { el.hidden = true; return; }
+  const n = GUIDE_STEPS.filter(x => g.done.includes(x.k)).length, all = n === GUIDE_STEPS.length, next = GUIDE_STEPS.find(x => !g.done.includes(x.k));
+  const C = 2 * Math.PI * 8.5;
+  el.hidden = false; el.classList.toggle('min', !!g.min && !all);
+  el.innerHTML = `<div class="gh" role="button" tabindex="0" aria-expanded="${!g.min}" title="${g.min ? 'Aufklappen' : 'Einklappen'}">
+      <svg class="ring" viewBox="0 0 22 22"><circle cx="11" cy="11" r="8.5" stroke="var(--fill-2)"/><circle cx="11" cy="11" r="8.5" stroke="${all ? '#30b45a' : 'var(--accent)'}" stroke-linecap="round" stroke-dasharray="${C * n / GUIDE_STEPS.length} ${C}"/></svg>
+      <b>${all ? 'Geschafft!' : g.min && next ? esc(next.s) : 'Erste Schritte'}</b>${g.min && next ? `<button class="btn small primary" data-g="${next.k}">Zeigen</button>` : `<small>${n}/${GUIDE_STEPS.length}</small>`}
+      <button class="gx" type="button" aria-label="Lotsen ausblenden" title="Ausblenden">×</button></div>
+    <ol>${GUIDE_STEPS.map(x => { const d = g.done.includes(x.k), nx = x === next; return `<li class="${d ? 'done' : ''}${nx ? ' next' : ''}"><i class="ck">${d ? '✓' : ''}</i><span>${esc(x.t)}</span>${nx ? `<button class="btn small primary" data-g="${x.k}">Zeigen</button>` : ''}</li>`; }).join('')}</ol>
+    <div class="gf">${all ? '<span>Dein Haus steht. Viel Spaß beim Planen!</span><button data-gend>Schließen</button>' : '<button data-ghelp>Hilfe &amp; Tastenkürzel</button><button data-gmin>Einklappen</button>'}</div>`;
+  const toggle = () => { const s2 = guideState(); s2.min = !s2.min; guideSave(s2); renderGuide(); };
+  const head = el.querySelector('.gh');
+  head.addEventListener('click', e => { if (e.target.closest('.gx,[data-g]')) return; if (!all) toggle(); });
+  head.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+  el.querySelector('.gx').addEventListener('click', () => { const s2 = guideState(); s2.off = true; guideSave(s2); el.hidden = true; toast('Lotse ausgeblendet – du findest ihn im Menü (…) unter „Erste Schritte“.'); });
+  el.querySelector('[data-gmin]')?.addEventListener('click', toggle);
+  el.querySelector('[data-ghelp]')?.addEventListener('click', openHelp);
+  el.querySelector('[data-gend]')?.addEventListener('click', () => { const s2 = guideState(); s2.off = true; guideSave(s2); el.hidden = true; });
+  el.querySelectorAll('[data-g]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); GUIDE_STEPS.find(x => x.k === b.dataset.g).go(); }));
+  if (pulse) { el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; }
+}
+function openGuide() { const g = guideState(); g.off = false; g.min = false; guideSave(g); renderGuide(true); }
+function openHelp() { const d = $('#help-dlg'); if (d && !d.open) d.showModal(); }
+
+const CTX_ICONS = {
+  rot: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>',
+  dup: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>',
+  del: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
+};
+function renderCtxBar() {
+  const bar = $('#ctxbar'); if (!bar) return;
+  const s = T3.sel, mob = isMobile();
+  let name = null, acts = [];
+  if (s && mode === '3d' && !T3.walk.active) {
+    if (s.kind === 'item') { const it = itemById(s.id); if (it) { name = it.name; acts = ['rot', 'dup', 'del']; } }
+    else if (s.kind === 'opening') { const o = openingById(s.id); if (o) { name = o.type === 'door' ? 'Tür' : 'Fenster'; acts = ['del']; } }
+    else if (mob) name = s.kind === 'floor' ? (rooms().find(r => r.id === s.roomId)?.name || 'Raum') : { wall: 'Wand', roof: 'Dach', shed: 'Gartenhaus' }[s.kind] || 'Auswahl';
+  }
+  const key = name && JSON.stringify([s, name, mob]);
+  if (!name) { bar.hidden = true; T3.ctxKey = null; return; }
+  bar.hidden = false;
+  if (T3.ctxKey === key) return; T3.ctxKey = key; T3.ctxG = null;
+  bar.classList.toggle('dock', !(s.kind === 'item' || s.kind === 'opening'));
+  const tips = { rot: 'Um 90° drehen (R)', dup: 'Duplizieren', del: 'Entfernen (Entf)' };
+  bar.innerHTML = `<b>${esc(name)}</b>${acts.map(a => `<button type="button" data-ctx="${a}" class="${a === 'del' ? 'danger' : ''}" title="${tips[a]}" aria-label="${tips[a]}">${CTX_ICONS[a]}</button>`).join('')}${mob ? '<button type="button" class="txt" data-ctx="edit">Details</button>' : ''}`;
+  bar.querySelectorAll('[data-ctx]').forEach(b => b.addEventListener('click', e => {
+    e.stopPropagation(); const a = b.dataset.ctx, sel = T3.sel; if (!sel) return;
+    if (a === 'edit') { setPanelTab('panel-3d', 'edit', true); openSheet('panel-3d'); }
+    else if (a === 'rot') rotateItem(sel.id, Math.PI / 2);
+    else if (a === 'dup') duplicateItem(sel.id);
+    else if (a === 'del') { if (sel.kind === 'item') deleteItem(sel.id); else deleteOpening(sel.id); }
+  }));
+  for (const ev of ['pointerdown', 'pointerup', 'wheel']) bar.addEventListener(ev, e => e.stopPropagation());
+  positionCtxBar();
+}
+function positionCtxBar() {
+  const bar = $('#ctxbar'); if (!bar || bar.hidden || bar.classList.contains('dock') || !T3.camera) return;
+  const s = T3.sel; if (!s) return;
+  const g = s.kind === 'item' ? T3.itemGroups.get(s.id) : T3.openingGroups.get(s.id);
+  if (!g) { bar.style.opacity = 0; return; }
+  if (T3.ctxG !== g || T3.drag) { T3.ctxG = g; T3.ctxBox = new THREE.Box3().setFromObject(g); }
+  const b = T3.ctxBox, p = new THREE.Vector3((b.min.x + b.max.x) / 2, b.max.y, (b.min.z + b.max.z) / 2).project(T3.camera);
+  const host = $('#three-host'), w = host.clientWidth, h = host.clientHeight;
+  const x = (p.x + 1) / 2 * w, y = (1 - p.y) / 2 * h - 12;
+  const vis = p.z < 1 && x > -40 && x < w + 40 && y > 0 && y < h && !T3.drag && !T3.fly;
+  const hw = bar.offsetWidth / 2 + 8; bar.style.left = clamp(x, hw, Math.max(hw, w - hw)) + 'px'; bar.style.top = clamp(y, 60, h - 20) + 'px';
+  bar.style.opacity = vis ? 1 : 0; bar.style.pointerEvents = vis ? '' : 'none';
+}
+
 function setupSettings() {
   const dlg = $('#set-dlg');
   const open = () => { renderGfxUI(); dlg.showModal(); };
@@ -6874,6 +7033,9 @@ function setupSettings() {
   $('#m-settings').addEventListener('click', () => { $('#menu-pop').hidden = true; $('#btn-menu').setAttribute('aria-expanded', 'false'); open(); });
   $('#gfx-seg').querySelectorAll('button').forEach(b => b.addEventListener('click', () => setGfxMode(b.dataset.v)));
   $('#gfx-fps').addEventListener('change', e => { GFX.showFps = e.target.checked; saveGfx(); renderGfxUI(); });
+  $('#m-help').addEventListener('click', () => { $('#menu-pop').hidden = true; $('#btn-menu').setAttribute('aria-expanded', 'false'); openHelp(); });
+  $('#m-guide').addEventListener('click', () => { $('#menu-pop').hidden = true; $('#btn-menu').setAttribute('aria-expanded', 'false'); openGuide(); });
+  renderGuide();
   $('#theme-seg').querySelectorAll('button').forEach(b => b.addEventListener('click', () => setTheme(b.dataset.v)));
   $('#btn-theme').addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
   matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { if (themePref() === 'auto') setTheme('auto'); });
@@ -6911,6 +7073,7 @@ function loop(now) {
   for (const f of T3.anims) f(adt);
   if (Q().post && T3.composer) T3.composer.render(adt); else T3.renderer.render(T3.scene, T3.camera);
   T3.labels.render(T3.scene, T3.camera);
+  positionCtxBar();
   if ((T3.lblN = ((T3.lblN || 0) + 1) % 6) === 0) declutterLabels();
 }
 
