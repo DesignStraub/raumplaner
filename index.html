@@ -3287,7 +3287,7 @@ function init3D() {
   const host = $('#three-host');
   const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true }); // log. Tiefenpuffer gegen Flimmern (z-fighting)
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); // auch am Handy volle Schärfe (mit Kantenglättung)
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false; // Sonne steht still: Schatten nur neu rechnen, wenn sich die Szene ändert (nicht bei jeder Kamerabewegung)
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.25; // filmischer Look
   host.append(renderer.domElement);
@@ -4022,12 +4022,13 @@ function buildWindow(og, w, o, x0, x1, bottom, top, viewH, box) {
   }
 }
 const FURN_SOFT = new Set(['mattress', 'pillow', 'fabric', 'fabric2', 'cushion', 'cushion2', 'throw']), FLAT_FURN = new Set(['green', 'green2', 'green3']);
+const _fm = new THREE.Matrix4(), _fp = new THREE.Vector3(), _fq = new THREE.Quaternion(), _fe = new THREE.Euler(), _fs = new THREE.Vector3();
 function buildItem(it, parent, active, idx = floorIdx()) {
   const d = FURN[it.type]; if (!d) return;
   const g = new THREE.Group(); g.position.set(it.x, 0, it.y); g.rotation.y = -it.rot; g.userData = { kind: 'item', id: it.id };
   if (d.stair) buildStair(it, g, floorRise(idx));
   const sz = itemSize(it), inner = new THREE.Group(); inner.scale.set(sz.w / d.w, d.stair ? 1 : sz.h / sz.h0, sz.d / d.d); g.add(inner);
-  const lite = Q().lite;
+  const lite = Q().lite, byMat = new Map();
   d.parts.forEach((p, k) => {
     // Jedes Teil minimal unterschiedlich groß: bündige Flächen zweier Teile liegen so nie exakt aufeinander (kein Flimmern)
     const e = 0.0008 * (1 + (k % 5)), o = p[p.length - 1] && typeof p[p.length - 1] === 'object' ? p[p.length - 1] : {};
@@ -4041,12 +4042,21 @@ function buildItem(it, parent, active, idx = floorIdx()) {
     } else if (p[0] === 'c') { const r = Math.max(0.002, p[5] - e / 2); geo = new THREE.CylinderGeometry(r, o.r2 != null ? Math.max(0.002, o.r2 - e / 2) : r, Math.max(0.002, p[6] - e), lite ? 14 : 28); }
     else if (p[0] === 't') { geo = new THREE.TorusGeometry(p[5], p[6], 8, lite ? 18 : 36); geo.rotateX(Math.PI / 2); }
     else { geo = new THREE.IcosahedronGeometry(p[5], FLAT_FURN.has(p[1]) || lite ? 1 : 3); }
-    const m = new THREE.Mesh(geo, furnMat(p[1], it.color));
-    m.position.set(p[2], p[3], p[4]); m.castShadow = p[1] !== 'glass'; m.receiveShadow = true;
-    if (o.rx || o.ry || o.rz) m.rotation.set(o.rx || 0, o.ry || 0, o.rz || 0);
-    if (o.sc) m.scale.set(...o.sc);
-    inner.add(m);
+    // Teil an seinen Platz bringen und nach Material sammeln
+    _fq.setFromEuler(_fe.set(o.rx || 0, o.ry || 0, o.rz || 0)); _fs.set(...(o.sc || [1, 1, 1]));
+    geo.applyMatrix4(_fm.compose(_fp.set(p[2], p[3], p[4]), _fq, _fs));
+    const mat = furnMat(p[1], it.color), key = mat.uuid + (p[1] === 'glass' ? '|g' : '');
+    (byMat.get(key) || byMat.set(key, { mat, glass: p[1] === 'glass', geos: [] }).get(key)).geos.push(geo);
   });
+  // Ein Mesh je Material statt eines je Teil: ein Sofa braucht so 4 statt 25 Zeichenaufrufe (plus Schatten)
+  for (const { mat, glass, geos } of byMat.values()) {
+    let out = geos;
+    if (geos.length > 1) {
+      const list = geos.some(x => !x.index) ? geos.map(x => x.index ? x.toNonIndexed() : x) : geos, merged = mergeGeometries(list);
+      if (merged) { new Set([...geos, ...list]).forEach(x => x.dispose()); out = [merged]; } else list.forEach(x => !geos.includes(x) && x.dispose());
+    }
+    for (const geo of out) { const m = new THREE.Mesh(geo, mat); m.castShadow = !glass; m.receiveShadow = true; inner.add(m); }
+  }
   parent.add(g); if (active) T3.itemGroups.set(it.id, g);
 }
 
@@ -4457,7 +4467,7 @@ function buildEnvironment() {
   }
   // Die nächsten Lampen bekommen echte Lichter (feste Anzahl → kein Shader-Neubau)
   lights.sort((a, b) => Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz));
-  T3.lamps.forEach((l, i) => { const p = lights[i]; if (p) l.position.copy(p); l.intensity = night && p ? (i < 2 ? 30 : 42) : 0; });
+  T3.lamps.forEach((l, i) => { const p = lights[i]; if (p) l.position.copy(p); l.intensity = night && p ? (i < 2 ? 30 : 42) : 0; l.visible = l.intensity > 0; }); // aus = unsichtbar: tagsüber rechnet kein Shader diese Lichter mit
   applyTimeOfDay();
 }
 function distToPolyline(p, pts) { let d = Infinity; for (let i = 0; i < pts.length - 1; i++) d = Math.min(d, distToSeg(p, pts[i], pts[i + 1])); return d; }
@@ -5073,7 +5083,7 @@ function applyTimeOfDay() {
   L.hemi.color.set(n ? '#7f92c2' : '#d6e0ee'); L.hemi.groundColor.set(n ? '#1f261f' : '#3a4636'); L.hemi.intensity = n ? 0.85 : 0.75; // nachts heller Mond, damit man alles erkennt
   updateEnvMap();
   T3.sun.color.set(n ? '#b8c6ff' : '#fff1dc'); T3.sun.intensity = n ? 0.85 : 2.5;
-  L.fill.intensity = n ? 0.9 : 0;
+  L.fill.intensity = n ? 0.9 : 0; L.fill.visible = n;
   T3.stars.visible = n; T3.stars.material.opacity = city ? 0.35 : 0.85;
   GLASS_MAT.emissive.set(n ? '#ffcf87' : '#000000'); GLASS_MAT.emissiveIntensity = n ? 0.7 : 0;
   if (T3.bloom) { T3.bloom.strength = n ? 0.55 : 0.18; T3.bloom.threshold = n ? 0.85 : 1.15; T3.bloom.radius = n ? 0.6 : 0.4; T3.vignette.uniforms.amount.value = n ? 0.45 : 0.3; }
@@ -5726,10 +5736,11 @@ function updateDoors(dt) {
     const goal = near ? 1 : 0, sp = goal ? 2.6 : 1.5;
     d.open = goal > d.open ? Math.min(goal, d.open + dt * sp) : Math.max(goal, d.open - dt * sp);
     const e = d.open * d.open * (3 - 2 * d.open);
-    d.pivot.rotation.y = d.base * (d.sgn || 1) * 1.4 * e;
+    const ry = d.base * (d.sgn || 1) * 1.4 * e;
+    if (ry !== d.pivot.rotation.y) { d.pivot.rotation.y = ry; T3.dirty = true; } // Tür bewegt sich → Schatten neu
   }
 }
-function resetDoors() { for (const d of T3.doors) { d.open = d.o.open ? 1 : 0; d.pivot.rotation.y = d.o.open ? d.base * 1.35 : 0; } }
+function resetDoors() { for (const d of T3.doors) { d.open = d.o.open ? 1 : 0; d.pivot.rotation.y = d.o.open ? d.base * 1.35 : 0; } T3.dirty = true; }
 function updateWalk(dt) {
   const W = T3.walk, k = W.keys;
   updateDoors(Math.min(dt || 0, 0.1));
@@ -6347,7 +6358,7 @@ function renderItemProps(box, s) {
     if (!rotBefore) rotBefore = snapshot();
     const v = +rs.value; it.rot = r3((((v * Math.PI / 180) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2));
     const g = T3.itemGroups.get(it.id); if (g) g.rotation.y = -it.rot;
-    applyHighlight();
+    applyHighlight(); T3.dirty = true;
     box.querySelector('[data-out="rot"]').textContent = Math.round(v) + '°';
   });
   rs.addEventListener('change', () => { if (rotBefore && rotBefore !== snapshot()) pushUndo(rotBefore); rotBefore = null; scheduleSave(); build3D(); });
@@ -7017,9 +7028,9 @@ function positionCtxBar() {
   const s = T3.sel; if (!s) return;
   const g = s.kind === 'item' ? T3.itemGroups.get(s.id) : T3.openingGroups.get(s.id);
   if (!g) { bar.style.opacity = 0; return; }
-  if (T3.ctxG !== g || T3.drag) { T3.ctxG = g; T3.ctxBox = new THREE.Box3().setFromObject(g); }
+  T3.ctxBox = (T3.ctxBox || new THREE.Box3()).setFromObject(g); // günstig (nutzt Bounding-Boxen); folgt so auch dem Drehregler
   const b = T3.ctxBox, p = new THREE.Vector3((b.min.x + b.max.x) / 2, b.max.y, (b.min.z + b.max.z) / 2).project(T3.camera);
-  const host = $('#three-host'), w = host.clientWidth, h = host.clientHeight;
+  const host = T3.renderer.domElement.parentNode, w = host.clientWidth, h = host.clientHeight;
   const x = (p.x + 1) / 2 * w, y = (1 - p.y) / 2 * h - 12;
   const vis = p.z < 1 && x > -40 && x < w + 40 && y > 0 && y < h && !T3.drag && !T3.fly;
   const hw = bar.offsetWidth / 2 + 8; bar.style.left = clamp(x, hw, Math.max(hw, w - hw)) + 'px'; bar.style.top = clamp(y, 60, h - 20) + 'px';
@@ -7056,6 +7067,7 @@ function renderThemeUI() {
   $('#theme-seg')?.querySelectorAll('button').forEach(b => { const on = b.dataset.v === p; b.classList.toggle('active', on); b.setAttribute('aria-checked', on); });
 }
 let last = performance.now();
+const camKey = c => { const p = c.position, q = c.quaternion; return `${p.x.toFixed(4)},${p.y.toFixed(4)},${p.z.toFixed(4)},${q.x.toFixed(5)},${q.y.toFixed(5)},${q.z.toFixed(5)},${q.w.toFixed(5)},${c.fov},${c.aspect}`; };
 function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -7066,10 +7078,16 @@ function loop(now) {
   T3.lights.room.intensity = T3.walk.active ? (state.world.night ? 9 : 6) : 0;
   // Leerlauf: im Sparmodus nur neu zeichnen, wenn sich etwas tut (Stadt-Animationen mit 30 Bildern/s)
   T3.accDt = (T3.accDt || 0) + dt;
-  const busy = T3.fly || T3.walk.active || T3.drag || T3.fovAnim || T3.dirty || now - (T3.lastInput || 0) < 1200;
-  if (Q().lite && !busy) { if (!T3.anims.length) { T3.prevRender = 0; return; } T3.skip = !T3.skip; if (T3.skip) return; }
+  // Kamera bewegt? (auch wenn sie per Skript gesetzt wurde, z. B. beim Video-Rendern)
+  const c = T3.camera, ck = camKey(c), camMoved = ck !== T3.camK; T3.camK = ck;
+  const busy = T3.fly || T3.walk.active || T3.drag || T3.fovAnim || T3.dirty || camMoved || now - (T3.lastInput || 0) < 1200;
+  // Ruhe: nichts neu zeichnen (spart Akku und hält Lüfter leise). Nur Stadt-Animationen laufen weiter, im Sparmodus mit 30 Bildern/s
+  if (!busy) { if (!T3.anims.length) { T3.prevRender = 0; return; } if (Q().lite) { T3.skip = !T3.skip; if (T3.skip) return; } }
   gfxMeter(now, busy);
-  const adt = Math.min(0.1, T3.accDt); T3.accDt = 0; T3.dirty = false;
+  const adt = Math.min(0.1, T3.accDt); T3.accDt = 0;
+  // Schatten nur bei Änderungen der Szene neu: Umbau, Ziehen, Türen beim Begehen, fahrende Autos am Tag
+  if (T3.dirty || T3.drag || (T3.anims.length && !state.world.night)) T3.renderer.shadowMap.needsUpdate = true;
+  T3.dirty = false;
   for (const f of T3.anims) f(adt);
   if (Q().post && T3.composer) T3.composer.render(adt); else T3.renderer.render(T3.scene, T3.camera);
   T3.labels.render(T3.scene, T3.camera);
