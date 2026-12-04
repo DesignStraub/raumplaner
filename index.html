@@ -3285,7 +3285,7 @@ let CAP_MAT, FRAME_MAT, LEAF_MAT, LEAF_PANEL_MAT, SILL_OUT_MAT, SILL_IN_MAT, PLI
 
 function init3D() {
   const host = $('#three-host');
-  const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true }); // log. Tiefenpuffer gegen Flimmern (z-fighting)
+  const renderer = new THREE.WebGLRenderer({ antialias: true }); // ohne log. Tiefenpuffer (bremst v. a. Handys); gegen Flimmern läuft stattdessen die Nahebene mit (fitDepth)
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); // auch am Handy volle Schärfe (mit Kantenglättung)
   renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false; // Sonne steht still: Schatten nur neu rechnen, wenn sich die Szene ändert (nicht bei jeder Kamerabewegung)
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -4914,9 +4914,10 @@ function buildCity({ px0, px1, pz0, pz1, cx, cz, night, R, lights, gate }) {
     const D = 11 + R() * 3;
     const row = (a0, a1, mk) => { let a = a0, i = 0; while (a1 - a > 6) { let w = 8 + R() * 9; if (a1 - a - w < 7) w = a1 - a; mk(a, a + w, i++ % 2); a += w; } };
     row(bx0, bx1, (a, b, k) => building(a, b, bz0, bz0 + D, 'n', dist, k ? 0.05 : 0.02));
-    row(bx0, bx1, (a, b, k) => building(a, b, bz1 - D, bz1, 's', dist, k ? 0.05 : 0.02));
+    // Jede Reihe mit eigenem Vorsprung: in schmalen Blöcken überlappen sich Nord- und Südreihe, ihre Seitenfassaden lägen sonst deckungsgleich (Flimmern)
+    row(bx0, bx1, (a, b, k) => building(a, b, bz1 - D, bz1, 's', dist, k ? 0.06 : 0.03));
     row(bz0 + D, bz1 - D, (a, b, k) => building(bx0, bx0 + D, a, b, 'w', dist, k ? 0.065 : 0.035));
-    row(bz0 + D, bz1 - D, (a, b, k) => building(bx1 - D, bx1, a, b, 'e', dist, k ? 0.065 : 0.035));
+    row(bz0 + D, bz1 - D, (a, b, k) => building(bx1 - D, bx1, a, b, 'e', dist, k ? 0.075 : 0.045));
   };
   for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < zs.length - 1; j++) {
     const ax0 = xs[i] + RW / 2, ax1 = xs[i + 1] - RW / 2, az0 = zs[j] + RW / 2, az1 = zs[j + 1] - RW / 2;
@@ -7068,6 +7069,13 @@ function renderThemeUI() {
 }
 let last = performance.now();
 const camKey = c => { const p = c.position, q = c.quaternion; return `${p.x.toFixed(4)},${p.y.toFixed(4)},${p.z.toFixed(4)},${q.x.toFixed(5)},${q.y.toFixed(5)},${q.z.toFixed(5)},${q.w.toFixed(5)},${c.fov},${c.aspect}`; };
+// Nahebene passend zum Abstand: beim Begehen 5 cm, von weit oben bis 1,5 m. So bleibt der Tiefenpuffer überall genau genug,
+// dass dicht aufeinanderliegende Flächen nicht flimmern – ohne den teuren logarithmischen Tiefenpuffer.
+function fitDepth() {
+  const c = T3.camera, d = T3.walk.active ? 0 : c.position.distanceTo(T3.controls.target);
+  const near = clamp(d / 60, 0.05, 1.5);
+  if (Math.abs(near - c.near) > c.near * 0.08) { c.near = near; c.updateProjectionMatrix(); }
+}
 function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -7078,6 +7086,7 @@ function loop(now) {
   T3.lights.room.intensity = T3.walk.active ? (state.world.night ? 9 : 6) : 0;
   // Leerlauf: im Sparmodus nur neu zeichnen, wenn sich etwas tut (Stadt-Animationen mit 30 Bildern/s)
   T3.accDt = (T3.accDt || 0) + dt;
+  fitDepth();
   // Kamera bewegt? (auch wenn sie per Skript gesetzt wurde, z. B. beim Video-Rendern)
   const c = T3.camera, ck = camKey(c), camMoved = ck !== T3.camK; T3.camK = ck;
   const busy = T3.fly || T3.walk.active || T3.drag || T3.fovAnim || T3.dirty || camMoved || now - (T3.lastInput || 0) < 1200;
