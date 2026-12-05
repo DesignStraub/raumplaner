@@ -337,22 +337,24 @@ body.booting>header,body.booting>main{animation:appIn 1.25s cubic-bezier(.2,.8,.
 @media (prefers-reduced-motion: reduce){#splash{display:none}body.booting>header,body.booting>main{animation:none}.view.enter{animation:none}}
 
 /* ---------- Kino-Look: Schriften + Dunkelmodus ---------- */
-:root{--font-ui:"Manrope",-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;--font-display:"Manrope",-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Arial,sans-serif;--font-serif:"Instrument Serif","Iowan Old Style","Times New Roman",serif;
+/* Schrift wie auf der OneHumanity-Hauptseite: Systemschrift (SF Pro), kräftig, eng gesetzt; Zusätze in normaler Stärke und Grau */
+:root{--font-ui:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--font-display:-apple-system,BlinkMacSystemFont,"SF Pro Display","Inter","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   --panel:#fff;--active:#fff;--hover:#e8e8ed;--menu:rgba(255,255,255,.85);--label-bg:rgba(255,255,255,.78);--label-fg:#1d1d1f;--thin:#6e6e73;--status:#1d1d1f;--warn:#fff4e5;--site:#2f6b2a;--hl:rgba(0,0,0,.05);color-scheme:light}
 body,.btn,input,select,button{font-family:var(--font-ui)}
 body{letter-spacing:-.005em}
 .brand,h3,.sheet-head,.cat-title,.label3d b,#cine-title b,#splash .st,#splash .oh .ln{font-family:var(--font-display)}
-.brand b{font-weight:800;letter-spacing:-.035em}
-.brand .thin,h3 .thin,#splash .st span,#cine-title b i{font-family:var(--font-serif);font-style:italic;font-weight:400;letter-spacing:0;margin-left:.06em}
-.brand .thin{font-size:1.18em}
-h3{font-weight:800;letter-spacing:-.03em}
-h3 .thin{font-size:1.12em;color:var(--thin)}
-.sheet-head{font-weight:800}
-#cine-title b{font-weight:800;letter-spacing:-.04em}
+.brand b{font-weight:640;letter-spacing:-.022em}
+.brand .thin,h3 .thin,#splash .st span,#cine-title b i{font-style:normal;font-weight:400;letter-spacing:-.01em;margin-left:.04em}
+.brand .thin{color:var(--muted)}
+h3{font-weight:640;letter-spacing:-.022em}
+h3 .thin{color:var(--thin)}
+.sheet-head{font-weight:640}
+#cine-title b{font-weight:680;letter-spacing:-.032em}
+#cine-title b i{font-weight:300}
 #cine-title small{letter-spacing:.32em;font-weight:500}
-#cine-title span{font-family:var(--font-serif);font-style:italic;font-size:20px;letter-spacing:.01em}
-#splash .st{font-weight:800}
-#splash .st span{font-size:1.12em;color:#c9c9cf}
+#cine-title span{font-size:17px;font-weight:400;letter-spacing:-.005em;opacity:.85}
+#splash .st{font-weight:640;letter-spacing:-.032em}
+#splash .st span{color:#a1a1a6;font-weight:300}
 .tabs button.active,.seg button.active,.draftbar .kinds button.active{background:var(--active)}
 .btn:hover{background:var(--hover)}
 .btn.primary:hover{background:var(--accent-hover)}
@@ -438,9 +440,6 @@ html.theme-switch *{transition:none!important}
 @keyframes grain{0%{transform:translate(0,0)}17%{transform:translate(-22px,14px)}33%{transform:translate(18px,-26px)}50%{transform:translate(-30px,-8px)}67%{transform:translate(26px,20px)}83%{transform:translate(-8px,30px)}100%{transform:translate(0,0)}}
 @media (prefers-reduced-motion: reduce){#stage-3d::after{animation:none}}
 </style>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
