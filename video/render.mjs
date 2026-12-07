@@ -10,7 +10,7 @@ import { spawn } from 'child_process';
 import { fileURLToPath } from 'url';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.resolve(here, '..');
-const args = process.argv.slice(2), mode = args[0] === 'short' ? 'short' : 'trailer';
+const args = process.argv.slice(2), mode = ['short', 'long'].includes(args[0]) ? args[0] : 'trailer';
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const mblur = +opt('mblur', 0), outFps = +opt('fps', 30), fps = mblur ? outFps * mblur : outFps, preview = +opt('preview', 0), from = +opt('from', 0), to = +opt('to', 1e9);
 const chrome = opt('chrome', process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome');
@@ -28,11 +28,11 @@ const portrait = mode === 'short';
 const browser = await puppeteer.launch({ executablePath: chrome, headless: 'new',
   args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--hide-scrollbars', '--force-color-profile=srgb', '--autoplay-policy=no-user-gesture-required', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'] });
 const page = await browser.newPage();
-await page.setViewport(portrait ? { width: 540, height: 960, deviceScaleFactor: 2 } : { width: 1920, height: 1080, deviceScaleFactor: 1 });
+await page.setViewport(portrait ? { width: 540, height: 960, deviceScaleFactor: 2 } : mode === 'long' ? { width: 1280, height: 720, deviceScaleFactor: 1.5 } : { width: 1920, height: 1080, deviceScaleFactor: 1 });
 page.on('console', m => { const t = m.type(); if (t === 'error' || t === 'warning' || t === 'warn') console.log('[seite]', t, m.text().slice(0, 300)); });
 page.on('pageerror', e => console.log('[fehler]', e.message));
 await page.evaluateOnNewDocument(fs.readFileSync(path.join(here, 'shim.js'), 'utf8'));
-await page.goto(`http://127.0.0.1:${port}/video/stage.html?mode=${mode}&fps=${fps}${args.includes('--dbg') ? '&dbg' : ''}${args.includes('--thumb') ? '&thumb' : ''}${opt('lang', '') ? '&lang=' + opt('lang', '') : ''}`, { waitUntil: 'load' });
+await page.goto(`http://127.0.0.1:${port}/video/stage.html?mode=${mode}&fps=${fps}${args.includes('--dbg') ? '&dbg' : ''}${args.includes('--thumb') ? '&thumb' : ''}${preview ? '&stamp' : ''}${opt('lang', '') ? '&lang=' + opt('lang', '') : ''}`, { waitUntil: 'load' });
 for (let k = 0; k < 900; k++) { if (await page.evaluate('!!(window.stageReady || window.stageError)')) break; await new Promise(r => setTimeout(r, 200)); }
 const err = await page.evaluate('window.stageError'); if (err) { console.error(err); process.exit(1); }
 const frames = await page.evaluate('window.FRAMES');
@@ -62,5 +62,6 @@ for (let i = 0; i < last; i++) {
   if (i % 60 === 0) { const el = (Date.now() - t0) / 1000; console.log(`  ${t.toFixed(1)} s · ${(el / Math.max(1, i + 1) * 1000).toFixed(0)} ms/Bild · ${el.toFixed(0)} s vergangen`); }
 }
 if (ff) { ff.stdin.end(); await new Promise(r => ff.on('close', r)); }
+if (mode === 'long') fs.writeFileSync(path.join(here, 'out', 'long-cues.json'), JSON.stringify(await page.evaluate('({ clicks: window.CLICKS, chapters: window.LONG_CHAPTERS(), cues: window.LONG_CUES || {}, pops: POPS.map(p => p.t0), end: window.DURATION })')));
 await browser.close(); server.close();
 console.log('fertig in', ((Date.now() - t0) / 60000).toFixed(1), 'min');

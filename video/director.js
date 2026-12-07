@@ -3,7 +3,8 @@
 'use strict';
 const Q = new URLSearchParams(location.search);
 const EN = Q.get('lang') === 'en', L = (de, en) => EN ? en : de; // ?lang=en: englische App-Oberfläche und Bildtexte
-const MODE = Q.get('mode') === 'short' ? 'short' : 'trailer';
+const MODE = ['short', 'long'].includes(Q.get('mode')) ? Q.get('mode') : 'trailer';
+const LONG = MODE === 'long'; // langes Tutorial 16:9, Bühne 1280×720 (gerendert mit Faktor 1,5 → 1080p)
 const PORT = MODE === 'short';
 const FPS = +(Q.get('fps') || 30);
 const VW = innerWidth, VH = innerHeight;
@@ -79,7 +80,7 @@ function caption(no, title, desc, chips, pos) {
 
 /* ---------- Bühne ---------- */
 const card = $('#card'), app = $('#app'), papp = $('#papp'), phone = $('#phone');
-const AW = PORT ? 540 : 1920, AH = PORT ? 960 : 1080;
+const AW = PORT ? 540 : LONG ? 1280 : 1920, AH = PORT ? 960 : LONG ? 720 : 1080;
 Object.assign(card.style, { width: AW + 'px', height: AH + 'px' }); app.width = AW; app.height = AH;
 Object.assign(app.style, { width: AW + 'px', height: AH + 'px' });
 const W = () => app.contentWindow, R = () => W().__rp, R2 = () => papp.contentWindow.__rp;
@@ -266,7 +267,7 @@ function click(t, fn) { at(t, () => { CUR.down = 1; CUR.clickT = t; }); at(t + 0
 
 /* ---------- Spuren für Blende, Balken, Blitz ---------- */
 let fadeK = [[0, 1]], barK = [[0, 0]], flashK = [[0, 0]], bgK = [[0, 0]];
-const BAR = PORT ? 0 : Math.round((VH - VW / 2.39) / 2);
+const BAR = PORT || LONG ? 0 : Math.round((VH - VW / 2.39) / 2);
 
 /* ---------- Gemeinsame Bausteine ---------- */
 const EG = [
@@ -638,9 +639,10 @@ async function setup() {
   const jobs = [bootApp(app, AW, AH), bootApp(papp, 390, 844)];
   await Promise.all(jobs);
   for (const f of [app, papp]) { const win = f.contentWindow; pump(win, 4); win.__rp.state = win.buildDemoState({}); win.__rp.setMode('3d'); threeReady(win.__rp); pump(win, 30); }
-  if (MODE === 'short') { await cineFX(W()); pump(W(), 10); }
+  if (MODE === 'short' || LONG) { await cineFX(W()); pump(W(), 10); }
+  if (LONG) for (const f of [app, papp]) f.contentWindow.confirm = () => true; // Vorlage laden fragt nach
   await makeBlueprints();
-  DURATION = MODE === 'short' ? short() : trailer();
+  DURATION = MODE === 'short' ? short() : LONG ? longVideo() : trailer();
   EV.sort((a, b) => a.t - b.t);
   fadeF = track(fadeK); barF = track(barK); flashF = track(flashK); bgF = track(bgK);
   setCard({ op: 0 }); applyCard(); applyPhone(); applyBP();
@@ -648,10 +650,11 @@ async function setup() {
   window.stageReady = true;
 }
 let lastT = -1;
+const STAMP = Q.has('stamp') ? Object.assign(document.body.appendChild(document.createElement('div')), { style: 'position:fixed;left:6px;top:6px;z-index:99;font:600 22px/1 monospace;color:#ff0;background:rgba(0,0,0,.65);padding:4px 7px' }) : null; // Zeit in Vorschaubildern
 window.__frame = i => {
   const t = i / FPS;
-  while (evI < EV.length && EV[evI].t <= t) { try { EV[evI].fn(); } catch (e) { console.error('Ereignis', EV[evI].t, e); } evI++; }
-  for (const d of DUR) if (t >= d.a && t < d.b) { try { d.fn(t); } catch (e) { console.error('Spur', d.a, e); } }
+  while (evI < EV.length && EV[evI].t <= t) { try { EV[evI].fn(); } catch (e) { console.error('Ereignis', EV[evI].t, String(e && e.stack || e).slice(0, 300)); } evI++; }
+  for (const d of DUR) if (t >= d.a && t < d.b) { try { d.fn(t); } catch (e) { console.error('Spur', d.a, String(e && e.stack || e).slice(0, 300)); } }
   try { grade(R()); grade(R2()); } catch {}
   drawPops(t); drawTexts(t); drawKT(t); drawCursor(t);
   applyCard(); applyPhone(); applyBP();
@@ -660,6 +663,7 @@ window.__frame = i => {
   $('#bg').style.opacity = bgF(t); $('#stars').style.transform = `scale(${1 + t * 0.004})`;
   GRAIN.x.drawImage(GRAIN.out[i % GRAIN.out.length], 0, 0);
   window.__vt.step(1000 / FPS);
+  if (STAMP) STAMP.textContent = t.toFixed(1) + ' s';
   lastT = t;
   return t;
 };

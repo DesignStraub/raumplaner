@@ -1,4 +1,4 @@
-# Raumplaner – Long video (English only, 16:9, ~5 min)
+# Raumplaner – Long video (English only, 16:9, 3:46)
 
 Working title: **Plan your house in 3D – free, in your browser (full walkthrough)**
 
@@ -6,22 +6,22 @@ How we produce it: you generate the voice-over below in ElevenLabs as **one** MP
 
 ---
 
-## Timeline (approximate; final times follow the recording)
+## Timeline (final, cut to the recording)
 
 | Time | Chapter | What you see |
 |---|---|---|
 | 0:00 | **Intro** – hook | Fast montage: line becomes wall → house rises in 3D → roof flips through shapes → walk through the living room → blueprint |
-| 0:20 | **What's in this video** | Chapter list fills in on screen, one line per chapter |
-| 0:40 | **1 · Getting started** | Start screen, templates (apartment, family house), "from scratch" |
-| 1:00 | **2 · Draw the floor plan** | Rectangle and polygon rooms, snap grid, room names and m², removing a wall between two rooms, wall thickness and ceiling height |
-| 1:40 | **3 · Doors & windows** | Placing a door and a window in 3D, window styles (casements, fixed glazing, glazing bars), shutters and blinds; open passage between rooms with round/pointed arch |
-| 2:10 | **4 · Levels, stairs & basement** | New upper floor (copy rooms or start empty), the level below shows through, staircase with stairwell opening, basement |
-| 2:40 | **5 · Roof & balcony** | Gable, hip, lean-to, flat; pitch, rotate the roof; roofing (tiles, slate, thatch, green roof, solar); attic storey with living space under the slope; balcony gets a glass door automatically; warnings when something doesn't fit |
-| 3:25 | **6 · Furnish** | Furniture catalog, move and rotate, floors and wall colours, "hits the roof" warning |
-| 3:55 | **7 · Walk through** | Walk mode (W A S D / touch), through door into living room, out onto the balcony |
-| 4:15 | **8 · Plot & garden** | Plot size, path to the house, terrace, trees, pond, raised beds, garden shed; day to evening |
-| 4:40 | **9 · Take it with you** | Export blueprint, shopping list, save project file, data stays on your device, phone and desktop, English/German |
-| 5:00 | **Outro** | Logo, "Free. No sign-up." + link, question for the comments |
+| 0:16 | **What's in this video** | Chapter list fills in on screen, one line per chapter |
+| 0:39 | **1 · Getting started** | Start screen, templates (apartment, family house), "from scratch" |
+| 0:54 | **2 · Draw the floor plan** | Rectangle and polygon rooms, snap grid, room names and m², removing a wall between two rooms, wall thickness and ceiling height |
+| 1:17 | **3 · Doors & windows** | Placing a door and a window in 3D, window styles (casements, fixed glazing, glazing bars), shutters and blinds; open passage between rooms with round/pointed arch |
+| 1:43 | **4 · Levels, stairs & basement** | New upper floor (copy rooms or start empty), the level below shows through, staircase with stairwell opening, basement |
+| 2:04 | **5 · Roof & balcony** | Gable, hip, lean-to, flat; pitch, rotate the roof; roofing (tiles, slate, thatch, green roof, solar); attic storey with living space under the slope; balcony gets a glass door automatically; warnings when something doesn't fit |
+| 2:35 | **6 · Furnish** | Furniture catalog, move and rotate, floors and wall colours, "hits the roof" warning |
+| 2:48 | **7 · Walk through** | Walk mode (W A S D / touch), through door into living room, out onto the balcony |
+| 3:02 | **8 · Plot & garden** | Plot size, path to the house, terrace, trees, pond, raised beds, garden shed; day to evening |
+| 3:18 | **9 · Take it with you** | Export blueprint, shopping list, save project file, data stays on your device, phone and desktop, English/German |
+| 3:30 | **Outro** | Logo, "Free. No sign-up." + link, question for the comments |
 
 ---
 
@@ -55,11 +55,13 @@ When you're happy, export a blueprint with all dimensions, get a shopping list f
 That's Raumplaner. Free, no sign-up – the link is in the description. And tell me in the comments: what should I build next?
 ```
 
-About 680 words, roughly 4.5 to 5 minutes at a calm pace.
+Recorded: 3:41 of speech (ElevenLabs), video 3:46.
+
+Production: `node render.mjs long --lang en` → `python3 audio/score_long.py audio/long out/long-cues.json` → `./mix-long.sh`.
 
 ---
 
-## YouTube description (fill in final times after the cut)
+## YouTube description (chapter times are final)
 
 ```text
 Plan your house in 3D – right in your browser. Draw your floor plan, add doors, windows and stairs, choose your roof, furnish every room, walk through your home and design the garden. Free, no sign-up.
@@ -68,17 +70,17 @@ Plan your house in 3D – right in your browser. Draw your floor plan, add doors
 
 Chapters
 0:00 Intro
-0:20 What's in this video
-0:40 Getting started
-1:00 Draw the floor plan
-1:40 Doors & windows
-2:10 Levels, stairs & basement
-2:40 Roof & balcony
-3:25 Furnish
-3:55 Walk through
-4:15 Plot & garden
-4:40 Take it with you
-5:00 Outro
+0:16 What's in this video
+0:39 Getting started
+0:54 Draw the floor plan
+1:17 Doors & windows
+1:43 Levels, stairs & basement
+2:04 Roof & balcony
+2:35 Furnish
+2:48 Walk through
+3:02 Plot & garden
+3:18 Take it with you
+3:30 Outro
 
 Raumplaner is a planning sketch tool, not for permit applications.
 A project by OneHumanity Labs.
