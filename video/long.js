@@ -31,6 +31,8 @@ body.long .mega{font-size:118px}
 body.long .lg-sub{font:400 25px/1.3 -apple-system,sans-serif;color:rgba(245,245,247,.9)}
 body.long .lg-chips{display:flex;justify-content:center;gap:12px}
 body.long .lg-chips b{font:500 19px/1 -apple-system,sans-serif;padding:11px 18px;border-radius:999px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);opacity:0}
+body.long .lg-ov1 .k{font:600 15px/1 -apple-system,sans-serif;letter-spacing:.24em;text-transform:uppercase;color:#64b5ff;margin-bottom:12px}
+body.long .lg-ov1 .w{font:700 46px/1.1 -apple-system,"SF Pro Display",sans-serif;letter-spacing:-.02em;color:#fff;text-shadow:0 2px 24px rgba(0,0,0,.55);min-height:52px}
 body.long .lg-ov{left:300px;width:680px}
 body.long .lg-ov h2{font:700 44px/1 -apple-system,"SF Pro Display",sans-serif;letter-spacing:-.03em;margin:0 0 26px;color:#fff}
 body.long .lg-ov .row{display:flex;align-items:baseline;gap:22px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.1);opacity:0;transition:none}
@@ -166,15 +168,16 @@ function longVideo() {
 
   /* =================== ÜBERSICHT =================== */
   const tO = LT('p2');
-  cleanShot(tO, () => { LOOK = 'golden'; demo({}, s => withGarden(s)); go3D(); r().setWhole(true); setCard({ blur: 14, br: 0.4 }); FX.aperture = 0; });
+  cleanShot(tO, () => { LOOK = 'golden'; demo({}, s => withGarden(s)); go3D(); r().setWhole(true); setCard({ blur: 3, br: 0.72 }); FX.aperture = 0; });
   during(tO, LT('p3'), t => orbit(r(), [6, 3.4, 4.5], 30, 9, lerp(1.0, 1.6, seg(t, tO, LT('p3'))), 40));
-  { const ov = text(`<h2>In this video</h2>${LCH.map(c => `<div class="row"><span class="n">${c[0]}</span><span class="tt">${c[1]}</span><span class="m">${mmss(LT(c[2]))}</span></div>`).join('')}`, { top: '96px' }, 'lg-ov');
-    cue(ov, tO + 0.2, LT('p3') - 0.55, { di: 0.7, y: 16, blur: 8 });
-    const ts = ['ov1', 'ov2', 'ov3', 'ov4', 'ov5', 'ov6', 'ov7', 'ov8', 'ov9'].map(LT);
-    ov.onFrame = t => ov.el.querySelectorAll('.row').forEach((row, i) => {
-      const u = eout(seg(t, ts[i] - 0.1, ts[i] + 0.4)), active = t >= ts[i] && (i === 8 || t < ts[i + 1]);
-      row.style.opacity = u * (active || t > ts[8] + 1.0 ? 1 : 0.5); row.style.transform = `translateX(${(1 - u) * 18}px)`;
-    }); }
+  // Übersicht schlicht: nur ein Stichwort zur Zeit, wechselt mit der Stimme
+  { const WORDS = ['Get started', 'Floor plan', 'Doors & windows', 'Levels & stairs', 'Roof & balcony', 'Furnish', 'Walk through', 'Garden', 'Take it with you'];
+    const ov = text(`<div class="k">In this video</div><div class="w"></div>`, { top: '560px' }, 'center lg-ov1');
+    cue(ov, tO + 0.2, LT('p3') - 0.55, { di: 0.6, y: 10, blur: 6 });
+    const ts = ['ov1', 'ov2', 'ov3', 'ov4', 'ov5', 'ov6', 'ov7', 'ov8', 'ov9'].map(LT); let last = -2;
+    ov.onFrame = t => { let i = -1; ts.forEach((x, j) => { if (t >= x - 0.1) i = j; }); const w = ov.el.querySelector('.w');
+      if (i !== last) { w.textContent = i < 0 ? '' : WORDS[i]; last = i; }
+      const u = i < 0 ? 0 : eout(seg(t, ts[i] - 0.1, ts[i] + 0.3)); w.style.opacity = u; w.style.transform = `translateY(${(1 - u) * 10}px)`; }; }
   fadeK.push([LT('p3') - 0.45, 0], [LT('p3') - 0.05, 1], [LT('p3') + 0.05, 1], [LT('p3') + 0.4, 0]);
 
   /* =================== 01 GETTING STARTED =================== */
