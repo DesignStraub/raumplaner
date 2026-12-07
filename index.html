@@ -363,6 +363,8 @@ h3 .thin{color:var(--thin)}
 .zoombox .btn:hover,.floorbar button:hover{background:var(--hl)}
 .label3d{background:var(--label-bg);color:var(--label-fg)}
 .warnbox{background:var(--warn)}
+.hint.warntxt{margin:6px 0 0;color:#c4370b}
+html[data-theme="dark"] .hint.warntxt{color:#ff9f0a}
 .floorbar button.site{color:var(--site)}
 .cat-chips button.active{background:var(--text);color:var(--bg)}
 .theme-ico .sun{display:none}
@@ -2241,11 +2243,32 @@ function balconyError(b) {
   for (const r of rooms()) if (roomsOverlap(c, r.points)) return `Der Balkon würde in „${r.name}“ hineinragen – er gehört außen an die Wand.`;
   return null;
 }
+// Balkon im Dachgeschoss an der Traufseite: dort ist die Wand nur so hoch wie der Kniestock – keine Tür passt hinein
+function balconyRoofIssue(b) {
+  if (F() !== roofFloor()) return false;
+  const f = roofFrame(); if (!f || f.type === 'flach') return false;
+  const walls = computeWalls(rooms()), free = balconyFreeEdges(b, walls), c = rectCorners(b), T = state.wallThickness / 2;
+  const edges = c.map((a, i) => [a, c[(i + 1) % 4]]).filter(([a, q]) => !free.some(([u, v]) => u === a && v === q));
+  if (!edges.length) return false;
+  let best = -Infinity;
+  for (const [a, q] of edges) {
+    const mx = (a[0] + q[0]) / 2, mz = (a[1] + q[1]) / 2, dl = Math.hypot(mx - b.x, mz - b.y) || 1, nx = (mx - b.x) / dl * T, nz = (mz - b.y) / dl * T;
+    for (let i = 1; i < 10; i++) { const t = i / 10; best = Math.max(best, roofUnderAt(f, a[0] + (q[0] - a[0]) * t + nx, a[1] + (q[1] - a[1]) * t + nz)); }
+  }
+  return best < 2.05;
+}
+// Hilft es, den First zu drehen? (Balkon landet dann an der Giebelseite)
+function balconyTurnHelps(b) {
+  const R = state.world.roof; if (R.type === 'flach') return false;
+  R.turn = !R.turn; const ok = !balconyRoofIssue(b); R.turn = !R.turn; return ok;
+}
+const BAL_ROOF_MSG = 'Hier liegt der Balkon unter der Dachschräge: Die Wand ist nur so hoch wie der Kniestock, eine Balkontür passt nicht hinein und das Dach ragt übers Geländer.';
 function addBalcony(b) {
   const nb = normBalcony({ id: uid(), ...b }), err = balconyError(nb);
   if (err) { toast(err, 'error'); return; }
   checkpoint(); F().balconies.push(nb); P.balsel = nb.id; P.sel = null; P.lsel = null; scheduleSave(); renderPlanPanels(); requestPlanDraw();
   const free = balconyFreeEdges(nb, computeWalls(rooms())).length;
+  if (free < 4 && balconyRoofIssue(nb)) { toast(BAL_ROOF_MSG + (balconyTurnHelps(nb) ? ' Dreh das Dach (im Balkon-Menü) oder setz ihn an die Giebelseite.' : ' Setz ihn an die Giebelseite.'), 'error'); return; }
   toast(free === 4 ? 'Balkon angelegt – er berührt noch keine Wand. Schieb ihn an eine Außenwand.' : 'Balkon angelegt. Setz in der 3D-Ansicht eine Tür in die Wand, um hinauszugehen.');
 }
 function deleteBalcony(id) { checkpoint(); F().balconies = F().balconies.filter(b => b.id !== id); P.balsel = null; scheduleSave(); renderPlanPanels(); requestPlanDraw(); toast('Balkon gelöscht.'); }
@@ -2275,7 +2298,8 @@ function balconyEditorHTML(b) {
     <div class="grid2">${num('b-w', 'Breite (m)', b.w, 0.6, 20, 0.1)}${num('b-d', 'Tiefe (m)', b.d, 0.6, 10, 0.1)}${num('b-rot', 'Drehung (°)', Math.round(b.rot * 180 / Math.PI), -180, 180, 5)}</div>
     ${sel('b-rail', 'Geländer', BAL_RAILS, b.rail)}${sel('b-boden', 'Boden', BAL_FLOORS, b.boden)}
     <p class="hint">Ziehen zum Verschieben, Ecken ziehen für die Größe. Das Geländer sitzt an allen Seiten, die nicht an einer Wand liegen.</p>
-    <div class="row"><button class="btn small danger" id="b-del">Balkon löschen</button></div>`;
+    ${balconyRoofIssue(b) ? `<p class="hint warntxt">${BAL_ROOF_MSG} ${balconyTurnHelps(b) ? 'Dreh das Dach, dann steht der Balkon an der Giebelseite.' : 'Setz ihn an die Giebelseite des Hauses.'}</p>` : ''}
+    <div class="row">${balconyRoofIssue(b) && balconyTurnHelps(b) ? '<button class="btn small" id="b-turn">Dach drehen</button>' : ''}<button class="btn small danger" id="b-del">Balkon löschen</button></div>`;
 }
 function bindBalconyEditor(b) {
   const upd = (id, set) => { const el = $('#' + id); el.addEventListener('change', () => { const before = snapshot(); set(el.value); Object.assign(b, normBalcony(b)); const err = balconyError(b); if (err) { restoreSnapshot(before); toast(err, 'error'); } else pushUndo(before); scheduleSave(); renderPlanPanels(); requestPlanDraw(); }); };
@@ -2283,6 +2307,7 @@ function bindBalconyEditor(b) {
   upd('b-w', v => { b.w = n(v); }); upd('b-d', v => { b.d = n(v); }); upd('b-rot', v => { b.rot = n(v) * Math.PI / 180; });
   upd('b-rail', v => { b.rail = v; }); upd('b-boden', v => { b.boden = v; });
   $('#b-del').addEventListener('click', () => deleteBalcony(b.id));
+  $('#b-turn')?.addEventListener('click', () => { checkpoint(); state.world.roof.turn = !state.world.roof.turn; scheduleSave(); renderPlanPanels(); requestPlanDraw(); if (typeof build3D === 'function') build3D(); toast('Dach gedreht – der Balkon steht jetzt an der Giebelseite.'); });
 }
 function drawLines() {
   for (const l of F().lines) {
@@ -6380,7 +6405,7 @@ function stairInfoHTML(it) {
     : stairOpens(it, up) ? `Führt hinauf ins Gartenhaus „${esc(shedName(shedOverRect(stairRect(it))))}“. Dort ist der Boden geöffnet.`
     : `Die Treppe muss oben vollständig in einem Raum von „${esc(up.name)}“ liegen, sonst gibt es kein Deckenloch.`;
   const head = stairHeadroom(it, up);
-  const warn = head < 2 ? `<p class="hint" style="margin:6px 0 0;color:#c4370b">Oben ist die Dachschräge nur ${fmtM(Math.max(0, head))} hoch – dort stößt man sich den Kopf. Dreh die Treppe so, dass sie zur Hausmitte hin ankommt, oder erhöhe den Kniestock.</p>` : '';
+  const warn = head < 2 ? `<p class="hint warntxt">Oben ist die Dachschräge nur ${fmtM(Math.max(0, head))} hoch – dort stößt man sich den Kopf. Dreh die Treppe so, dass sie zur Hausmitte hin ankommt, oder erhöhe den Kniestock.</p>` : '';
   const ideal = r3((st.n - 1) * 0.27), off = Math.abs(itemSize(it).d - ideal) > 0.05;
   return warn + `<div class="kv"><span>Höhe (bis zur nächsten Ebene)</span><b>${fmtM(floorRise(i))}</b></div><div class="kv"><span>Stufen</span><b>${st.n} × ${cm2(st.h)} cm</b></div><div class="kv"><span>Auftritt</span><b>${cm2(st.tr)} cm</b></div>
     ${off ? `<button class="btn small" id="p-stair-fit" data-len="${ideal}" style="margin-top:6px">Bequeme Länge (${fmtM(ideal)})</button>` : ''}
@@ -7112,7 +7137,7 @@ setupSettings(); setupBlueprint(); setupShopList();
   sp.addEventListener('pointerdown', skip); window.addEventListener('keydown', function k() { window.removeEventListener('keydown', k); if (body.classList.contains('booting')) skip(); });
   $('main').addEventListener('animationend', e => { if (e.animationName === 'appIn') finish(); });
 })();
-if (new URLSearchParams(location.search).has('debug')) window.__rp = { T3, P, W2S, get state() { return state; }, set state(v) { state = normalizeState(v); afterStateReplaced(); }, build3D, roofFrame, walkSurfaces, ceilingAt, updateWalk, stopWalk, startWalk, setMode, setWhole, setActiveFloor, flyTo, fitCamera, fitPlan, renderHouse, renderFloorUI, afterStateReplaced, computeWalls, roomsFromTemplate, FURN, uid, requestPlanDraw, renderPlanPanels, setLayer, setFov, applyTimeOfDay, GFX, gfxMeter, setGfxMode, applyGfx, shedCarry, shedPlace, defaultOpening, openFavs, connectShedCellar, shedLink, relinkShedCellar, topCellar, normGarden, blueprintCanvas, setSel: s => setSel(s), groundFloor, F: () => F() };
+if (new URLSearchParams(location.search).has('debug')) window.__rp = { T3, P, W2S, balconyRoofIssue, balconyTurnHelps, get state() { return state; }, set state(v) { state = normalizeState(v); afterStateReplaced(); }, build3D, roofFrame, walkSurfaces, ceilingAt, updateWalk, stopWalk, startWalk, setMode, setWhole, setActiveFloor, flyTo, fitCamera, fitPlan, renderHouse, renderFloorUI, afterStateReplaced, computeWalls, roomsFromTemplate, FURN, uid, requestPlanDraw, renderPlanPanels, setLayer, setFov, applyTimeOfDay, GFX, gfxMeter, setGfxMode, applyGfx, shedCarry, shedPlace, defaultOpening, openFavs, connectShedCellar, shedLink, relinkShedCellar, topCellar, normGarden, blueprintCanvas, setSel: s => setSel(s), groundFloor, F: () => F() };
 requestAnimationFrame(resizePlan);
 requestAnimationFrame(loop);
 </script>

@@ -85,7 +85,7 @@ window.buildDemoState = function (opts = {}) {
     ],
     activeFloor: opts.floor || 'fEG',
     world: { env: opts.env || 'garden', garden: 9, plot: null, hedge: true, night: !!opts.night, facade: { tex: 'putz', color: '#f2efe8' },
-      roof: { type: opts.roof || 'flach', pitch: 30, knee: 1.0, turn: false, spec: { tex: opts.roofTex || 'anthrazit', color: '#3c3f44' } } },
+      roof: { type: opts.roof || 'flach', pitch: 30, knee: 1.0, turn: !!opts.roofFloor, spec: { tex: opts.roofTex || 'anthrazit', color: '#3c3f44' } } },
     garden: [],
   };
   return s;
