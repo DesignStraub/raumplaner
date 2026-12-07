@@ -20,6 +20,8 @@ Ein Projekt von **OneHumanity Labs** – *One Planet, One Humanity*.
 
 **Einstellungen** (Regler-Symbol oben, am Handy im „…“-Menü): Grafikqualität Niedrig, Mittel, Hoch oder Auto. Auto startet passend zum Gerät, senkt die Stufe, wenn es mehrere Sekunden ruckelt, und probiert einmal pro Sitzung wieder hoch, wenn es dauerhaft flüssig läuft. Auf Wunsch zeigt die 3D-Ansicht die Bildrate an. `?lite` in der Adresse erzwingt die niedrige Stufe.
 
+**Sprache / Language**: Die App gibt es auf Deutsch und Englisch. Ohne Einstellung richtet sie sich nach der Browsersprache (Deutsch für `de*`, sonst Englisch). Umschalten im Menü „…“ (Eintrag „English“ bzw. „Deutsch“) oder unter Einstellungen → Sprache; der Plan bleibt dabei erhalten. `?lang=en` bzw. `?lang=de` in der Adresse erzwingt eine Sprache für diesen Aufruf (praktisch fürs Video). Alle Texte stehen in der Tabelle `I18N` am Anfang von `index.html`: Die deutschen Texte im Code sind zugleich die Schlüssel, `I18N.en` übersetzt sie, im Code übersetzt `tr('Text mit {a}', { a })`. Namen, die man selbst vergeben hat, bleiben gespeichert, wie sie sind; Standardnamen wie „Küche“ oder „Erdgeschoss“ erscheinen im Englischen übersetzt. Maße bleiben metrisch, im Englischen mit Dezimalpunkt.
+
 Türen, Fenster, Möbel und Texturen bleiben erhalten, wenn der Grundriss später geändert wird.
 
 Alles lässt sich benennen. Der Stand wird automatisch im Browser gespeichert und kann als Datei exportiert/importiert werden.

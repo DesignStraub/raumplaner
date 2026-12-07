@@ -6,6 +6,966 @@
 <meta name="theme-color" content="#000000">
 <script>(function(){var p;try{p=localStorage.getItem('rp-theme')}catch(e){}p=p||'dark';var d=p==='dark'||(p==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';})();</script>
 <title>Raumplaner</title>
+<script>
+/* =========================================================
+   Sprache (Deutsch / Englisch)
+   I18N.de ist leer: Die deutschen Texte im Code sind zugleich die Schlüssel, Deutsch bleibt also wörtlich, wie es ist.
+   I18N.en übersetzt diese Schlüssel. {name} = Platzhalter; im Englischen {name:t} = Wert mitübersetzen, {name:lc} = mitübersetzen + klein.
+   Sprache: ?lang=de|en (nur für diesen Aufruf) > localStorage 'rp-lang' > Browsersprache (de* → de, sonst en).
+   Texte im DOM übersetzt ein MutationObserver automatisch (Textknoten, title, aria-label, placeholder),
+   Canvas-Texte (Grundriss, Blaupause) übersetzt fillText selbst. Im Code: tr('deutscher Text', { platzhalter }).
+   ========================================================= */
+(function () {
+var I18N = { de: {}, en: {
+// Startbild, Kopfzeile, Menü
+'präsentiert': 'presents',
+'Zeichnen. Einrichten. Begehen.': 'Draw. Furnish. Walk through.',
+'Projektname': 'Project name',
+'Grundriss': 'Floor plan',
+'-Einrichtung': ' furnishing',
+'Rückgängig (Strg/Cmd+Z)': 'Undo (Ctrl/Cmd+Z)',
+'Rückgängig': 'Undo',
+'Wiederholen (Strg/Cmd+Umschalt+Z)': 'Redo (Ctrl/Cmd+Shift+Z)',
+'Wiederholen': 'Redo',
+'Vollbild': 'Full screen',
+'Vollbild beenden': 'Exit full screen',
+'Hell / Dunkel': 'Light / dark',
+'Hell oder dunkel': 'Light or dark',
+'Einstellungen': 'Settings',
+'Menü': 'Menu',
+'Projekt': 'Project',
+'Neues Projekt': 'New project',
+'Projekt speichern (Datei)': 'Save project (file)',
+'Blaupause exportieren (Bild)…': 'Export blueprint (image)…',
+'Einkaufsliste…': 'Shopping list…',
+'Projekt öffnen (Datei)…': 'Open project (file)…',
+'Einstellungen…': 'Settings…',
+'Erste Schritte': 'Getting started',
+'Hilfe & Tastenkürzel…': 'Help & shortcuts…',
+// Dialog neue Ebene
+'Neue Ebene': 'New level',
+'⬆ Oben drauf': '⬆ On top',
+'▾ Keller darunter': '▾ Basement below',
+'Wie soll die neue Ebene beginnen?': 'How should the new level start?',
+'Individuell': 'From scratch',
+'Die Ebene darunter erscheint durchscheinend als Vorlage.': 'The level below shows through as a guide.',
+'Als Kopie': 'As a copy',
+'Abbrechen': 'Cancel',
+'Kommt ganz nach unten, unter „{a}“.': 'Goes all the way down, below “{a:t}”.',
+'Kommt unter das Haus, unter die Erde.': 'Goes under the house, below ground.',
+'Leerer Keller zum Neuzeichnen.': 'Empty basement to draw from scratch.',
+'Die Räume von „{a}“ werden als Kellerräume (Beton) übernommen.': 'The rooms of “{a:t}” are copied as basement rooms (concrete).',
+'Kommt oben drauf, über „{a}“.': 'Goes on top, above “{a:t}”.',
+'Leere Ebene – nur das Treppenhaus ({a}) wird übernommen.': 'Empty level – only the stairwell ({a}) is carried over.',
+'Leere Ebene zum Neuzeichnen.': 'Empty level to draw from scratch.',
+'Alle Räume von „{a}“ übernehmen und anpassen.': 'Copy all rooms of “{a:t}” and adjust them.',
+'{n}. Untergeschoss': 'Basement {n}',
+// Blaupause
+'Blaupause exportieren': 'Export blueprint',
+'Dein Grundriss als Bauplan – mit Maßketten, Raumflächen und Plankopf. Zum Ausdrucken, Teilen oder fürs Gespräch mit Architekt und Handwerkern.': 'Your floor plan as a construction drawing – with dimension lines, room areas and a title block. For printing, sharing or talking things through with your architect and builders.',
+'Ebenen': 'Levels',
+'Diese Ebene': 'This level',
+'Alle Ebenen': 'All levels',
+'Maßketten': 'Dimension lines',
+'Möbel einzeichnen': 'Show furniture',
+'Als Bild speichern': 'Save as image',
+'Diese Ebene hat noch keine Räume.': 'This level has no rooms yet.',
+'Zeichne zuerst einen Raum – dann gibt es eine Blaupause.': 'Draw a room first – then you get a blueprint.',
+'Blaupause als Bild gespeichert.': 'Blueprint saved as an image.',
+'GRUNDRISS · {a}': 'FLOOR PLAN · {a:t}',
+'{n} EBENEN': '{n} LEVELS',
+'WANDSTÄRKE {n} CM · MASSE IN M': 'WALL THICKNESS {n} CM · DIMENSIONS IN M',
+'DATUM {d}': 'DATE {d}',
+'Planungsskizze, kein Bauantrag.': 'Planning sketch, not for permit applications.',
+'Raumhöhe {h} · {a}': 'Ceiling height {h} · {a}',
+'Ebene': 'Level',
+'EBENE': 'LEVEL',
+// Einkaufsliste
+'Einkaufsliste': 'Shopping list',
+'Alle Möbel aus deinem Plan – mit einem Tipp findest du Passendes im Shop.': 'All the furniture in your plan – one tap finds something similar in the shop.',
+'Fertig': 'Done',
+'* Werbelink: Kaufst du darüber ein, bekommt der Raumplaner eine kleine Provision. Für dich ändert sich am Preis nichts – und so bleibt die App kostenlos.': '* Affiliate link: if you buy through it, Raumplaner gets a small commission. The price stays the same for you – and the app stays free.',
+'Öffnet die Suche im Shop. Deine Planung bleibt auf deinem Gerät.': 'Opens the search in the shop. Your plan stays on your device.',
+'Noch keine Möbel im Plan. Stelle in der 3D-Einrichtung Möbel auf – dann erscheinen sie hier.': 'No furniture in the plan yet. Place some in 3D furnishing – then it shows up here.',
+'Zimmerpflanze groß': 'Large house plant',
+'TV-Board': 'TV stand',
+// Hilfe
+'Hilfe': 'Help',
+'& Tastenkürzel': '& shortcuts',
+'So kommst du am schnellsten zu deinem Haus.': 'The quickest way to your house.',
+'In drei Schritten': 'In three steps',
+': Räume als Rechteck aufziehen oder eine Vorlage wählen.': ': drag out rooms as rectangles or pick a template.',
+': Türen, Fenster und Möbel setzen, Böden und Wände gestalten.': ': add doors, windows and furniture, style floors and walls.',
+'Begehen': 'Walk',
+': durchs Haus laufen und als Blaupause exportieren.': ': walk through the house and export it as a blueprint.',
+'Überall': 'Everywhere',
+'Strg/⌘ Z': 'Ctrl/⌘ Z',
+'Rückgängig (Umschalt = wiederholen)': 'Undo (Shift = redo)',
+'Entf': 'Del',
+'Auswahl löschen': 'Delete selection',
+'Abbrechen / Auswahl aufheben': 'Cancel / deselect',
+'Diese Hilfe': 'This help',
+'Auswählen': 'Select',
+'Rechteck-Raum': 'Rectangle room',
+'Vieleck-Raum (Enter = fertig)': 'Polygon room (Enter = done)',
+'Leertaste + Ziehen': 'Space + drag',
+'Ansicht verschieben': 'Pan the view',
+'Tür setzen': 'Place a door',
+'Fenster setzen': 'Place a window',
+'Möbel-Katalog': 'Furniture catalog',
+'Möbelstück drehen': 'Rotate furniture',
+'Begehen (W A S D, Maus zum Umsehen)': 'Walk (W A S D, mouse to look around)',
+'Am Handy: mit einem Finger drehen, mit zwei Fingern zoomen und verschieben. Antippen wählt aus.': 'On a phone: rotate with one finger, zoom and pan with two. Tap to select.',
+'Alles klar': 'Got it',
+// Einstellungen
+'Gilt nur für dieses Gerät.': 'Applies to this device only.',
+'Darstellung': 'Appearance',
+'System': 'System',
+'Hell': 'Light',
+'Dunkel': 'Dark',
+'Grafikqualität': 'Graphics quality',
+'Auto': 'Auto',
+'Niedrig': 'Low',
+'Mittel': 'Medium',
+'Hoch': 'High',
+'Ohne Schatten und Effekte, einfachere Umgebung. Für ältere Handys.': 'No shadows or effects, simpler surroundings. For older phones.',
+'Schatten und volle Texturen, ohne Leuchteffekte. Gut für Tablets und neuere Handys.': 'Shadows and full textures, no glow effects. Good for tablets and newer phones.',
+'Weiche Schatten, Leuchten und Vignette, volle Schärfe. Für Rechner und starke Tablets.': 'Soft shadows, glow and vignette, full sharpness. For computers and powerful tablets.',
+'Passt sich an: startet passend zum Gerät und senkt die Stufe, wenn es länger ruckelt. Gerade: {a}.': 'Adapts: starts at a level that suits the device and steps down if things stutter for a while. Currently: {a:t}.',
+'Grafik automatisch auf „{a}“ gesenkt, damit es flüssig läuft. Ändern unter Einstellungen.': 'Graphics lowered to “{a:t}” automatically to keep things smooth. Change it in Settings.',
+'Bildrate in der 3D-Ansicht anzeigen': 'Show frame rate in the 3D view',
+'Sprache': 'Language',
+// Grundriss: linke Leiste
+'Vorlage': 'Template',
+'Standard': 'Default',
+'Schließen': 'Close',
+'Werkzeuge': 'Tools',
+'Antippen für den ganzen Hinweis': 'Tap for the full hint',
+'Grundstück': 'Plot',
+'& Garten': '& garden',
+'Hier gestaltest du alles rund ums Haus: Grenze, Wege, Beete, Terrasse, Teich, Gartenhaus, Bäume. Das Haus selbst lässt sich als Ganzes verschieben.': 'Design everything around the house here: boundary, paths, beds, terrace, pond, garden shed, trees. The house itself can be moved as a whole.',
+'← Zurück zum Hausgrundriss': '← Back to the house plan',
+'Reihenfolge ändern: Ebene ziehen – hier oder in der Ebenen-Leiste am Grundriss.': 'Change the order: drag a level – here or in the level bar on the floor plan.',
+'Neue Ebene oben drauf oder als Keller darunter': 'New level on top or as a basement below',
+'+ Neue Ebene …': '+ New level …',
+'Ausgewählte Ebene': 'Selected level',
+'Name': 'Name',
+'Art': 'Type',
+'Normales Stockwerk': 'Regular storey',
+'Dachgeschoss (Dach obendrauf)': 'Attic storey (roof on top)',
+'Keller (unter der Erde)': 'Basement (below ground)',
+'Raumhöhe (m)': 'Ceiling height (m)',
+'Ebene löschen': 'Delete level',
+'Grundriss-Vorlage': 'Floor plan template',
+'Laden': 'Load',
+'Ersetzt die Räume der aktuellen Ebene. Oder zeichne deine Räume selbst.': 'Replaces the rooms on the current level. Or draw your own rooms.',
+'Voreinstellungen (für alles)': 'Defaults (for everything)',
+'Wandstärke (cm)': 'Wall thickness (cm)',
+'Raster beim Zeichnen': 'Snap grid while drawing',
+'aus': 'off',
+'Wände': 'Walls',
+'Boden': 'Floor',
+'Wände und Boden gelten für alle Räume. Einzelne Wände und Böden änderst du danach in der 3D-Ansicht.': 'Walls and floor apply to all rooms. You can change individual walls and floors afterwards in the 3D view.',
+'Punkt zurück': 'Undo point',
+'Raum fertig': 'Finish room',
+'Weg fertig': 'Finish path',
+'Leitung fertig': 'Finish line',
+'Hineinzoomen': 'Zoom in',
+'Herauszoomen': 'Zoom out',
+'Alles zeigen': 'Show all',
+'Räume': 'Rooms',
+'3D-Welt erstellen →': 'Build the 3D world →',
+'Die Räume werden als 3D-Welt aufgebaut. Türen, Fenster und Möbel bleiben erhalten, wenn du den Grundriss später änderst.': 'Your rooms are built as a 3D world. Doors, windows and furniture are kept if you change the floor plan later.',
+// 3D-Leiste
+'Springen': 'Jump',
+'Beenden': 'Exit',
+'Auswahl': 'Selection',
+'Möbel': 'Furniture',
+'Haus': 'House',
+'Umgebung': 'Outdoors',
+'Ansicht': 'View',
+'Details': 'Details',
+'Wände abschneiden:': 'Cut walls:',
+'bei {a}': 'at {a}',
+'Raumnamen anzeigen': 'Show room names',
+'Leitungen durch die Wände zeigen': 'Show lines through the walls',
+'Ansicht zentrieren': 'Center view',
+'← Grundriss bearbeiten': '← Edit floor plan',
+'Räume {a}': 'Rooms {a}',
+// Grafik, Texturen
+'Putz': 'Plaster',
+'Tapete gestreift': 'Striped wallpaper',
+'Ziegel': 'Brick',
+'Sichtbeton': 'Exposed concrete',
+'Holzpaneele': 'Wood panelling',
+'Wandfliesen': 'Wall tiles',
+'Blockstein': 'Stone blocks',
+'Naturstein': 'Natural stone',
+'Glasbausteine': 'Glass blocks',
+'Parkett': 'Parquet',
+'Laminat hell': 'Light laminate',
+'Fliesen 60×60': 'Tiles 60×60',
+'Teppich': 'Carpet',
+'Beton': 'Concrete',
+'Marmor': 'Marble',
+'Dachziegel rot': 'Red roof tiles',
+'Dachziegel anthrazit': 'Anthracite roof tiles',
+'Schiefer': 'Slate',
+'Gründach': 'Green roof',
+'Biberschwanz': 'Beaver-tail tiles',
+'Holzschindeln': 'Wood shingles',
+'Solardach': 'Solar roof',
+'Reet': 'Thatch',
+'Wiese': 'Meadow',
+'Rasen': 'Lawn',
+'Farbe': 'Colour',
+'Holz': 'Wood',
+'Fliesen': 'Tiles',
+'Dielen': 'Floorboards',
+'Laminat': 'Laminate',
+'Linoleum': 'Linoleum',
+'Terrazzo': 'Terrazzo',
+'Stein': 'Stone',
+'Blech': 'Metal sheet',
+'Anthrazit': 'Anthracite',
+'Ziegel rot': 'Red tiles',
+'Ziegel anthrazit': 'Anthracite tiles',
+'Dachpappe': 'Roofing felt',
+// Möbel
+'Treppe': 'Staircase',
+'Treppe schmal': 'Narrow staircase',
+'Doppelbett': 'Double bed',
+'Einzelbett': 'Single bed',
+'Sofa': 'Sofa',
+'Sessel': 'Armchair',
+'Esstisch': 'Dining table',
+'Stuhl': 'Chair',
+'Couchtisch': 'Coffee table',
+'Schreibtisch': 'Desk',
+'Kleiderschrank': 'Wardrobe',
+'Regal': 'Shelf',
+'Küchenzeile': 'Kitchen unit',
+'Kühlschrank': 'Fridge',
+'Badewanne': 'Bathtub',
+'Dusche': 'Shower',
+'Waschtisch': 'Vanity unit',
+'Waschbecken': 'Washbasin',
+'WC': 'Toilet',
+'Pflanze': 'Plant',
+'Stehlampe': 'Floor lamp',
+'Ecksofa': 'Corner sofa',
+'Sideboard': 'Sideboard',
+'Nachttisch': 'Bedside table',
+'Kommode': 'Chest of drawers',
+'Kücheninsel': 'Kitchen island',
+'Barhocker': 'Bar stool',
+'Runder Tisch': 'Round table',
+'Bürostuhl': 'Office chair',
+'Waschmaschine': 'Washing machine',
+'Garderobe': 'Coat rack',
+'Verkaufstheke': 'Sales counter',
+'Kassentisch': 'Checkout counter',
+'Warenregal': 'Shop shelving',
+'Wandregal': 'Wall shelf',
+'Kühlregal': 'Refrigerated shelf',
+'Glasvitrine': 'Glass display case',
+'Kleiderständer': 'Clothes rail',
+'Schaufensterpuppe': 'Mannequin',
+'Umkleidekabine': 'Changing room',
+'Kinderbett': "Children's bed",
+'TV-Board + TV': 'TV stand + TV',
+'Wohnen': 'Living',
+'Schlafen': 'Sleeping',
+'Küche & Essen': 'Kitchen & dining',
+'Bad': 'Bathroom',
+'Arbeiten': 'Work',
+'Flur & Deko': 'Hallway & decor',
+'Laden & Shop': 'Store & retail',
+'Treppen': 'Stairs',
+// Vorlagen und Raumnamen
+'Leer – selbst zeichnen': 'Empty – draw your own',
+'1-Zimmer-Apartment': 'Studio apartment',
+'3-Zimmer-Wohnung': '2-bedroom apartment',
+'Einfamilienhaus (EG)': 'Family house (ground floor)',
+'Wohn-/Schlafraum': 'Living/bedroom',
+'Flur & Küche': 'Hallway & kitchen',
+'Wohnzimmer': 'Living room',
+'Küche': 'Kitchen',
+'Flur': 'Hallway',
+'Schlafzimmer': 'Bedroom',
+'Kinderzimmer': "Children's room",
+'Wohnen & Essen': 'Living & dining',
+'Diele': 'Entrance hall',
+'Gäste-WC': 'Guest WC',
+'Arbeitszimmer': 'Study',
+'Hauswirtschaft': 'Utility room',
+'Gästezimmer': 'Guest room',
+'Erdgeschoss': 'Ground floor',
+'Obergeschoss': 'Upper floor',
+'Untergeschoss': 'Basement',
+'Ankleide': 'Dressing room',
+'Galerie': 'Gallery',
+'Spielzimmer': 'Playroom',
+'Windfang': 'Porch',
+'Esszimmer': 'Dining room',
+'Badezimmer': 'Bathroom',
+'Toilette': 'Toilet',
+'Abstellraum': 'Storage room',
+'Speisekammer': 'Pantry',
+'Garage': 'Garage',
+'Büro': 'Office',
+'Haus am Hang': 'House on the Hill',
+'{n}. Obergeschoss': 'Floor {n}',
+'Mein Zuhause': 'My home',
+'Raum': 'Room',
+'Raum {n}': 'Room {n}',
+'Keller': 'Basement',
+'Dachgeschoss': 'Attic storey',
+// Dach
+'Satteldach': 'Gable',
+'Walmdach': 'Hip',
+'Pultdach': 'Lean-to',
+'Flachdach': 'Flat',
+// Öffnungen
+'Eckig': 'Square',
+'Rundbogen': 'Round arch',
+'Flachbogen': 'Segmental arch',
+'Abgeschrägt': 'Chamfered',
+'Spitzbogen': 'Pointed arch',
+'Ohne (verputzt)': 'None (plastered)',
+'Weiß': 'White',
+'Schwarz': 'Black',
+'Automatisch': 'Automatic',
+'Einflügelig': 'Single casement',
+'Zweiflügelig': 'Double casement',
+'Dreiflügelig': 'Triple casement',
+'Festverglast': 'Fixed glazing',
+'Sprossen': 'Glazing bars',
+'Mit Oberlicht': 'With transom',
+'Keiner': 'None',
+'Rollladen': 'Roller shutter',
+'Raffstore (außen)': 'External blinds',
+'Jalousie (innen)': 'Venetian blind (inside)',
+'Plissee': 'Pleated blind',
+'Vorhänge': 'Curtains',
+'Tür': 'Door',
+'Fenster': 'Window',
+'Durchgang': 'Opening',
+'Favorit': 'Favourite',
+// Balkon, Leitungen, Garten
+'Glas': 'Glass',
+'Metallstäbe': 'Metal bars',
+'Holzdielen': 'Wooden decking',
+'Steinplatten': 'Stone slabs',
+'Strom': 'Power',
+'Wasser': 'Water',
+'Heizung': 'Heating',
+'Weg': 'Path',
+'Kies': 'Gravel',
+'Pflaster': 'Paving',
+'Holzsteg': 'Boardwalk',
+'Rindenmulch': 'Bark mulch',
+'Hochbeet': 'Raised bed',
+'Cortenstahl': 'Corten steel',
+'Beet': 'Bed',
+'Blumen': 'Flowers',
+'Gemüse': 'Vegetables',
+'Stauden': 'Perennials',
+'Terrasse': 'Terrace',
+'Teich': 'Pond',
+'Baum': 'Tree',
+'Laubbaum': 'Deciduous tree',
+'Nadelbaum': 'Conifer',
+'Obstbaum': 'Fruit tree',
+'Strauch': 'Shrub',
+'Grün': 'Green',
+'Blühend': 'Flowering',
+'Gartenhaus': 'Garden shed',
+'Holz natur': 'Natural wood',
+'Holz grau lasiert': 'Grey-stained wood',
+'Holz schwarz': 'Black wood',
+'Schwedenrot': 'Falu red',
+'Putz weiß': 'White plaster',
+'Vorne': 'Front',
+'Hinten': 'Back',
+'Links': 'Left',
+'Rechts': 'Right',
+'Oben': 'Top',
+'Unten': 'Bottom',
+'(oben)': '(above)',
+'{a} (oben)': '{a:t} (above)',
+'Das ist keine gültige Raumplaner-Datei.': 'This is not a valid Raumplaner file.',
+// Wände
+'Außen': 'Outside',
+'Außenwand {a}': 'Exterior wall {a:t}',
+'Wand {a} | {b}': 'Wall {a:t} | {b:t}',
+'Wand': 'Wall',
+'Offen': 'Open',
+'Wände zu Nachbarräumen': 'Walls to neighbouring rooms',
+'„Offen“ nimmt die Wand heraus (z. B. offene Küche). Die Räume bleiben im Grundriss getrennt, nur die Wand wird nicht gebaut.': '“Open” removes the wall (e.g. an open-plan kitchen). The rooms stay separate in the floor plan; the wall just isn’t built.',
+'Türen in dieser Wand wurden entfernt.': 'Doors in this wall were removed.',
+'Wand zu „{a}“ herausgenommen.': 'Wall to “{a:t}” removed.',
+'Wand zu „{a}“ wieder eingesetzt.': 'Wall to “{a:t}” put back.',
+'zu hoch für diese Ebene': 'too high for this level',
+'unter der Dachschräge zu niedrig – Kniestock oder Neigung erhöhen': 'too low under the sloped roof – raise the knee wall or the pitch',
+'kein Platz an der Wand': 'no room on the wall',
+'keine passende Wand mehr': 'no matching wall any more',
+'Zu hoch für die Dachschräge – hier sind höchstens {a} möglich.': 'Too high for the sloped roof – {a} at most here.',
+'Hier ist die Wand unter der Dachschräge zu niedrig.': 'The wall under the sloped roof is too low here.',
+'Höhe muss mindestens 30 cm sein.': 'Height must be at least 30 cm.',
+'Breite muss mindestens 30 cm sein.': 'Width must be at least 30 cm.',
+'Brüstungshöhe darf nicht negativ sein.': 'Sill height can’t be negative.',
+'Zu hoch – die Wand ist nur {a} hoch.': 'Too high – the wall is only {a} high.',
+'Passt nicht in diese Wand (zu breit oder zu nah am Rand).': 'Doesn’t fit in this wall (too wide or too close to the edge).',
+'Überschneidet sich mit „{a}“.': 'Overlaps “{a:t}”.',
+// Räume zeichnen
+'„{a}“ hätte weniger als 3 Ecken.': '“{a:t}” would have fewer than 3 corners.',
+'Die Wände von „{a}“ würden sich kreuzen.': 'The walls of “{a:t}” would cross.',
+'„{a}“ wäre zu klein.': '“{a:t}” would be too small.',
+'„{a}“ würde „{b}“ überlappen.': '“{a:t}” would overlap “{b:t}”.',
+'Die Wände dürfen sich nicht kreuzen.': 'Walls can’t cross each other.',
+'Der Raum ist zu klein.': 'The room is too small.',
+'Der neue Raum überlappt „{a}“.': 'The new room overlaps “{a:t}”.',
+'Ein Raum braucht mindestens 3 Ecken.': 'A room needs at least 3 corners.',
+'Setze mindestens 2 Punkte.': 'Place at least 2 points.',
+'Setze mindestens 3 Punkte.': 'Place at least 3 points.',
+'„{a}“ angelegt – gib ihm rechts einen Namen.': '“{a:t}” created – give it a name on the right.',
+'„{a}“ gelöscht (rückgängig mit dem Pfeil oben).': '“{a:t}” deleted (undo with the arrow at the top).',
+'{a} löschen': 'Delete {a:lc}',
+'„{a}“ löschen': 'Delete “{a:t}”',
+'Treppenloch': 'Stairwell opening',
+'Treppe ragt aus dem Raum': 'Stairs stick out of the room',
+// Balkon
+'Der Balkon würde in „{a}“ hineinragen – er gehört außen an die Wand.': 'The balcony would stick into “{a:t}” – it belongs on the outside of the wall.',
+'Hier liegt der Balkon unter der Dachschräge: Die Wand ist nur so hoch wie der Kniestock, eine Balkontür passt nicht hinein und das Dach ragt übers Geländer.': 'This balcony sits under the sloped roof: the wall is only as high as the knee wall, a balcony door won’t fit and the roof overhangs the railing.',
+'Dreh das Dach (im Balkon-Menü) oder setz ihn an die Giebelseite.': 'Rotate the roof (in the balcony menu) or move it to the gable end.',
+'Setz ihn an die Giebelseite.': 'Move it to the gable end.',
+'Balkon angelegt – er berührt noch keine Wand. Schieb ihn an eine Außenwand.': 'Balcony added – it isn’t touching a wall yet. Push it against an exterior wall.',
+'Balkon angelegt. Setz in der 3D-Ansicht eine Tür in die Wand, um hinauszugehen.': 'Balcony added. Put a door in the wall in the 3D view to step outside.',
+'Balkon gelöscht.': 'Balcony deleted.',
+'Balkon': 'Balcony',
+'Fläche': 'Area',
+'Ziehen zum Verschieben, Ecken ziehen für die Größe. Das Geländer sitzt an allen Seiten, die nicht an einer Wand liegen.': 'Drag to move, drag the corners to resize. The railing runs along every side that isn’t against a wall.',
+'Balkon löschen': 'Delete balcony',
+'Geländer': 'Railing',
+'Breite (m)': 'Width (m)',
+'Tiefe (m)': 'Depth (m)',
+'Drehung (°)': 'Rotation (°)',
+'Dreh das Dach, dann steht der Balkon an der Giebelseite.': 'Rotate the roof and the balcony will be on the gable end.',
+'Setz ihn an die Giebelseite des Hauses.': 'Move it to the gable end of the house.',
+'Dach drehen': 'Rotate roof',
+'Dach gedreht – der Balkon steht jetzt an der Giebelseite.': 'Roof rotated – the balcony is now on the gable end.',
+'Das würde „{a}“ überlappen.': 'That would overlap “{a:t}”.',
+// Grundstück und Garten
+'Gebäude {n}': 'Building {n}',
+'Grundstück & Garten: Gebäude verschieben, Grenze formen, Wege und Beete zeichnen.': 'Plot & garden: move buildings, shape the boundary, draw paths and beds.',
+'Zugangsweg zum Haus': 'Path to the house',
+'Aus': 'Off',
+'Seiten wie im Grundriss. Zeichnest du selbst einen Weg, ersetzt er diesen.': 'Sides as in the floor plan. If you draw your own path, it replaces this one.',
+'Position entlang der Hauswand': 'Position along the house wall',
+'{a} gelöscht.': '{a:t} deleted.',
+'Leitung gelöscht.': 'Line deleted.',
+'Eine Leitung braucht mindestens 2 Punkte.': 'A line needs at least 2 points.',
+'Garten': 'Garden',
+'Elemente': 'Elements',
+'Noch nichts angelegt. Zeichne links Wege, Beete, eine Terrasse oder ein Gartenhaus, oder setze Bäume.': 'Nothing here yet. Draw paths, beds, a terrace or a garden shed on the left, or plant trees.',
+'Grundstück {a} · {b} × {c}': 'Plot {a} · {b} × {c}',
+'Das Haus ragt über die Grundstücksgrenze.': 'The house extends beyond the plot boundary.',
+'Gebäude': 'Building',
+'Grundfläche': 'Footprint',
+'Außenmaße': 'Outer dimensions',
+'Ziehen zum Verschieben – alle Ebenen, Türen, Fenster, Möbel und Leitungen gehen mit. Die Grundstücksgrenze bleibt, wo sie ist.': 'Drag to move – all levels, doors, windows, furniture and lines move with it. The plot boundary stays where it is.',
+'Abstand links / rechts': 'Margin left / right',
+'Abstand oben / unten': 'Margin top / bottom',
+'Rechteck ums Haus, Abstand': 'Rectangle around the house, margin',
+'Anwenden': 'Apply',
+'Büsche entlang der Grenze': 'Shrubs along the boundary',
+'Ecken ziehen zum Verformen. Doppelklick auf eine Kante fügt eine Ecke ein, auf eine Ecke löscht sie.': 'Drag the corners to reshape. Double-click an edge to add a corner, a corner to delete it.',
+'Breite und Tiefe zwischen 4 und 300 m.': 'Width and depth between 4 and 300 m.',
+'Abstand zwischen 1 und 60 m.': 'Margin between 1 and 60 m.',
+'Länge': 'Length',
+'Höhe (m)': 'Height (m)',
+'Größe (Faktor)': 'Size (factor)',
+'Wandhöhe (m)': 'Wall height (m)',
+'Dachform': 'Roof shape',
+'Dachdeckung': 'Roofing',
+'Vordach über der Tür': 'Canopy over the door',
+'Keine': 'None',
+'Duplizieren': 'Duplicate',
+'Löschen': 'Delete',
+'Bepflanzung': 'Planting',
+'Fassade': 'Facade',
+'Material': 'Material',
+'Breite des Wegs (m)': 'Path width (m)',
+'Ziehen zum Verschieben, Ecken ziehen zum Ändern der Größe. „Vorne“ ist bei Drehung 0° die untere Seite im Plan. In 3D siehst du es im Garten.': 'Drag to move, drag the corners to resize. At 0° rotation, “Front” is the bottom side in the plan. You’ll see it in the garden in 3D.',
+'Punkte ziehen zum Verlegen. Doppelklick auf den Weg fügt einen Punkt ein, auf einen Punkt löscht ihn.': 'Drag the points to reroute. Double-click the path to add a point, a point to delete it.',
+'Ziehen zum Verschieben, Ecken ziehen zum Ändern der Größe.': 'Drag to move, drag the corners to resize.',
+'Ziehen zum Verschieben.': 'Drag to move.',
+'Gang zum Keller': 'Tunnel to the basement',
+'Innen einrichten': 'Furnish inside',
+'So lässt sich der Kellergang nicht führen – Änderung zurückgenommen.': 'The basement tunnel can’t run like that – change undone.',
+'Leitung': 'Line',
+'Höhe über Boden (m)': 'Height above floor (m)',
+'Punkte ziehen zum Verlegen – sie rasten auf der Wandmitte ein. Doppelklick auf einen Punkt löscht ihn.': 'Drag the points to reroute – they snap to the middle of the wall. Double-click a point to delete it.',
+'Leitung löschen': 'Delete line',
+'Höhe zwischen 0 und {a}.': 'Height between 0 and {a}.',
+// Werkzeug-Hinweise
+'Raum anklicken = auswählen, ziehen = verschieben, Ecke ziehen = verformen. Mehr: Alt zieht Nachbarräume mit. Knapp außerhalb einer Ecke ziehen = drehen (15°-Schritte, Umschalt = stufenlos; am Handy Raum halten und mit zweitem Finger drehen). Doppelklick auf eine Kante fügt eine Ecke ein, auf eine Ecke löscht sie.': 'Click a room = select, drag = move, drag a corner = reshape. More: Alt drags neighbouring rooms along. Drag just outside a corner = rotate (15° steps, Shift = free; on a phone hold the room and rotate with a second finger). Double-click an edge to add a corner, a corner to delete it.',
+'Ziehe ein Rechteck auf, um einen Raum anzulegen.': 'Drag out a rectangle to create a room.',
+'Setze Punkt für Punkt die Ecken. Auf den ersten Punkt klicken oder „Raum fertig“ schließt den Raum. Umschalt-Taste = gerade Linien.': 'Place the corners point by point. Click the first point or “Finish room” to close the room. Shift = straight lines.',
+'Balkon als Rechteck außen an eine Außenwand ziehen (oder antippen für 3 × 1,5 m). Das Geländer kommt automatisch an die freien Seiten. Für den Zugang eine Tür in die Wand setzen.': 'Drag a balcony as a rectangle against the outside of an exterior wall (or tap for 3 × 1.5 m). The railing goes on the free sides automatically. Add a door in the wall to get out there.',
+'Leitung Punkt für Punkt in die Wände legen – Punkte rasten auf der Wandmitte ein. Oben die Art wählen (Strom, Wasser, Heizung). Doppelklick oder Eingabetaste beendet.': 'Lay a line through the walls point by point – points snap to the middle of the wall. Pick the type at the top (power, water, heating). Double-click or Enter finishes.',
+'Weg Punkt für Punkt zeichnen. Doppelklick oder „Weg fertig“ beendet. Umschalt-Taste = gerade Linien.': 'Draw a path point by point. Double-click or “Finish path” finishes. Shift = straight lines.',
+'Hochbeet als Rechteck aufziehen (oder antippen für 2 × 1 m).': 'Drag out a raised bed as a rectangle (or tap for 2 × 1 m).',
+'Beet als Rechteck aufziehen (oder antippen).': 'Drag out a bed as a rectangle (or tap).',
+'Terrasse als Rechteck aufziehen (oder antippen).': 'Drag out a terrace as a rectangle (or tap).',
+'Teich als Rechteck aufziehen (oder antippen).': 'Drag out a pond as a rectangle (or tap).',
+'Gartenhaus als Rechteck aufziehen (oder antippen für 3 × 2,5 m). Rechts dann Fassade, Dach, Tür und Fenster gestalten.': 'Drag out a garden shed as a rectangle (or tap for 3 × 2.5 m). Then style the facade, roof, door and windows on the right.',
+'Antippen, um einen Baum zu pflanzen.': 'Tap to plant a tree.',
+'Antippen, um einen Strauch zu setzen.': 'Tap to plant a shrub.',
+'Gebäude ziehen = verschieben, knapp außerhalb einer Ecke ziehen = drehen (Handy: halten + zweiter Finger). Grenze: Ecken ziehen, Doppelklick auf eine Kante = neue Ecke. Gartenelemente antippen zum Bearbeiten, ziehen zum Verschieben.': 'Drag a building = move, drag just outside a corner = rotate (phone: hold + second finger). Boundary: drag the corners, double-click an edge = new corner. Tap garden elements to edit them, drag to move.',
+'Rechteck': 'Rectangle',
+'Vieleck': 'Polygon',
+'Vieleck-Raum': 'Polygon room',
+'{a} ({k})': '{a:t} ({k})',
+'Wählen': 'Select',
+'Zeichnen': 'Draw',
+'Optionen': 'Options',
+'Plan': 'Plan',
+'Bearbeiten': 'Edit',
+'{a} · {b}': '{a:t} · {b:t}',
+' · x {x} · y {y}': ' · x {x} · y {y}',
+'· 2 Finger = zoomen': '· 2 fingers = zoom',
+'· Mausrad = Zoom · Leertaste + Ziehen = Verschieben': '· Mouse wheel = zoom · Space + drag = pan',
+'Die Grundstücksgrenze darf sich nicht kreuzen.': 'The plot boundary can’t cross itself.',
+'Dorthin lässt sich der Kellergang nicht führen – das Gartenhaus bleibt, wo es war.': 'The basement tunnel can’t run there – the garden shed stays where it was.',
+'Raum zu klein – mindestens 0,5 m × 0,5 m.': 'Room too small – at least 0.5 m × 0.5 m.',
+'Halte gedrückt und ziehe, um ein Rechteck aufzuziehen.': 'Press and drag to draw a rectangle.',
+'Dann würde sich die Grenze kreuzen.': 'The boundary would then cross itself.',
+'Punkt gelöscht.': 'Point deleted.',
+'Neuer Punkt – jetzt kannst du ihn ziehen.': 'New point – you can drag it now.',
+'Ein Weg': 'A path',
+'Ein Grundstück': 'A plot',
+'Eine Leitung': 'A line',
+'{a} braucht mindestens {n} Punkte.': '{a:t} needs at least {n} points.',
+'Ecke gelöscht.': 'Corner deleted.',
+'Neue Ecke eingefügt – jetzt kannst du sie ziehen.': 'New corner added – you can drag it now.',
+'Mit dem Finger ein Rechteck aufziehen.': 'Drag out a rectangle with your finger.',
+'Ecken antippen. Ersten Punkt antippen oder „Raum fertig“.': 'Tap the corners. Tap the first point or “Finish room”.',
+'Punkte an den Wänden antippen, dann „Leitung fertig“.': 'Tap points on the walls, then “Finish line”.',
+'Wegpunkte antippen, dann „Weg fertig“.': 'Tap the path points, then “Finish path”.',
+// Ebenen
+'Ziehen, um die Reihenfolge zu ändern': 'Drag to change the order',
+'Ziehen, um die Reihenfolge zu ändern (Keller bleiben unter der Erde)': 'Drag to change the order (basements stay below ground)',
+'Reihenfolge ändern': 'Change order',
+'Keller bleiben unter dem Erdgeschoss. Unter „Art“ zum normalen Stockwerk machen, dann lässt sich die Ebene nach oben ziehen.': 'Basements stay below the ground floor. Make it a regular storey under “Type”, then the level can be dragged up.',
+'Einzige Ebene über der Erde': 'Only level above ground',
+'{n} Raum': '{n} room',
+'{n} Räume': '{n} rooms',
+'Keller – der Boden liegt {a} unter dem Gelände.{b}': 'Basement – the floor is {a} below ground.{b:t}',
+'Mit einer Treppe kommst du ins Erdgeschoss.': 'A staircase takes you up to the ground floor.',
+'Zum normalen Stockwerk kann nur der oberste Keller werden.': 'Only the top basement can become a regular storey.',
+'Unterste Ebene über der Erde – du kannst sie unter „Art“ zum Keller machen.': 'Lowest level above ground – you can make it a basement under “Type”.',
+'Auf diese Ebene kommt das Dach ({a}). Form und Deckung stellst du in der 3D-Ansicht unter „Haus & Umgebung“ ein.': 'The roof goes on this level ({a:lc}). Set its shape and covering in the 3D view under “House & surroundings”.',
+'Oben drauf sitzt ein Dachspeicher (Spitzboden). Einstellen kannst du ihn in der 3D-Ansicht unter „Haus & Umgebung“.': 'There’s a loft (attic space) on top. You can adjust it in the 3D view under “House & surroundings”.',
+'Wähle „Dachgeschoss“ – oder setze in der 3D-Ansicht unter „Haus & Umgebung“ einen Dachspeicher obendrauf.': 'Choose “Attic storey” – or add a loft on top in the 3D view under “House & surroundings”.',
+'Dachgeschoss geht nur ganz oben, Keller nur direkt über den anderen Kellern bzw. ganz unten – zieh die Ebene in der Liste dorthin.': 'An attic storey only works at the very top, a basement only directly above the other basements or at the very bottom – drag the level there in the list.',
+'Ganzes Haus': 'Whole house',
+'Alle Ebenen mit Dach von außen ansehen': 'View all levels with the roof from outside',
+'{a} (Dachgeschoss)': '{a:t} (attic storey)',
+'{a} (Keller, unter der Erde)': '{a:t} (basement, below ground)',
+'{a} – ziehen, um die Reihenfolge zu ändern': '{a:t} – drag to change the order',
+'{a} (Dachgeschoss) – ziehen, um die Reihenfolge zu ändern': '{a:t} (attic storey) – drag to change the order',
+'{a} (Keller, unter der Erde) – ziehen, um die Reihenfolge zu ändern': '{a:t} (basement, below ground) – drag to change the order',
+'+ Ebene': '+ Level',
+'Grundstück & Garten gestalten': 'Design plot & garden',
+'„{a}“ angelegt – Grundriss von „{b}“ übernommen. Für den Weg nach oben eine Treppe aus dem Möbel-Katalog setzen.': '“{a:t}” created – floor plan copied from “{b:t}”. Add a staircase from the furniture catalog to get upstairs.',
+'„{a}“ angelegt – zeichne die Räume. Für den Weg nach oben eine Treppe aus dem Möbel-Katalog setzen.': '“{a:t}” created – draw the rooms. Add a staircase from the furniture catalog to get upstairs.',
+'ganz oben': 'at the very top',
+'ganz unten': 'at the very bottom',
+'über „{a}“': 'above “{a:t}”',
+'„{a}“ liegt jetzt {b}. Namen passt du bei Bedarf unter „Name“ an.': '“{a:t}” is now {b:t}. Adjust the name under “Name” if needed.',
+'„{a}“ liegt jetzt {b}. Das Dach sitzt jetzt auf der obersten Ebene. Namen passt du bei Bedarf unter „Name“ an.': '“{a:t}” is now {b:t}. The roof now sits on the top level. Adjust the name under “Name” if needed.',
+'„{a}“ angelegt – Grundriss übernommen, passe ihn an.{b}': '“{a:t}” created – floor plan copied, adjust it.{b:t}',
+'„{a}“ angelegt – Treppenhaus übernommen, die Ebene darunter siehst du durchscheinend. Zeichne die Räume.{b}': '“{a:t}” created – stairwell carried over, the level below shows through. Draw the rooms.{b:t}',
+'„{a}“ angelegt – zeichne die Räume, die Ebene darunter dient als Vorlage.{b}': '“{a:t}” created – draw the rooms, using the level below as a guide.{b:t}',
+'Das Dach ist mit nach oben gewandert.': 'The roof moved up with it.',
+'Das ist die einzige Ebene über der Erde – lösche zuerst den Keller.': 'This is the only level above ground – delete the basement first.',
+'Ebene „{a}“ mit allen Räumen, Türen und Möbeln löschen? (Rückgängig ist möglich)': 'Delete level “{a:t}” with all its rooms, doors and furniture? (You can undo this)',
+'„{a}“ gelöscht.': '“{a:t}” deleted.',
+// Raumliste
+'Noch keine Räume auf „{a}“. Lade links eine Vorlage oder zeichne mit „Rechteck“ bzw. „Vieleck“.': 'No rooms on “{a:t}” yet. Load a template on the left or draw with “Rectangle” or “Polygon”.',
+'{n} Räume · gesamt {a}': '{n} rooms · {a} total',
+'{n} Räume · gesamt {a} · Wohnfläche {b}': '{n} rooms · {a} total · {b} living space',
+'Ausgewählter Raum': 'Selected room',
+'Kein Raum ausgewählt. Klicke einen Raum an, um ihn zu benennen oder zu löschen.': 'No room selected. Click a room to rename or delete it.',
+'Umfang': 'Perimeter',
+'Ecken': 'Corners',
+'Raum löschen': 'Delete room',
+'Wohnfläche (Dachschräge)': 'Living space (sloped roof)',
+'alle': 'all',
+'Leitungen': 'Lines',
+'{a} · {b} m': '{a:t} · {b} m',
+// 3D
+'Diese Wand ist zu kurz dafür.': 'This wall is too short for that.',
+'Tippe bzw. klicke direkt auf eine Wand.': 'Tap or click right on a wall.',
+'{a} eingebaut – zum Verschieben anklicken und ziehen.': '{a:t} added – click and drag to move it.',
+'Lass die Tür bzw. das Fenster über einer Wand los.': 'Drop the door or window over a wall.',
+'Auf dieser Ebene gibt es noch keine Räume.': 'There are no rooms on this level yet.',
+'{a} in „{b}“ gestellt – zum Verschieben ziehen.': '{a:t} placed in “{b:t}” – drag to move it.',
+'„{a}“ entfernt.': '“{a:t}” removed.',
+'Möbel darin': 'Furniture inside',
+'Hineingehen': 'Step inside',
+'Boden innen': 'Floor inside',
+'Fassade, Dach, Tür, Größe …': 'Facade, roof, door, size …',
+'Möbel aus dem Reiter „Möbel“ kommen jetzt ins Gartenhaus. Danach an die richtige Stelle ziehen.': 'Furniture from the “Furniture” tab now goes into the garden shed. Then drag it into place.',
+'„Einrichten“ nimmt das Dach ab, damit du hineinsiehst.': '“Furnish” lifts off the roof so you can see inside.',
+'noch keine': 'none yet',
+'Möbel hinzufügen': 'Add furniture',
+'Einrichten': 'Furnish',
+'Darunter liegt „{a}“. Gang und Räume bearbeitest du auf der Ebene „{b}“.': 'Below it is “{a:t}”. Edit the tunnel and rooms on the level “{b:t}”.',
+'Darunter liegt „{a}“ – eine Treppe führt hinunter. Gang und Räume bearbeitest du auf der Ebene „{b}“.': 'Below it is “{a:t}” – a staircase leads down. Edit the tunnel and rooms on the level “{b:t}”.',
+'Keller ansehen': 'View basement',
+'Legt einen Kellerraum unter dem Gartenhaus an, mit Treppe und einem unterirdischen Gang zum Hauskeller.': 'Adds a basement room under the garden shed, with stairs and an underground tunnel to the house basement.',
+'Gang zum Keller anlegen': 'Build tunnel to the basement',
+'Kellertür': 'Basement door',
+'Zeichne zuerst das Haus.': 'Draw the house first.',
+'Dieses Gartenhaus hat schon einen Keller.': 'This garden shed already has a basement.',
+'Das Gartenhaus ist zu klein für einen Keller (mindestens 1,8 × 1,8 m).': 'The garden shed is too small for a basement (at least 1.8 × 1.8 m).',
+'Ich finde keinen geraden Weg vom Hauskeller zum Gartenhaus. Verschiebe das Gartenhaus etwas oder zeichne den Gang selbst auf der Kellerebene.': 'I can’t find a straight route from the house basement to the garden shed. Move the shed a little or draw the tunnel yourself on the basement level.',
+'Gang': 'Tunnel',
+'Kellertreppe': 'Basement stairs',
+'Gang angelegt ({a}), mit Kellerraum unter „{b}“. Türen, Möbel und Form wie gewohnt anpassen.': 'Tunnel built ({a}), with a basement room under “{b:t}”. Adjust doors, furniture and shape as usual.',
+'Gang angelegt ({a}), mit Kellerraum unter „{b}“ und Treppe nach oben. Türen, Möbel und Form wie gewohnt anpassen.': 'Tunnel built ({a}), with a basement room under “{b:t}” and stairs up. Adjust doors, furniture and shape as usual.',
+'Für eine Treppe ist das Gartenhaus zu kurz – ab etwa 2,7 m Länge passt eine hinein.': 'The garden shed is too short for stairs – they fit from about 2.7 m length.',
+'Auf dieser Ebene gibt es keine Räume.': 'There are no rooms on this level.',
+'Du stehst in „{a}“.': 'You’re in “{a:t}”.',
+'Du bist jetzt im „{a}“.': 'You’re now on “{a:t}”.',
+'Links ziehen = laufen · rechts = umsehen': 'Drag left = walk · right = look around',
+'Klicken = Maus fangen · W A S D = laufen · Leertaste = springen · Umschalt = langsam · Esc = beenden': 'Click = capture mouse · W A S D = walk · Space = jump · Shift = slow · Esc = exit',
+'W A S D = laufen · Maus = umsehen · Leertaste = springen · Umschalt = langsam · Esc = Maus freigeben': 'W A S D = walk · Mouse = look around · Space = jump · Shift = slow · Esc = release mouse',
+'Tippen = wählen · Ziehen = schieben · 2 Finger = zoomen': 'Tap = select · Drag = move · 2 fingers = zoom',
+'Klick = auswählen · Türen & Möbel ziehen = verschieben · Linke Maus = drehen · Rechte = schieben': 'Click = select · Drag doors & furniture = move · Left mouse = rotate · Right = pan',
+'Auf eine Wand tippen/klicken, um eine Tür einzubauen.': 'Tap/click a wall to add a door.',
+'Auf eine Wand tippen/klicken, um ein Fenster einzubauen.': 'Tap/click a wall to add a window.',
+'Wähle ein Möbelstück aus der Liste.': 'Pick a piece of furniture from the list.',
+'Nicht platziert ({n})': 'Not placed ({n})',
+'Diese Türen/Fenster passen gerade nicht in ihre Wand. Sie erscheinen wieder, sobald es dort passt.': 'These doors/windows don’t fit in their wall right now. They’ll reappear as soon as they fit.',
+'Eigenschaften': 'Properties',
+'Tippe': 'Tap',
+'Klicke': 'Click',
+'{v} auf eine <b>Wand</b>, einen <b>Boden</b>, eine <b>Tür</b>, ein <b>Fenster</b> oder ein <b>Möbelstück</b>. Türen, Fenster und Möbel kannst du direkt mit der Maus bzw. dem Finger verschieben.': '{v:t} a <b>wall</b>, a <b>floor</b>, a <b>door</b>, a <b>window</b> or a <b>piece of furniture</b>. You can move doors, windows and furniture directly by dragging them.',
+'Alle': 'All',
+'hinzufügen': 'add',
+'Antippen stellt das Möbelstück in den gewählten Raum (oder den Raum in der Bildmitte). Danach einfach an die richtige Stelle ziehen.': 'Tap to put the piece in the selected room (or the room in the middle of the view). Then just drag it into place.',
+'Suchen, z. B. Sofa': 'Search, e.g. sofa',
+'Nichts gefunden.': 'Nothing found.',
+'Zeigen': 'Show',
+'Tageszeit': 'Time of day',
+'Fassade (alle Außenwände)': 'Facade (all exterior walls)',
+'Dach': 'Roof',
+'Haus auf dem Grundstück verschieben': 'Move house on the plot',
+'Lage': 'Setting',
+'Büsche entlang der Grundstücksgrenze': 'Shrubs along the plot boundary',
+'Durchscheinend': 'See-through',
+'Normal': 'Normal',
+'Ebenen darunter': 'Levels below',
+'Tag': 'Day',
+'Nacht': 'Night',
+'Raumhöhe „{a}“': 'Ceiling height “{a:t}”',
+'Sitzt auf „{a}“ (Dachgeschoss)': 'Sits on “{a:t}” (attic storey)',
+'Dachspeicher über „{a}“ (ungenutzter Spitzboden)': 'Loft above “{a:t}” (unused attic space)',
+'Dach entfernen': 'Remove roof',
+'Neigung (wie spitz)': 'Pitch (how steep)',
+'Kniestock (hier beginnt die Schräge)': 'Knee wall (where the slope starts)',
+'Dachüberstand': 'Roof overhang',
+'Raumhöhe im Dachgeschoss (Decke)': 'Attic storey ceiling height',
+'First drehen': 'Rotate ridge',
+'Hohe Seite wechseln': 'Switch high side',
+'Noch kein Dach. Wähle, ob die oberste Ebene ein bewohntes Dachgeschoss wird – oder ob nur ein Dachspeicher (Spitzboden) obendrauf kommt.': 'No roof yet. Choose whether the top level becomes a habitable attic storey – or just gets a loft (attic space) on top.',
+'„{a}“ wird Dachgeschoss': '“{a:t}” becomes attic storey',
+'Dachspeicher obendrauf': 'Loft on top',
+'Die oberste Ebene hat noch keine Räume.': 'The top level has no rooms yet.',
+'Dorf mit Garten': 'Village with garden',
+'Großstadt': 'City',
+'{a} · eigene Grenze': '{a} · custom boundary',
+'Grundstück & Garten bearbeiten': 'Edit plot & garden',
+'Gartengröße (Abstand zur Grenze)': 'Garden size (distance to boundary)',
+'Gestalten': 'Design',
+'Weiteres Gartenhaus': 'Another garden shed',
+'Gartenhaus hinzufügen': 'Add garden shed',
+'{a} · {b} × {c}': '{a:t} · {b} × {c}',
+'Fassade für alle Außenwände geändert.': 'Facade changed for all exterior walls.',
+'Höchste Stelle': 'Highest point',
+'First': 'Ridge',
+'First {b} über dem Speicherboden': 'Ridge {b} above the loft floor',
+'Höchste Stelle {b} über dem Speicherboden': 'Highest point {b} above the loft floor',
+'Stauraum': 'Storage',
+'mit mind. 1 m Höhe · davon {a} begehbar (ab 1,80 m)': 'at least 1 m high · {a} of it walkable (from 1.80 m)',
+'von {a}': 'of {a}',
+'First {b} über dem Boden · 2 m Stehhöhe ab {c} hinter der Außenwand': 'Ridge {b} above the floor · 2 m headroom from {c} behind the exterior wall',
+'Höchste Stelle {b} über dem Boden · 2 m Stehhöhe ab {c} hinter der Außenwand': 'Highest point {b} above the floor · 2 m headroom from {c} behind the exterior wall',
+'Wohnfläche': 'Living space',
+'von {a} Grundfläche (unter 1 m zählt nicht, 1–2 m zur Hälfte)': 'of {a} floor area (under 1 m doesn’t count, 1–2 m counts half)',
+'Haus antippen und ziehen zum Verschieben.': 'Tap and drag the house to move it.',
+'Haus ziehen zum Verschieben – alles geht mit.': 'Drag the house to move it – everything comes along.',
+'Auf dem Grundstück ist kein Platz frei. Vergrößere das Grundstück oder zeichne das Gartenhaus selbst.': 'There’s no free space on the plot. Enlarge the plot or draw the garden shed yourself.',
+'Gartenhaus steht im Garten. Unter „Gestalten“ Dach, Fassade, Tür und Fenster wählen.': 'The garden shed is in the garden. Choose roof, facade, door and windows under “Design”.',
+'Dach entfernt.': 'Roof removed.',
+'Dachspeicher auf „{a}“ gesetzt – Form, Neigung und Deckung stellst du hier ein.': 'Loft added on “{a:t}” – set its shape, pitch and covering here.',
+'Dach auf „{a}“ gesetzt – du siehst das ganze Haus.': 'Roof added on “{a:t}” – you’re seeing the whole house.',
+'Form, Neigung, Überstand …': 'Shape, pitch, overhang …',
+'Auf Ebene': 'On level',
+'Dachspeicher über': 'Loft above',
+'Neigung': 'Pitch',
+'Deckung & Farbe': 'Covering & colour',
+'(vom Raum)': '(from the room)',
+'(alle Außenseiten dieser Ebene)': '(all exterior sides of this level)',
+'(Fassade)': '(facade)',
+'(Standard)': '(default)',
+'Welche Seite bearbeiten?': 'Which side to edit?',
+'Oberfläche dieser Seite {a}': 'Surface of this side {a:t}',
+'Oberfläche dieser Seite': 'Surface of this side',
+'Zurücksetzen': 'Reset',
+'Auf alle Wände von „{a}“': 'To all walls of “{a:t}”',
+'Auf alle Außenseiten': 'To all exterior sides',
+'Türen & Fenster in dieser Wand': 'Doors & windows in this wall',
+'In Durchgang umwandeln': 'Turn into opening',
+'Wand herausnehmen': 'Remove wall',
+'Durchgang: offen mit Rahmen, Form (eckig, rund, schräg …) und Höhe einstellbar. Herausnehmen: ganz offen, ohne Wand.': 'Opening: open with a frame, adjustable shape (square, round, angled …) and height. Remove: fully open, no wall.',
+'Die Wand ist zu kurz für einen Durchgang.': 'The wall is too short for an opening.',
+'Durchgang angelegt – Form, Rahmen und Höhe rechts einstellen.': 'Opening added – set shape, frame and height on the right.',
+'Wand herausgenommen. Wieder einsetzen: Boden des Raums antippen → „Wände zu Nachbarräumen“.': 'Wall removed. To put it back: tap the room’s floor → “Walls to neighbouring rooms”.',
+'Alle Wände von „{a}“ geändert.': 'All walls of “{a:t}” changed.',
+'Alle Außenseiten geändert.': 'All exterior sides changed.',
+'Keine. Wähle das Werkzeug „Tür“ oder „Fenster“.': 'None. Pick the “Door” or “Window” tool.',
+'Durchgang ({a})': 'Opening ({a:lc})',
+'{a} · {b} cm': '{a:t} · {b} cm',
+'Standard verwenden': 'Use default',
+'Alle Wände in diesem Raum {a}': 'All walls in this room {a:t}',
+'Alle Wände in diesem Raum': 'All walls in this room',
+'Auf alle Wände anwenden': 'Apply to all walls',
+'Türen': 'Doors',
+'Türbreite': 'Door width',
+'Breit': 'Wide',
+'Raumhoch': 'Floor to ceiling',
+'Zimmertür': 'Interior door',
+'Haustür': 'Front door',
+'Ladentür (Glas)': 'Shop door (glass)',
+'Bodentief': 'Floor-length',
+'Schaufenster': 'Shop window',
+'Form': 'Shape',
+'Rahmen': 'Frame',
+'Bogenhöhe (cm)': 'Arch height (cm)',
+'Schräge, Breite (cm)': 'Chamfer width (cm)',
+'Winkel (°)': 'Angle (°)',
+'Fensterart': 'Window type',
+'Sonnenschutz': 'Sun protection',
+'Zugezogen': 'Drawn',
+'Geschlossen': 'Closed',
+'Ladentür': 'Shop door',
+'Breite (cm)': 'Width (cm)',
+'Höhe (cm)': 'Height (cm)',
+'Brüstung (cm)': 'Sill (cm)',
+'Position (cm)': 'Position (cm)',
+'Position = Mitte, gemessen vom Wandanfang (Wand {a}). Oder einfach in der Ansicht ziehen.': 'Position = centre, measured from the start of the wall (wall {a}). Or just drag it in the view.',
+'Favoriten': 'Favourites',
+'(in diesem Browser)': '(in this browser)',
+'Übernehmen': 'Apply',
+'Favorit löschen': 'Delete favourite',
+'Favorit {a} löschen': 'Delete favourite {a}',
+'☆ Als Favorit speichern': '☆ Save as favourite',
+'Neue Fenster auf „{a}“ werden so eingebaut.': 'New windows on “{a:t}” will be built like this.',
+'Neue Türen auf „{a}“ werden so eingebaut.': 'New doors on “{a:t}” will be built like this.',
+'Sobald du etwas änderst, werden neue Fenster auf „{a}“ so eingebaut.': 'As soon as you change something, new windows on “{a:t}” will be built like this.',
+'Sobald du etwas änderst, werden neue Türen auf „{a}“ so eingebaut.': 'As soon as you change something, new doors on “{a:t}” will be built like this.',
+'Standard zurücksetzen': 'Reset default',
+'Öffnet in': 'Opens into',
+'Öffnungsseite wechseln': 'Switch opening side',
+'Anschlag wechseln': 'Switch hinge side',
+'Tür offen': 'Door open',
+'Zur Wand': 'To the wall',
+'{a} entfernen': 'Remove {a:lc}',
+'Farbe': 'Colour',
+'{a} übernommen.': '{a:t} applied.',
+'Favorit „{a}“ übernommen.': 'Favourite “{a:t}” applied.',
+'Favorit „{a}“ gelöscht.': 'Favourite “{a:t}” deleted.',
+'Schon als Favorit „{a}“ gespeichert.': 'Already saved as favourite “{a:t}”.',
+'Der Browser lässt hier nichts speichern.': 'The browser doesn’t allow saving here.',
+'Als Favorit „{a}“ gespeichert.': 'Saved as favourite “{a:t}”.',
+'Neue Fenster bekommen wieder die üblichen Maße.': 'New windows get the usual dimensions again.',
+'Neue Türen bekommen wieder die üblichen Maße.': 'New doors get the usual dimensions again.',
+'Maße (cm)': 'Dimensions (cm)',
+'Drehung': 'Rotation',
+'Zum Verschieben das Möbelstück in der Ansicht ziehen. Taste R dreht um 90°.': 'Drag the piece in the view to move it. The R key rotates it by 90°.',
+'Entfernen': 'Remove',
+'Breite': 'Width',
+'Lauflänge': 'Run length',
+'Tiefe': 'Depth',
+'Höhe': 'Height',
+'Katalogmaß': 'Catalog size',
+'Ähnliches finden': 'Find similar',
+'Es gibt noch keine Ebene darüber – lege mit „+ Ebene“ eine an.': 'There’s no level above yet – add one with “+ Level”.',
+'Führt hinauf in „{a}“. Dort ist die Decke geöffnet und mit einem Geländer gesichert.': 'Leads up to “{a:t}”. The ceiling there is opened up and secured with a railing.',
+'Führt hinauf ins Gartenhaus „{a}“. Dort ist der Boden geöffnet.': 'Leads up into the garden shed “{a:t}”. The floor there is opened up.',
+'Die Treppe muss oben vollständig in einem Raum von „{a}“ liegen, sonst gibt es kein Deckenloch.': 'The top of the stairs must lie fully inside a room of “{a:t}”, otherwise there’s no opening in the ceiling.',
+'Oben ist die Dachschräge nur {a} hoch – dort stößt man sich den Kopf. Dreh die Treppe so, dass sie zur Hausmitte hin ankommt, oder erhöhe den Kniestock.': 'At the top the sloped roof is only {a} high – you’d hit your head. Turn the stairs so they arrive towards the middle of the house, or raise the knee wall.',
+'Höhe (bis zur nächsten Ebene)': 'Height (to the next level)',
+'Stufen': 'Steps',
+'Auftritt': 'Tread',
+'Der Pfeil im Grundriss zeigt nach oben. Im Begehen-Modus kannst du hinauflaufen.': 'The arrow in the floor plan points up. In walk mode you can climb them.',
+'{a} Der Pfeil im Grundriss zeigt nach oben. Im Begehen-Modus kannst du hinauflaufen.': '{a:t} The arrow in the floor plan points up. In walk mode you can climb them.',
+'Bequeme Länge ({a})': 'Comfortable length ({a})',
+'Zeichne zuerst mindestens einen Raum.': 'Draw at least one room first.',
+'{n} Tür(en)/Fenster konnten nicht eingebaut werden – siehe Eigenschaften.': '{n} door(s)/window(s) couldn’t be placed – see Properties.',
+'Die Räume, Türen und Möbel von „{a}“ werden durch die Vorlage ersetzt. Fortfahren? (Rückgängig ist möglich)': 'The rooms, doors and furniture of “{a:t}” will be replaced by the template. Continue? (You can undo this)',
+'Vorlage „{a}“ geladen.': 'Template “{a:t}” loaded.',
+'„{a}“ ist jetzt ein Keller – der Boden liegt {b} unter dem Gelände.': '“{a:t}” is now a basement – the floor is {b} below ground.',
+'„{a}“ ist jetzt das Dachgeschoss – in der 3D-Ansicht unter „Ganzes Haus“ siehst du das Dach.': '“{a:t}” is now the attic storey – you’ll see the roof in the 3D view under “Whole house”.',
+'„{a}“ ist jetzt ein normales Stockwerk über der Erde.': '“{a:t}” is now a regular storey above ground.',
+'„{a}“ ist ein normales Stockwerk.': '“{a:t}” is a regular storey.',
+'„{a}“ ist ein normales Stockwerk. Kein Dach mehr.': '“{a:t}” is a regular storey. No more roof.',
+'Kein Dach mehr.': 'No more roof.',
+'Raumhöhe zwischen 2 und 5 m.': 'Ceiling height between 2 and 5 m.',
+'Wandstärke zwischen 5 und 50 cm.': 'Wall thickness between 5 and 50 cm.',
+'Vollbild – zum Beenden Esc gedrückt halten.': 'Full screen – hold Esc to exit.',
+'Vollbild – zum Beenden den Knopf oben rechts drücken.': 'Full screen – press the button at the top right to exit.',
+'Neues, leeres Projekt beginnen? (Rückgängig ist möglich)': 'Start a new, empty project? (You can undo this)',
+'Projekt als Datei gespeichert.': 'Project saved as a file.',
+'„{a}“ geöffnet.': '“{a:t}” opened.',
+'Datei konnte nicht geöffnet werden: {a}': 'Couldn’t open the file: {a:t}',
+'Datei konnte nicht geöffnet werden:': 'Couldn’t open the file:',
+// Kino-Titel
+'OneHumanity Labs · Raumplaner': 'OneHumanity Labs · Raumplaner',
+'{n} Räume · {a} m²': '{n} rooms · {a} m²',
+'{n} Raum · {a} m²': '{n} room · {a} m²',
+'{n} Räume · {a} m² · {f} Ebenen': '{n} rooms · {a} m² · {f} levels',
+'{n} Raum · {a} m² · {f} Ebenen': '{n} room · {a} m² · {f} levels',
+// Lotse
+'Raum zeichnen': 'Draw a room',
+'Grundriss zeichnen oder anpassen': 'Draw or adjust the floor plan',
+'Mit dem Finger ein Rechteck aufziehen – oder einen Raum antippen und Ecken ziehen.': 'Drag out a rectangle with your finger – or tap a room and drag its corners.',
+'Ziehe ein Rechteck auf – oder klicke einen Raum an und ziehe an seinen Ecken.': 'Drag out a rectangle – or click a room and drag its corners.',
+'Ab in 3D': 'Into 3D',
+'Ein Klick: alles in 3D': 'One click: everything in 3D',
+'Möbel aufstellen': 'Place furniture',
+'Ein Möbelstück aufstellen': 'Place a piece of furniture',
+'Durchs Haus gehen': 'Walk through the house',
+'Aufklappen': 'Expand',
+'Einklappen': 'Collapse',
+'Lotsen ausblenden': 'Hide the guide',
+'Ausblenden': 'Hide',
+'Geschafft!': 'All done!',
+'Dein Haus steht. Viel Spaß beim Planen!': 'Your house is up. Have fun planning!',
+'Hilfe & Tastenkürzel': 'Help & shortcuts',
+'Lotse ausgeblendet – du findest ihn im Menü (…) unter „Erste Schritte“.': 'Guide hidden – you’ll find it in the menu (…) under “Getting started”.',
+'Keller {a}': 'Basement {a:t}',
+'{a} (Kopie)': '{a} (copy)',
+'Glatt (nur Farbe)': 'Smooth (colour only)',
+'Holzfassade (senkrecht)': 'Wood cladding (vertical)',
+'Glas (durchsichtig)': 'Glass (transparent)',
+'Blech (Stehfalz)': 'Metal (standing seam)',
+'Kies (Flachdach)': 'Gravel (flat roof)',
+'Warenregal (freistehend)': 'Shop shelving (freestanding)',
+'Wandregal (Laden)': 'Wall shelving (shop)',
+'Deutsch': 'Deutsch',
+'English': 'English'
+} };
+
+var q = null; try { q = new URLSearchParams(location.search).get('lang'); } catch (e) {}
+var L = q === 'de' || q === 'en' ? q : null;
+if (!L) { try { L = localStorage.getItem('rp-lang'); } catch (e) {} }
+if (L !== 'de' && L !== 'en') L = /^de\b/i.test(navigator.language || '') ? 'de' : 'en';
+document.documentElement.lang = L;
+var D = I18N[L] || {};
+var EN = L !== 'de';
+// Muster: Schlüssel mit {platzhalter} → Regex (längere feste Teile zuerst)
+var PAT = [], LC = {};
+for (var k in D) {
+  LC[k.toLowerCase()] = D[k];
+  if (k.indexOf('{') < 0) continue;
+  var names = [], fixed = k.replace(/\{\w+\}/g, '').length;
+  var re = '^' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\\\{(\w+)\\\}/g, function (m, n) { names.push(n); return n.charAt(0) === 'n' ? '(\\d+)' : '([\\s\\S]*?)'; }) + '$';
+  PAT.push([new RegExp(re), names, D[k], fixed]);
+}
+PAT.sort(function (a, b) { return b[3] - a[3]; });
+function fill(s, vars) {
+  return s.replace(/\{(\w+)(?::(t|lc))?\}/g, function (m, n, mod) {
+    if (!vars || !(n in vars)) return m;
+    var v = String(vars[n]);
+    if (mod && EN) { v = tr(v); if (mod === 'lc' && !/^[A-Z]{2}/.test(v)) v = v.charAt(0).toLowerCase() + v.slice(1); }
+    return v;
+  });
+}
+var cache = new Map();
+function core(s) {
+  if (D.hasOwnProperty(s)) return D[s];
+  if (s.length > 1 && s === s.toUpperCase() && LC.hasOwnProperty(s.toLowerCase())) return LC[s.toLowerCase()].toUpperCase();
+  for (var i = 0; i < PAT.length; i++) {
+    var m = PAT[i][0].exec(s); if (!m) continue;
+    var o = {}; PAT[i][1].forEach(function (n, j) { o[n] = m[j + 1]; });
+    return fill(PAT[i][2], o);
+  }
+  if (s.indexOf(', ') > 0) { var ps = s.split(', '), rs = ps.map(core); if (rs.some(function (x) { return x != null; })) return rs.map(function (x, i) { return x == null ? ps[i] : x; }).join(', '); } // Aufzählungen
+  var px = /^([^A-Za-zÄÖÜäöü„]+)([\s\S]+)$/.exec(s); // Zeichen davor (⌂, ▾, +, ←, ☆ …)
+  if (px) { var r = core(px[2]); if (r != null) return px[1] + r; }
+  return null;
+}
+// tr('deutscher Text') bzw. tr('Text mit {a}', { a: wert })
+function tr(s, vars) {
+  if (s == null) return s;
+  s = String(s);
+  if (vars) return fill(EN && D.hasOwnProperty(s) ? D[s] : s, vars);
+  if (!EN || !/[A-Za-zÄÖÜäöüß]{2}/.test(s)) return s;
+  var hit = cache.get(s); if (hit !== undefined) return hit;
+  var m = s.match(/^(\s*)([\s\S]*?)(\s*)$/), c = m[2].replace(/\s+/g, ' '), r = core(c);
+  var out = r == null ? s : m[1] + r + m[3];
+  if (cache.size > 5000) cache.clear();
+  cache.set(s, out);
+  return out;
+}
+window.I18N = I18N; window.LANG = L; window.tr = tr;
+// Zahlen: im Deutschen mit Komma, im Englischen mit Punkt
+window.dec = function (v, n) { var s = (+v).toFixed(n == null ? 2 : n); return EN ? s : s.replace('.', ','); };
+window.setLang = function (l) { try { localStorage.setItem('rp-lang', l); } catch (e) {} };
+if (!EN) return;
+
+// DOM automatisch übersetzen
+var ATTRS = ['title', 'aria-label', 'placeholder'];
+var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, svg: 1 };
+function noTr(el) { return el && el.closest && el.closest('[translate="no"]'); }
+function trText(n) {
+  var p = n.parentNode; if (!p || SKIP[p.nodeName] || noTr(p)) return;
+  var v = n.nodeValue, t = tr(v); if (t !== v) n.nodeValue = t;
+}
+function trAttrs(el) {
+  if (noTr(el)) return;
+  for (var i = 0; i < ATTRS.length; i++) { var v = el.getAttribute(ATTRS[i]); if (v) { var t = tr(v); if (t !== v) el.setAttribute(ATTRS[i], t); } }
+}
+function walk(root) {
+  if (root.nodeType === 3) { trText(root); return; }
+  if (root.nodeType !== 1 || SKIP[root.nodeName]) return;
+  trAttrs(root);
+  var w = document.createTreeWalker(root, 5, null), n;
+  while ((n = w.nextNode())) { if (n.nodeType === 3) trText(n); else if (!SKIP[n.nodeName]) trAttrs(n); }
+}
+var mo = new MutationObserver(function (list) {
+  for (var i = 0; i < list.length; i++) {
+    var r = list[i];
+    if (r.type === 'childList') { for (var j = 0; j < r.addedNodes.length; j++) walk(r.addedNodes[j]); }
+    else if (r.type === 'characterData') trText(r.target);
+    else if (r.type === 'attributes') { var v = r.target.getAttribute(r.attributeName); if (v) { var t = tr(v); if (t !== v && !noTr(r.target)) r.target.setAttribute(r.attributeName, t); } }
+  }
+});
+mo.observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+document.addEventListener('DOMContentLoaded', function () { walk(document.body); });
+// Canvas-Texte (Grundriss, Blaupause, Vorschau)
+var C2 = CanvasRenderingContext2D.prototype, ft = C2.fillText, st = C2.strokeText, mt = C2.measureText;
+C2.fillText = function (s) { arguments[0] = tr(s); return ft.apply(this, arguments); };
+C2.strokeText = function (s) { arguments[0] = tr(s); return st.apply(this, arguments); };
+C2.measureText = function (s) { return mt.call(this, tr(s)); };
+})();
+</script>
 <style>
 :root{
   --bg:#f5f5f7; --card:#ffffff; --fill:#f2f2f7; --fill-2:#e8e8ed; --sep:rgba(0,0,0,.09);
@@ -459,7 +1419,7 @@ html.theme-switch *{transition:none!important}
   </div>
   <div class="si app">
     <svg viewBox="0 0 24 24" fill="none" stroke="#f5f5f7" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M3 11 12 4l9 7v9H3z"/><path d="M9 20v-6h6v6"/></svg>
-    <div class="st">Raum<span>planer</span></div>
+    <div class="st" translate="no">Raum<span>planer</span></div>
     <div class="ss">Zeichnen. Einrichten. Begehen.</div>
   </div>
 </div>
@@ -467,7 +1427,7 @@ html.theme-switch *{transition:none!important}
 <header>
   <div class="brand">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11 12 4l9 7v9H3z"/><path d="M9 20v-6h6v6"/></svg>
-    <span><b>Raum</b><span class="thin">planer</span></span>
+    <span translate="no"><b>Raum</b><span class="thin">planer</span></span>
   </div>
   <input type="text" id="project-name" aria-label="Projektname" placeholder="Projektname">
   <div class="tabs">
@@ -489,6 +1449,7 @@ html.theme-switch *{transition:none!important}
       <button id="m-shop" role="menuitem" tabindex="-1">Einkaufsliste…</button>
       <button id="m-import" role="menuitem" tabindex="-1">Projekt öffnen (Datei)…</button>
       <button id="m-settings" role="menuitem" tabindex="-1">Einstellungen…</button>
+      <button id="m-lang" role="menuitem" tabindex="-1" translate="no"></button>
       <button id="m-guide" role="menuitem" tabindex="-1">Erste Schritte</button>
       <button id="m-help" role="menuitem" tabindex="-1">Hilfe &amp; Tastenkürzel…</button>
     </div>
@@ -546,6 +1507,9 @@ html.theme-switch *{transition:none!important}
   <form method="dialog">
     <h3 id="set-dlg-title">Einstellungen</h3>
     <p class="sub">Gilt nur für dieses Gerät.</p>
+    <div class="field" style="margin-top:14px"><label>Sprache <span class="thin" translate="no" id="lang-alt">· Language</span></label>
+      <div class="seg" id="lang-seg" role="radiogroup" aria-label="Sprache" translate="no"><button type="button" data-v="de" role="radio" lang="de">Deutsch</button><button type="button" data-v="en" role="radio" lang="en">English</button></div>
+    </div>
     <div class="field" style="margin-top:14px"><label>Darstellung</label>
       <div class="seg" id="theme-seg" role="radiogroup" aria-label="Darstellung"><button type="button" data-v="auto" role="radio">System</button><button type="button" data-v="light" role="radio">Hell</button><button type="button" data-v="dark" role="radio">Dunkel</button></div>
     </div>
@@ -701,8 +1665,8 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 const r3 = v => Math.round(v * 1000) / 1000;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const fmtM = v => v.toFixed(2).replace('.', ',') + ' m';
-const fmtA = v => v.toFixed(1).replace('.', ',') + ' m²';
+const fmtM = v => dec(v, 2) + ' m';
+const fmtA = v => dec(v, 1) + ' m²';
 const isMobile = () => window.matchMedia('(max-width: 820px)').matches;
 // Sparmodus nur für Handys (Touch + kleiner Bildschirm): keine Nachbearbeitung, kleinere Schatten, weniger Geometrie,
 // gedrosselte Bildrate im Leerlauf. Tablets und Rechner bekommen volle Qualität. Kantenglättung bleibt überall an.
@@ -1517,8 +2481,8 @@ function fixRoofFlags(s) {
   s.floors.forEach((f, i) => { if (i !== s.floors.length - 1 || f.cellar) f.roof = false; });
 }
 function defaultState() {
-  const f = newFloor('Erdgeschoss');
-  return { version: 2, name: 'Mein Zuhause', wallThickness: 0.15,
+  const f = newFloor(tr('Erdgeschoss'));
+  return { version: 2, name: tr('Mein Zuhause'), wallThickness: 0.15,
     defaults: { wall: { tex: 'farbe', color: WALL_TEX.farbe.color }, floor: { tex: 'farbe', color: FLOOR_TEX.farbe.color } },
     floors: [f], activeFloor: f.id, world: defaultWorld(), garden: [] };
 }
@@ -1528,7 +2492,7 @@ function normSpec(kind, s, fallback) {
 }
 function normRooms(list) {
   return (Array.isArray(list) ? list : []).filter(r => r && Array.isArray(r.points)).map(r => ({
-    id: String(r.id || uid()), name: String(r.name ?? 'Raum'),
+    id: String(r.id || uid()), name: String(r.name ?? tr('Raum')),
     points: cleanPolygon(r.points.filter(isVec2).map(p => [+p[0], +p[1]])),
     floor: normSpec('floor', r.floor, null), wallSpec: normSpec('wall', r.wallSpec, null),
   })).filter(r => r.points.length >= 3);
@@ -1567,7 +2531,7 @@ function normSeg(e, withSpec) {
   return out;
 }
 function normFloor(f, i) {
-  return { id: String(f.id || 'f' + uid()), name: String(f.name ?? (i === 0 ? 'Erdgeschoss' : `${i}. Obergeschoss`)),
+  return { id: String(f.id || 'f' + uid()), name: String(f.name ?? (i === 0 ? tr('Erdgeschoss') : tr('{n}. Obergeschoss', { n: i }))),
     wallHeight: clamp(+f.wallHeight || 2.6, 2, 5), rooms: normRooms(f.rooms),
     openings: (f.openings || []).map(normOpening).filter(Boolean), items: (f.items || []).map(normItem).filter(Boolean),
     sides: (f.sides || []).map(e => normSeg(e, true)).filter(Boolean), wallNames: (f.wallNames || []).map(e => normSeg(e, false)).filter(Boolean),
@@ -1588,7 +2552,7 @@ function normOpenDef(d) {
 }
 // Favoriten (nur in diesem Browser)
 const FAV_KEY = 'rp-open-favs';
-function openFavs() { try { const a = JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); return Array.isArray(a) ? a.map(f => f && { id: String(f.id || uid()), name: String(f.name || 'Favorit').slice(0, 40), spec: openSpec(f.spec) }).filter(f => f && f.spec) : []; } catch { return []; } }
+function openFavs() { try { const a = JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); return Array.isArray(a) ? a.map(f => f && { id: String(f.id || uid()), name: String(f.name || tr('Favorit')).slice(0, 40), spec: openSpec(f.spec) }).filter(f => f && f.spec) : []; } catch { return []; } }
 function saveFavs(list) { try { localStorage.setItem(FAV_KEY, JSON.stringify(list)); return true; } catch { return false; } }
 const BAL_RAILS = { glas: 'Glas', metall: 'Metallstäbe', holz: 'Holz' }, BAL_FLOORS = { holz: 'Holzdielen', platten: 'Steinplatten', beton: 'Beton' };
 function normBalcony(b) {
@@ -1617,6 +2581,16 @@ const SHED_WALL = { holz: ['lattung', '#9b7350', '#5a4232'], grau: ['lattung', '
 const SHED_ROOF = { pappe: ['Dachpappe', 'farbe', '#36383b'], anthrazit: ['Ziegel anthrazit', 'anthrazit', '#3c3f44'], ziegel: ['Ziegel rot', 'ziegel', '#a5442f'], blech: ['Blech', 'blech', '#6f767d'], schindel: ['Holzschindeln', 'schindel', '#8a6a4a'], gruen: ['Gründach', 'gruen', '#4f6b3a'] };
 const SHED_ROOFS = { sattel: 'Satteldach', pult: 'Pultdach', flach: 'Flachdach' };
 const SHED_SIDES = { s: 'Vorne', n: 'Hinten', w: 'Links', e: 'Rechts' };
+// Englisch: Bezeichnungen der Kataloge und Vorlagen übersetzen (neue Möbel, Räume, Türen bekommen so englische Namen)
+if (LANG === 'en') {
+  const loc = o => { for (const k in o) { const v = o[k]; if (typeof v === 'string') o[k] = tr(v); else if (Array.isArray(v)) { if (typeof v[0] === 'string') v[0] = tr(v[0]); } else if (v && typeof v === 'object') { if (typeof v.name === 'string') v.name = tr(v.name); if (typeof v.desc === 'string') v.desc = tr(v.desc); if (v.mats) loc(v.mats); } } };
+  [GFX_LEVELS, WALL_TEX, FLOOR_TEX, ROOF_TEX, ENV_TEX, FURN, PASS_SHAPES, PASS_FRAMES, WIN_STYLES, WIN_FRAMES, SHADES, OPEN_NAMES, BAL_RAILS, BAL_FLOORS, LINE_KINDS, GARDEN_TYPES, SHED_ROOF, SHED_ROOFS, SHED_SIDES, ROOF_TYPES].forEach(loc);
+  FURN_CATS.forEach(c => { c[1] = tr(c[1]); });
+  for (const t of Object.values(TEMPLATES)) { t.name = tr(t.name); t.rooms.forEach(r => { r[0] = tr(r[0]); }); }
+}
+// Namen, die der Code selbst vergibt, gibt es in beiden Sprachen (Projekte bleiben beim Umschalten erkennbar)
+const both = de => [de, I18N.en[de] || de];
+const nameRe = (...des) => new RegExp('^(' + des.flatMap(both).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')( \\d+)?$');
 function normGarden(g) {
   const d = g && GARDEN_TYPES[g.type]; if (!d) return null;
   const out = { id: String(g.id || uid()), type: g.type, mat: d.mats[g.mat] ? g.mat : d.mat };
@@ -1635,7 +2609,7 @@ function normGarden(g) {
 }
 // Version 1 (eine Ebene, Daten pro Wandstück) in Version 2 umwandeln
 function migrateV1(s) {
-  const f = newFloor('Erdgeschoss', clamp(+s.wallHeight || 2.6, 2, 5));
+  const f = newFloor(tr('Erdgeschoss'), clamp(+s.wallHeight || 2.6, 2, 5));
   f.rooms = normRooms(s.rooms);
   for (const [key, w] of Object.entries(s.walls || {})) {
     const m = key.split('|').map(p => p.split(',').map(Number));
@@ -1717,7 +2691,7 @@ function cellarHoles() {
 const inHoleRect = (h, x, z) => { const dx = x - h.cx, dz = z - h.cz, c = Math.cos(-h.a), s = Math.sin(-h.a); return Math.abs(dx * c - dz * s) < h.hx && Math.abs(dx * s + dz * c) < h.hz; };
 const inCellarHole = (x, z) => cellarHoles().some(h => inHoleRect(h, x, z));
 const roomById = id => { for (const f of state.floors) { const r = f.rooms.find(x => x.id === id); if (r) return r; } return null; };
-const roomName = id => roomById(id)?.name || 'Raum';
+const roomName = id => roomById(id)?.name || tr('Raum');
 const itemById = id => F().items.find(i => i.id === id);
 const openingById = id => F().openings.find(o => o.id === id);
 const ROOM_COLORS = ['#ffe4c7', '#d8f1dc', '#dbe9fb', '#fbdbe6', '#e9e1fa', '#fff3c2', '#d4f2f2', '#f6e0d3'];
@@ -1977,7 +2951,7 @@ function validateShapes(list) {
   return null;
 }
 function restoreSnapshot(snap) { state = JSON.parse(snap); }
-function nextRoomName() { let n = rooms().length + 1; while (rooms().some(r => r.name === `Raum ${n}`)) n++; return `Raum ${n}`; }
+function nextRoomName() { let n = rooms().length + 1; while (rooms().some(r => r.name === tr('Raum {n}', { n }))) n++; return tr('Raum {n}', { n }); }
 function createRoom(points) {
   const room = { id: uid(), name: nextRoomName(), points: cleanPolygon(points), floor: null, wallSpec: null };
   if (room.points.length < 3) { toast('Ein Raum braucht mindestens 3 Ecken.', 'error'); return false; }
@@ -2190,7 +3164,7 @@ function drawOverlays(w, h) {
   const step = [0.5, 1, 2, 5, 10, 20].find(s => s * P.scale >= 50) || 20;
   const by = isMobile() ? h - 96 : 34, bx = 16;
   ctx.strokeStyle = '#4b5563'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(bx, by - 4); ctx.lineTo(bx, by); ctx.lineTo(bx + step * P.scale, by); ctx.lineTo(bx + step * P.scale, by - 4); ctx.stroke();
-  ctx.font = '11px system-ui, -apple-system, sans-serif'; ctx.fillStyle = '#4b5563'; ctx.textAlign = 'center'; ctx.fillText(String(step).replace('.', ',') + ' m', bx + step * P.scale / 2, by - 10);
+  ctx.font = '11px system-ui, -apple-system, sans-serif'; ctx.fillStyle = '#4b5563'; ctx.textAlign = 'center'; ctx.fillText(dec(step, String(step).split('.')[1]?.length || 0) + ' m', bx + step * P.scale / 2, by - 10);
 }
 /* ---------- Grundstück, Garten, Leitungen im Grundriss ---------- */
 const isDraftTool = () => P.tool === 'poly' || P.tool === 'path' || P.tool === 'line';
@@ -2685,10 +3659,9 @@ const TOOL_HINTS = {
 const TOOL_NAMES = { balcony: 'Balkon', select: 'Auswählen', rect: 'Rechteck-Raum', poly: 'Vieleck-Raum', line: 'Leitung', path: 'Weg', raised: 'Hochbeet', bed: 'Beet', terrace: 'Terrasse', pond: 'Teich', tree: 'Baum', bush: 'Strauch' };
 function updateStatus() {
   const t = TOOL_NAMES[P.tool];
-  let s = `${P.layer === 'site' ? 'Grundstück' : F().name} · ${t}`;
-  if (P.cursor && !isMobile()) s += ` · x ${P.cursor[0].toFixed(2).replace('.', ',')} · y ${P.cursor[1].toFixed(2).replace('.', ',')}`;
-  if (isMobile()) s += ' · 2 Finger = zoomen';
-  else s += ' · Mausrad = Zoom · Leertaste + Ziehen = Verschieben';
+  let s = `${tr(P.layer === 'site' ? 'Grundstück' : F().name)} · ${tr(t)}`;
+  if (P.cursor && !isMobile()) s += ` · x ${dec(P.cursor[0])} · y ${dec(P.cursor[1])}`;
+  s += ' ' + tr(isMobile() ? '· 2 Finger = zoomen' : '· Mausrad = Zoom · Leertaste + Ziehen = Verschieben');
   $('#plan-status').textContent = s;
 }
 function updateDraftBar() {
@@ -3099,13 +4072,13 @@ function renderFloorUI() {
   if (P.layer !== 'site') $('#rooms-title').innerHTML = `Räume <span class="thin">${esc(f.name)}</span>`;
   $('#rooms3d-title').innerHTML = `Räume <span class="thin">${esc(f.name)}</span>`;
 }
-function floorDefaultName(i) { i -= cellarFloors().length; return i === 0 ? 'Erdgeschoss' : `${i}. Obergeschoss`; }
+function floorDefaultName(i) { i -= cellarFloors().length; return i === 0 ? tr('Erdgeschoss') : tr('{n}. Obergeschoss', { n: i }); }
 // Neuer Keller ganz unten: übernimmt den Grundriss der untersten Ebene (beim ersten Keller: Erdgeschoss)
 function addCellar(copy = true) {
   checkpoint();
-  const n = cellarFloors().length, src = state.floors[0], f = newFloor(n ? `${n + 1}. Untergeschoss` : 'Keller', 2.3);
+  const n = cellarFloors().length, src = state.floors[0], f = newFloor(n ? tr('{n}. Untergeschoss', { n: n + 1 }) : tr('Keller'), 2.3);
   f.cellar = true; f.exterior = { tex: 'beton', color: WALL_TEX.beton.color };
-  const rs = src.rooms.filter(r => !/^Gang( \d+)?$/.test(r.name) && !(n && /^Keller .+/.test(r.name) && shedAt(...interiorPoint(r.points))));
+  const rs = src.rooms.filter(r => !nameRe('Gang').test(r.name) && !(n && /^(Keller|Basement) .+/.test(r.name) && shedAt(...interiorPoint(r.points))));
   f.rooms = !copy ? [] : rs.map((r, i) => ({ id: uid(), name: rs.length > 1 ? `Kellerraum ${i + 1}` : 'Keller', points: r.points.map(q => [...q]), floor: { tex: 'beton', color: FLOOR_TEX.beton.color }, wallSpec: null }));
   state.floors.unshift(f); fixRoofFlags(state);
   scheduleSave(); T3.whole = false; T3.envKey = '';
@@ -3177,7 +4150,7 @@ function chooseNewFloor(where = 'top') {
     dlg.querySelectorAll('#floor-dlg-where button').forEach(b => b.classList.toggle('active', b.dataset.v === w));
     const nC = cellarFloors().length, low = state.floors[0];
     if (w === 'cellar') {
-      $('#floor-dlg-name').textContent = nC ? `${nC + 1}. Untergeschoss` : 'Keller';
+      $('#floor-dlg-name').textContent = nC ? tr('{n}. Untergeschoss', { n: nC + 1 }) : tr('Keller');
       $('#floor-dlg-sub').textContent = nC ? `Kommt ganz nach unten, unter „${low.name}“.` : 'Kommt unter das Haus, unter die Erde.';
       $('#floor-dlg-stairs').textContent = 'Leerer Keller zum Neuzeichnen.';
       $('#floor-dlg-ghost').hidden = true;
@@ -3220,7 +4193,7 @@ function deleteFloor() {
   if (state.floors.length < 2) return;
   const f = F();
   if (!f.cellar && state.floors.filter(x => !x.cellar).length < 2) { toast('Das ist die einzige Ebene über der Erde – lösche zuerst den Keller.', 'error'); return; }
-  if (!confirm(`Ebene „${f.name}“ mit allen Räumen, Türen und Möbeln löschen? (Rückgängig ist möglich)`)) return;
+  if (!confirm(tr(`Ebene „${f.name}“ mit allen Räumen, Türen und Möbeln löschen? (Rückgängig ist möglich)`))) return;
   checkpoint();
   const i = state.floors.indexOf(f);
   state.floors.splice(i, 1); fixRoofFlags(state); T3.envKey = '';
@@ -4616,7 +5589,7 @@ function shedLayout(el) { // Tür und Fenster je Seite: [{ side, t (Mitte entlan
 const SHED_T = 0.08, SHED_FLOOR = 0.012, SHED_FLOOR_DEF = { tex: 'parkett', color: '#b08a5e' };
 const sheds = () => state.garden.filter(g => g.type === 'shed');
 const shedById = id => state.garden.find(g => g.id === id && g.type === 'shed') || null;
-const shedName = el => el.name || 'Gartenhaus';
+const shedName = el => el.name || tr('Gartenhaus');
 const shedToW = (el, lx, lz) => { const c = Math.cos(el.rot), s = Math.sin(el.rot); return [el.x + lx * c - lz * s, el.y + lx * s + lz * c]; };
 const shedToL = (el, x, z) => { const c = Math.cos(el.rot), s = Math.sin(el.rot), dx = x - el.x, dz = z - el.y; return [dx * c + dz * s, -dx * s + dz * c]; };
 const shedInner = el => { const hw = el.w / 2 - SHED_T, hd = el.d / 2 - SHED_T; return [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([a, b]) => shedToW(el, a, b)); };
@@ -5188,7 +6161,7 @@ function introFly(pos, target) {
   const start = new THREE.Spherical(Math.min(s1.radius * 5.5, 160), 0.16, s1.theta - 1.5);
   const from = { pos: target.clone().add(new THREE.Vector3().setFromSpherical(start)), target: target.clone(), fov: 30 };
   const all = state.floors.flatMap(f => f.rooms), area = all.reduce((a, r) => a + Math.abs(polyArea(r.points)), 0);
-  title.innerHTML = `<small>OneHumanity Labs · Raumplaner</small><b>${esc(state.name || 'Mein Zuhause')}</b><span>${all.length} ${all.length === 1 ? 'Raum' : 'Räume'} · ${area.toFixed(1).replace('.', ',')} m²${state.floors.length > 1 ? ' · ' + state.floors.length + ' Ebenen' : ''}</span>`;
+  title.innerHTML = `<small>OneHumanity Labs · Raumplaner</small><b>${esc(state.name || 'Mein Zuhause')}</b><span>${all.length} ${all.length === 1 ? 'Raum' : 'Räume'} · ${dec(area, 1)} m²${state.floors.length > 1 ? ' · ' + state.floors.length + ' Ebenen' : ''}</span>`;
   stage.classList.add('cine'); fade.classList.remove('slow'); fade.classList.add('on');
   let titleShown = false, barsOff = false;
   requestAnimationFrame(() => { fade.classList.add('slow'); fade.classList.remove('on'); });
@@ -5465,7 +6438,7 @@ function deleteItem(id) {
 }
 function duplicateItem(id) {
   const it = itemById(id); if (!it) return;
-  checkpoint(); const c = { ...it, id: uid(), name: it.name + ' (Kopie)', x: r3(it.x + 0.3), y: r3(it.y + 0.3) };
+  checkpoint(); const c = { ...it, id: uid(), name: tr('{a} (Kopie)', { a: it.name }), x: r3(it.x + 0.3), y: r3(it.y + 0.3) };
   F().items.push(c); T3.sel = { kind: 'item', id: c.id }; scheduleSave(); build3D();
 }
 
@@ -5550,10 +6523,10 @@ function shedLink(el) {
   const sRoom = shedCellar(el); if (!sRoom) return null;
   const cel = topCellar(), T = state.wallThickness, legs = [];
   let front = [sRoom];
-  while (front.length) { const nx = cel.rooms.filter(r => /^Gang( \d+)?$/.test(r.name) && !legs.includes(r) && front.some(f => roomsTouch(f, r))); legs.push(...nx); front = nx; }
+  while (front.length) { const nx = cel.rooms.filter(r => nameRe('Gang').test(r.name) && !legs.includes(r) && front.some(f => roomsTouch(f, r))); legs.push(...nx); front = nx; }
   const rs = [sRoom, ...legs], onEdge = (q, r) => r.points.some((a, i) => distToSeg(q, a, r.points[(i + 1) % r.points.length]) < T);
   const stairs = shedStairs(el);
-  return { el, sRoom, legs, doors: cel.openings.filter(o => o.name === 'Kellertür' && rs.some(r => onEdge([o.x, o.y], r))),
+  return { el, sRoom, legs, doors: cel.openings.filter(o => both('Kellertür').includes(o.name) && rs.some(r => onEdge([o.x, o.y], r))),
     open: (cel.openWalls || []).filter(e => { const m = [(e.a[0] + e.b[0]) / 2, (e.a[1] + e.b[1]) / 2]; return rs.filter(r => onEdge(m, r)).length >= 2 && legs.some(r => onEdge(m, r)); }),
     stairs, items: cel.items.filter(it => !stairs.includes(it) && pointInPoly([it.x, it.y], sRoom.points)).map(it => { const [lx, lz] = shedToL(el, it.x, it.y); return { it, lx, lz, dr: it.rot - el.rot }; }) };
 }
@@ -5590,16 +6563,16 @@ function connectShedCellar(el, { quiet = false } = {}) {
   if (!plan) return fail('Ich finde keinen geraden Weg vom Hauskeller zum Gartenhaus. Verschiebe das Gartenhaus etwas oder zeichne den Gang selbst auf der Kellerebene.');
   if (!quiet) checkpoint();
   if (!hasCellar()) {
-    const c = newFloor('Keller', 2.3); c.cellar = true; c.exterior = { tex: 'beton', color: WALL_TEX.beton.color };
+    const c = newFloor(tr('Keller'), 2.3); c.cellar = true; c.exterior = { tex: 'beton', color: WALL_TEX.beton.color };
     c.rooms = gf.rooms.map((r, i) => ({ id: uid(), name: gf.rooms.length > 1 ? `Kellerraum ${i + 1}` : 'Keller', points: r.points.map(q => [...q]), floor: { tex: 'beton', color: FLOOR_TEX.beton.color }, wallSpec: null }));
     state.floors.unshift(c); fixRoofFlags(state);
   }
   const cel = topCellar(), conc = { tex: 'beton', color: FLOOR_TEX.beton.color };
   const rectPts = r => [[r[0], r[2]], [r[1], r[2]], [r[1], r[3]], [r[0], r[3]]].map(toW);
-  const sRoom = { id: uid(), name: `Keller ${shedName(el)}`, points: rectPts(S), floor: conc, wallSpec: null };
-  const legRooms = plan.legs.map((l, i) => ({ id: uid(), name: plan.legs.length > 1 ? `Gang ${i + 1}` : 'Gang', points: rectPts(l), floor: conc, wallSpec: null }));
+  const sRoom = { id: uid(), name: tr('Keller {a}', { a: shedName(el) }), points: rectPts(S), floor: conc, wallSpec: null };
+  const legRooms = plan.legs.map((l, i) => ({ id: uid(), name: plan.legs.length > 1 ? `${tr('Gang')} ${i + 1}` : tr('Gang'), points: rectPts(l), floor: conc, wallSpec: null }));
   cel.rooms.push(sRoom, ...legRooms); let stair = null;
-  for (const [p, d] of plan.doors) { const q = toW(p); cel.openings.push(normOpening({ id: uid(), type: 'door', name: 'Kellertür', x: q[0], y: q[1], dir: rot(d, a), width: 0.9, height: 2.0 })); }
+  for (const [p, d] of plan.doors) { const q = toW(p); cel.openings.push(normOpening({ id: uid(), type: 'door', name: tr('Kellertür'), x: q[0], y: q[1], dir: rot(d, a), width: 0.9, height: 2.0 })); }
   for (const [p, q] of plan.open) cel.openWalls.push({ a: toW(p), b: toW(q), name: '' });
   // Treppe im Gartenhauskeller: längs, oberes Ende zur Gartenhaustür, seitlich weg von der Kellertür
   const along = S[1] - S[0] >= S[3] - S[2] ? 0 : 1, L = along ? S[3] - S[2] : S[1] - S[0], Wd = along ? S[1] - S[0] : S[3] - S[2];
@@ -5611,7 +6584,7 @@ function connectShedCellar(el, { quiet = false } = {}) {
     if (onLong) ctr[cross] += (sdoor[cross] > sc[cross] ? -1 : 1) * Math.max(0, Wd / 2 - sw2 / 2 - 0.05);
     const top = (fd[along] - sc[along]) >= 0 ? 1 : -1;
     const r0 = along ? (top > 0 ? a + Math.PI : a) : (top > 0 ? a + Math.PI / 2 : a - Math.PI / 2), w = toW(ctr);
-    cel.items.push(stair = normItem({ id: uid(), type: 'treppe', name: 'Kellertreppe', x: w[0], y: w[1], rot: r3(((r0 % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)), w: r3(sw2), d: r3(sd) }));
+    cel.items.push(stair = normItem({ id: uid(), type: 'treppe', name: tr('Kellertreppe'), x: w[0], y: w[1], rot: r3(((r0 % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)), w: r3(sw2), d: r3(sd) }));
   }
   const len = plan.legs.reduce((t, l) => t + Math.max(l[1] - l[0], l[3] - l[2]), 0);
   if (quiet) return { sRoom, legs: legRooms, stair, len };
@@ -5911,7 +6884,7 @@ function setTool3d(t) {
 }
 function syncTools3d() {
   document.querySelectorAll('[data-tool3d]').forEach(b => b.classList.toggle('active', b.dataset.tool3d === T3.tool));
-  $('#status-3d').textContent = `${T3.whole ? 'Ganzes Haus' : F().name} · ${TOOL3D_HINTS[T3.tool]()}`;
+  $('#status-3d').textContent = `${tr(T3.whole ? 'Ganzes Haus' : F().name)} · ${tr(TOOL3D_HINTS[T3.tool]())}`;
   $('#status-3d').hidden = T3.tool === 'walk';
 }
 
@@ -5946,7 +6919,7 @@ function renderProps() {
   renderCtxBar();
   const box = $('#props'); const s = T3.sel;
   if (!s) {
-    box.innerHTML = `<h3>Eigenschaften</h3><p class="hint">${isMobile() ? 'Tippe' : 'Klicke'} auf eine <b>Wand</b>, einen <b>Boden</b>, eine <b>Tür</b>, ein <b>Fenster</b> oder ein <b>Möbelstück</b>. Türen, Fenster und Möbel kannst du direkt mit der Maus bzw. dem Finger verschieben.</p>${unplacedHTML()}`;
+    box.innerHTML = `<h3>Eigenschaften</h3><p class="hint">${tr('{v} auf eine <b>Wand</b>, einen <b>Boden</b>, eine <b>Tür</b>, ein <b>Fenster</b> oder ein <b>Möbelstück</b>. Türen, Fenster und Möbel kannst du direkt mit der Maus bzw. dem Finger verschieben.', { v: isMobile() ? 'Tippe' : 'Klicke' })}</p>${unplacedHTML()}`;
     bindUnplaced(box);
     return;
   }
@@ -6177,7 +7150,7 @@ function renderWallProps(box, s) {
     if (w.len < 0.3 + 2 * OPEN_GAP + 0.1) { toast('Die Wand ist zu kurz für einen Durchgang.', 'error'); return; }
     checkpoint(); f.openings = f.openings.filter(o => !(ops.some(p => p.o === o)));
     const width = r3(Math.max(0.6, w.len - 2 * Math.max(OPEN_GAP, 0.15))), m = w.len / 2;
-    const o = normOpening({ id: uid(), type: 'passage', name: 'Durchgang', x: r3(w.a[0] + w.u[0] * m), y: r3(w.a[1] + w.u[1] * m), dir: [...w.u], width: Math.min(width, w.len - 2 * OPEN_GAP), height: r3(Math.min(2.2, f.wallHeight - 0.2)), shape: 'rect', frame: 'weiss' });
+    const o = normOpening({ id: uid(), type: 'passage', name: tr('Durchgang'), x: r3(w.a[0] + w.u[0] * m), y: r3(w.a[1] + w.u[1] * m), dir: [...w.u], width: Math.min(width, w.len - 2 * OPEN_GAP), height: r3(Math.min(2.2, f.wallHeight - 0.2)), shape: 'rect', frame: 'weiss' });
     f.openings.push(o); T3.sel = { kind: 'opening', id: o.id }; rebuildAfterEdit(); toast('Durchgang angelegt – Form, Rahmen und Höhe rechts einstellen.');
   });
   $('#p-open')?.addEventListener('click', () => {
@@ -6300,7 +7273,7 @@ function renderOpeningProps(box, s) {
     let test = { ...o, pos: pl.pos, ...vals }, err = openingError(w, test, list);
     if (err && vals.width > o.width) { test.width = o.width; err = openingError(w, test, list); } // Breite passt nicht → nur Höhe/Brüstung übernehmen
     if (err) { toast(err, 'error'); return; }
-    checkpoint(); Object.assign(o, vals, { width: test.width }); if ((o.name === 'Tür' || o.name === 'Fenster' || o.name === 'Ladentür' || o.name === 'Schaufenster') && (b.dataset.k === 'laden' || b.dataset.k === 'schau')) o.name = b.dataset.k === 'laden' ? 'Ladentür' : 'Schaufenster';
+    checkpoint(); Object.assign(o, vals, { width: test.width }); if (['Tür', 'Fenster', 'Ladentür', 'Schaufenster'].flatMap(both).includes(o.name) && (b.dataset.k === 'laden' || b.dataset.k === 'schau')) o.name = b.dataset.k === 'laden' ? 'Ladentür' : 'Schaufenster';
     edited(); toast(`${n} übernommen.`);
   }));
   if (isDoor) {
@@ -6313,7 +7286,7 @@ function renderOpeningProps(box, s) {
     const vals = { ...f.spec }; let test = { ...o, ...vals, pos: pl.pos }, err = openingError(w, test, list);
     if (err && vals.width > o.width) { vals.width = o.width; test = { ...test, width: o.width }; err = openingError(w, test, list); }
     if (err) { toast(err, 'error'); return; }
-    checkpoint(); const rename = o.name === OPEN_NAMES[o.type] || /^(Tür|Fenster|Durchgang)( \d+)?$/.test(o.name);
+    checkpoint(); const rename = o.name === OPEN_NAMES[o.type] || nameRe('Tür', 'Fenster', 'Durchgang').test(o.name);
     Object.assign(o, vals); Object.assign(o, normOpening(o)); if (rename) o.name = f.name; edited(); toast(`Favorit „${f.name}“ übernommen.`);
   }));
   box.querySelectorAll('[data-favdel]').forEach(b => b.addEventListener('click', () => {
@@ -6323,7 +7296,7 @@ function renderOpeningProps(box, s) {
   $('#p-favsave').addEventListener('click', () => {
     const all = openFavs(), sp = openSpec(o), dup = all.find(x => same(x.spec, sp));
     if (dup) { toast(`Schon als Favorit „${dup.name}“ gespeichert.`); return; }
-    const base = /^(Tür|Fenster|Durchgang)( \d+)?$/.test(o.name) ? `${OPEN_NAMES[o.type]} ${cm(o.width)}×${cm(o.height)}` : o.name;
+    const base = nameRe('Tür', 'Fenster', 'Durchgang').test(o.name) ? `${OPEN_NAMES[o.type]} ${cm(o.width)}×${cm(o.height)}` : o.name;
     let name = base, i = 2; while (all.some(x => x.name === name)) name = `${base} (${i++})`;
     if (!saveFavs([...all, { id: uid(), name, spec: sp }])) { toast('Der Browser lässt hier nichts speichern.', 'error'); return; }
     renderProps(); toast(`Als Favorit „${name}“ gespeichert.`);
@@ -6334,7 +7307,7 @@ function renderOpeningProps(box, s) {
   const set = (k, v) => { checkpoint(); o[k] = v; Object.assign(o, normOpening(o)); edited(); };
   box.querySelectorAll('#p-kind button').forEach(b => b.addEventListener('click', () => {
     if (b.dataset.v === o.type) return; checkpoint();
-    const rename = o.name === OPEN_NAMES[o.type] || /^(Tür|Durchgang)( \d+)?$/.test(o.name);
+    const rename = o.name === OPEN_NAMES[o.type] || nameRe('Tür', 'Durchgang').test(o.name);
     o.type = b.dataset.v; if (o.type === 'passage') Object.assign(o, { shape: o.shape || 'rect', frame: o.frame || 'weiss' }); Object.assign(o, normOpening(o));
     if (rename) o.name = OPEN_NAMES[o.type]; edited();
   }));
@@ -6596,7 +7569,7 @@ function initUI() {
   tpl.value = 'wohnung';
   $('#tpl-load').addEventListener('click', () => {
     const f = F();
-    if ((f.rooms.length || f.openings.length || f.items.length) && !confirm(`Die Räume, Türen und Möbel von „${f.name}“ werden durch die Vorlage ersetzt. Fortfahren? (Rückgängig ist möglich)`)) return;
+    if ((f.rooms.length || f.openings.length || f.items.length) && !confirm(tr(`Die Räume, Türen und Möbel von „${f.name}“ werden durch die Vorlage ersetzt. Fortfahren? (Rückgängig ist möglich)`))) return;
     setLayer('house'); checkpoint(); f.rooms = roomsFromTemplate(tpl.value); f.openings = []; f.items = []; f.sides = []; f.wallNames = []; f.exterior = null;
     P.sel = null; P.draft = []; updateDraftBar();
     afterPlanChange(); fitPlan(); T3.fitted = false; closeSheets();
@@ -6689,7 +7662,7 @@ function initUI() {
   document.addEventListener('click', e => { if (!pop.hidden && !pop.contains(e.target)) setMenu(false); });
   $('#m-new').addEventListener('click', () => {
     pop.hidden = true;
-    if (!confirm('Neues, leeres Projekt beginnen? (Rückgängig ist möglich)')) return;
+    if (!confirm(tr('Neues, leeres Projekt beginnen? (Rückgängig ist möglich)'))) return;
     setLayer('house'); checkpoint(); state = defaultState(); P.sel = null; P.draft = []; T3.sel = null; T3.fitted = false; T3.envKey = '';
     setMode('plan'); afterStateReplaced(); fitPlan(); setPlanTool('rect');
   });
@@ -6864,7 +7837,7 @@ function blueprintCanvas(opt = BP, pxm = 110) {
       c.font = sans(700, fs); c.fillStyle = LINE; c.fillText(r.name.toUpperCase(), x, y - 9);
       const rect = r.points.length === 4 && r.points.every(p => (Math.abs(p[0] - rb.x0) < 1e-3 || Math.abs(p[0] - rb.x1) < 1e-3) && (Math.abs(p[1] - rb.z0) < 1e-3 || Math.abs(p[1] - rb.z1) < 1e-3));
       c.font = mono(Math.min(12, fs)); c.fillStyle = DIM; c.fillText(fmtA(Math.abs(polyArea(r.points))), x, y + 8);
-      if (rect && rb.d * pxm > 60) c.fillText(`${(rb.w - T).toFixed(2).replace('.', ',')} × ${(rb.d - T).toFixed(2).replace('.', ',')}`, x, y + 23);
+      if (rect && rb.d * pxm > 60) c.fillText(`${dec(rb.w - T)} × ${dec(rb.d - T)}`, x, y + 23);
     }
     if (!opt.dims) continue;
     // Maßketten außen: einzelne Abschnitte (alle Ecken) und Gesamtmaß
@@ -6878,7 +7851,7 @@ function blueprintCanvas(opt = BP, pxm = 110) {
       vals.forEach(v => { const [x, y] = at(v); tick(x, y); c.beginPath(); horiz ? (c.moveTo(x, y - 10), c.lineTo(x, y + 6)) : (c.moveTo(x - 10, y), c.lineTo(x + 6, y)); c.stroke(); });
       for (let i = 1; i < vals.length; i++) {
         const L = vals[i] - vals[i - 1]; if (L * pxm < 34) continue;
-        const [x0, y0] = at(vals[i - 1]), [x1, y1] = at(vals[i]), t = L.toFixed(2).replace('.', ',');
+        const [x0, y0] = at(vals[i - 1]), [x1, y1] = at(vals[i]), t = dec(L);
         if (horiz) c.fillText(t, (x0 + x1) / 2, y0 - 4); else { c.save(); c.translate(x0 - 4, (y0 + y1) / 2); c.rotate(-Math.PI / 2); c.fillText(t, 0, 0); c.restore(); }
       }
     };
@@ -6893,7 +7866,7 @@ function blueprintCanvas(opt = BP, pxm = 110) {
   c.font = mono(11); c.fillStyle = DIM;
   c.fillText('GRUNDRISS · ' + (list.length > 1 ? `${list.length} EBENEN` : (list[0].name || '').toUpperCase()), bx + 14, by + 64);
   c.fillText('WANDSTÄRKE ' + Math.round(T * 100) + ' CM · MASSE IN M', bx + 14, by + 84);
-  c.fillText('DATUM ' + new Date().toLocaleDateString('de-DE'), bx + 244, by + 64);
+  c.fillText('DATUM ' + new Date().toLocaleDateString(LANG === 'en' ? 'en-GB' : 'de-DE'), bx + 244, by + 64);
   c.fillText('RAUMPLANER', bx + 244, by + 84);
   c.font = mono(9); c.fillText('Planungsskizze, kein Bauantrag.', bx + 14, by + 100);
   const sx = 46, sy = H - 60; c.font = mono(11); c.textAlign = 'center'; c.textBaseline = 'top';
@@ -6936,7 +7909,11 @@ function setupBlueprint() {
    AWIN (OTTO, home24 …): eigene Publisher-ID in AWIN_AFF und je Shop die Advertiser-ID (mid).
    ========================================================= */
 const AWIN_AFF = '';
-const SHOPS = [
+const SHOPS = LANG === 'en' ? [
+  { id: 'amazon', name: 'Amazon', tag: '', url: q => `https://www.amazon.com/s?k=${q}` },
+  { id: 'ikea', name: 'IKEA', mid: '', url: q => `https://www.ikea.com/us/en/search/?q=${q}` },
+  { id: 'wayfair', name: 'Wayfair', mid: '', url: q => `https://www.wayfair.com/keyword.php?keyword=${q}` },
+] : [
   { id: 'amazon', name: 'Amazon', tag: '', url: q => `https://www.amazon.de/s?k=${q}` },
   { id: 'otto', name: 'OTTO', mid: '', url: q => `https://www.otto.de/suche/${q}/` },
   { id: 'home24', name: 'home24', mid: '', url: q => `https://www.home24.de/suche/?query=${q}` },
@@ -6951,7 +7928,7 @@ function shopLink(s, query) {
   return u;
 }
 const SHOP_QUERY = { tv: 'TV-Board', pflanze: 'Zimmerpflanze groß', teppich: 'Teppich', kueche: 'Küchenzeile', lampe: 'Stehlampe' };
-const shopQuery = it => { const d = itemSize(it); return (SHOP_QUERY[it.type] || d.name.replace(/\s*\(.*\)/, '').replace(/\s*\+.*$/, '')); };
+const shopQuery = it => { const d = itemSize(it); return (tr(SHOP_QUERY[it.type] || '') || d.name.replace(/\s*\(.*\)/, '').replace(/\s*\+.*$/, '')); };
 const canShop = it => FURN[it.type] && !FURN[it.type].stair;
 function shopLinksHTML(query, small = true) {
   return SHOPS.map(s => `<a class="btn ${small ? 'small' : ''} shop" href="${esc(shopLink(s, query))}" target="_blank" rel="${shopAff(s) ? 'sponsored ' : ''}noopener noreferrer">${esc(s.name)}${shopAff(s) ? '<sup>*</sup>' : ''}</a>`).join('');
@@ -6964,7 +7941,7 @@ function setupShopList() {
     $('#menu-pop').hidden = true; $('#btn-menu').setAttribute('aria-expanded', 'false');
     const groups = new Map();
     state.floors.forEach(f => f.items.filter(canShop).forEach(it => { const q = shopQuery(it), g = groups.get(q) || { q, n: 0, floors: new Set() }; g.n++; g.floors.add(f.name); groups.set(q, g); }));
-    const list = [...groups.values()].sort((a, b) => a.q.localeCompare(b.q, 'de'));
+    const list = [...groups.values()].sort((a, b) => a.q.localeCompare(b.q, LANG));
     $('#shop-list').innerHTML = list.length ? list.map(g => `<div class="shop-row"><div><b>${g.n}× ${esc(g.q)}</b><span>${esc([...g.floors].join(', '))}</span></div><div class="btnrow">${shopLinksHTML(g.q)}</div></div>`).join('')
       : '<p class="hint">Noch keine Möbel im Plan. Stelle in der 3D-Einrichtung Möbel auf – dann erscheinen sie hier.</p>';
     $('#shop-note').innerHTML = list.length ? shopNote() : '';
@@ -7073,9 +8050,21 @@ function setupSettings() {
   $('#m-guide').addEventListener('click', () => { $('#menu-pop').hidden = true; $('#btn-menu').setAttribute('aria-expanded', 'false'); openGuide(); });
   renderGuide();
   $('#theme-seg').querySelectorAll('button').forEach(b => b.addEventListener('click', () => setTheme(b.dataset.v)));
+  $('#lang-alt').textContent = LANG === 'en' ? '· Sprache' : '· Language';
+  $('#lang-seg').querySelectorAll('button').forEach(b => { const on = b.dataset.v === LANG; b.classList.toggle('active', on); b.setAttribute('aria-checked', on); b.addEventListener('click', () => switchLang(b.dataset.v)); });
+  const ml = $('#m-lang'), other = LANG === 'en' ? 'de' : 'en'; ml.textContent = other === 'en' ? 'English' : 'Deutsch'; ml.lang = other;
+  ml.addEventListener('click', () => { $('#menu-pop').hidden = true; $('#btn-menu').setAttribute('aria-expanded', 'false'); switchLang(other); });
   $('#btn-theme').addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
   matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { if (themePref() === 'auto') setTheme('auto'); });
   renderGfxUI(); renderThemeUI();
+}
+// Sprache wechseln: Plan sofort sichern, Seite ohne Startbild neu laden (Ansicht bleibt)
+function switchLang(l) {
+  if (l === LANG) return;
+  clearTimeout(saveTimer); try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch {}
+  setLang(l);
+  try { sessionStorage.setItem('rp-relang', JSON.stringify({ mode })); } catch {}
+  const u = new URL(location.href); u.searchParams.delete('lang'); location.replace(u.href);
 }
 // Darstellung: hell, dunkel oder wie das System (Standard: dunkel, Kino-Look)
 function themePref() { try { return localStorage.getItem('rp-theme') || 'dark'; } catch { return 'dark'; } }
@@ -7132,6 +8121,8 @@ initUI();
 setupSettings(); setupBlueprint(); setupShopList();
 (function splash() {
   const sp = $('#splash'), body = document.body, finish = () => { sp?.remove(); body.classList.remove('booting'); };
+  let relang = null; try { relang = JSON.parse(sessionStorage.getItem('rp-relang') || 'null'); sessionStorage.removeItem('rp-relang'); } catch {}
+  if (relang) { finish(); if (relang.mode === '3d') setMode('3d'); return; } // nach dem Sprachwechsel direkt weiter
   if (!sp || reduceMotion()) { finish(); return; }
   const skip = () => finish();
   sp.addEventListener('pointerdown', skip); window.addEventListener('keydown', function k() { window.removeEventListener('keydown', k); if (body.classList.contains('booting')) skip(); });
