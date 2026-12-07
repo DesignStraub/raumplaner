@@ -168,11 +168,63 @@ function longVideo() {
 
   /* =================== ÜBERSICHT =================== */
   const tO = LT('p2');
-  cleanShot(tO, () => { LOOK = 'golden'; demo({}, s => withGarden(s)); go3D(); r().setWhole(true); setCard({ blur: 3, br: 0.72 }); FX.aperture = 0; });
-  during(tO, LT('p3'), t => orbit(r(), [6, 3.4, 4.5], 30, 9, lerp(1.0, 1.6, seg(t, tO, LT('p3'))), 40));
+  // Zu jedem Stichwort eine kurze Einstellung von dem, was gerade genannt wird (filmisch: Balken, Abendlicht, Tiefenunschärfe, langsame Fahrten)
+  const O = k => LT(k), dip = t => fadeK.push([t - 0.14, 0], [t, 0.8], [t + 0.16, 0]);
+  cleanShot(tO, () => { LOOK = 'golden'; SUN = [30, 8.5, -22]; demo({}, s => withGarden(s)); go3D(); r().setWhole(true); setCard({ br: 0.8 }); Object.assign(FX, { focus: [6, 2.5, 4.5], aperture: 0.00025 }); });
+  during(tO, O('ov1'), t => orbit(r(), [6, 3.0, 4.5], 26, 7, lerp(1.0, 1.35, seg(t, tO, O('ov1'))), 40));
+  // 1 Get started: Vorlage im Grundriss, Blatt leicht gekippt
+  dip(O('ov1'));
+  cleanShot(O('ov1'), () => { loadState(r(), {}, s => { s.floors = [s.floors[0]]; const f = s.floors[0]; f.rooms = r().roomsFromTemplate('haus'); f.openings = []; f.items = []; }); r().setMode('plan'); r().setLayer('house'); FX.aperture = 0; setCard({ s: 0.92, rx: 18, ry: -8, rad: 14, br: 1 }); });
+  at(O('ov1') + 0.03, () => fitPlanTo(-1, -1, 13, 10, 50));
+  during(O('ov1'), O('ov2'), t => { const u = sm(seg(t, O('ov1'), O('ov2'))); setCard({ s: lerp(0.9, 0.98, u), rx: lerp(18, 12, u), ry: lerp(-8, -3, u) }); });
+  // 2 Floor plan: Räume entstehen im Plan
+  dip(O('ov2'));
+  cleanShot(O('ov2'), () => { loadState(r(), {}, s => { s.floors = [s.floors[0]]; Object.assign(s.floors[0], { rooms: [], openings: [], items: [] }); }); r().setMode('plan'); r().setLayer('house'); $a('[data-tool2d="rect"]')?.click(); setCard({ s: 0.95, rx: 8, ry: 9, rad: 14, br: 1 }); CUR.card = true; CUR.show = 1; CUR.x = 760; CUR.y = 420; });
+  at(O('ov2') + 0.03, () => fitPlanTo(0, 0, 12, 9, 60));
+  during(O('ov2'), O('ov3'), t => setCard({ ry: lerp(9, 4, sm(seg(t, O('ov2'), O('ov3')))) }));
+  [['Wohnzimmer', [0, 0], [5, 4]], ['Küche', [5, 0], [9, 4]], ['Schlafzimmer', [0, 4], [4, 7.5]]].forEach(([n, a, b], i) => dragPlan(O('ov2') + 0.1 + i * 0.55, a, b, 0.5, nameLast(n)));
+  at(O('ov3') - 0.05, () => { CUR.show = 0; CUR.card = false; });
+  // 3 Doors & windows: Glastüren zum Garten, nah, Abendsonne
+  dip(O('ov3'));
+  cleanShot(O('ov3'), () => { setCard({ ...UI }); LOOK = 'golden'; SUN = [8, 9, 26]; demo({}, s => withGarden(s)); go3D(); r().setWhole(true); r().build3D(); Object.assign(FX, { focus: [8.6, 1.3, 9.0], aperture: 0.0005 }); });
+  during(O('ov3'), O('ov4'), t => { const u = sm(seg(t, O('ov3'), O('ov4'))); cam(r(), [lerp(12.5, 11.0, u), lerp(1.5, 1.7, u), lerp(14.0, 12.6, u)], [lerp(8.2, 8.6, u), 1.4, 9.0], 38); });
+  // 4 Levels & stairs: Schnitt durchs Erdgeschoss, Treppe von oben
+  dip(O('ov4'));
+  cleanShot(O('ov4'), () => { LOOK = 'golden'; SUN = [30, 8.5, -22]; demo(); go3D(); r().setWhole(false); r().state.activeFloor = 'fEG'; r().T3.cut = 1.5; r().build3D(); Object.assign(FX, { focus: [7, 0.8, 4.4], aperture: 0.00035 }); });
+  during(O('ov4'), O('ov5'), t => camPath(r(), [[12.5, 8.5, -1.5], [11.0, 7.0, 0.2]], [[7.0, 0.6, 4.4], [7.2, 0.6, 4.6]], seg(t, O('ov4'), O('ov5')), 40));
+  // 5 Roof & balcony: Balkon im Abendlicht
+  dip(O('ov5'));
+  cleanShot(O('ov5'), () => { LOOK = 'golden'; SUN = [8, 9, 26]; demo({}, s => withGarden(s)); go3D(); r().state.activeFloor = 'fEG'; r().setWhole(true); r().build3D(); Object.assign(FX, { focus: [2.5, 3.6, 9.6], aperture: 0.0003 }); });
+  during(O('ov5'), O('ov6'), t => { const u = sm(seg(t, O('ov5'), O('ov6'))); cam(r(), [lerp(9.0, 5.0, u), lerp(5.6, 5.0, u), lerp(21.0, 19.0, u)], [lerp(4.0, 3.0, u), lerp(4.4, 4.0, u), 9.4], 40); });
+  // 6 Furnish: Lounge von oben, Möbel scharf
+  dip(O('ov6'));
+  cleanShot(O('ov6'), () => { LOOK = 'golden'; SUN = [16, 15, -14]; loadState(r(), { roof: 'flach' }, s => tidy(s)); go3D(); r().setWhole(false); r().state.activeFloor = 'fEG'; r().T3.cut = 1.5; r().build3D(); Object.assign(FX, { focus: [9.0, 0.5, 7.4], aperture: 0.0005 }); });
+  during(O('ov6'), O('ov7'), t => camPath(r(), [[12.6, 4.6, 12.4], [11.6, 4.0, 11.6]], [[8.8, 0.4, 7.3], [9.1, 0.4, 7.5]], seg(t, O('ov6'), O('ov7')), 40));
+  // 7 Walk through: auf Augenhöhe durch die Lounge
+  dip(O('ov7'));
+  cleanShot(O('ov7'), () => { LOOK = 'golden'; SUN = [16, 15, -14]; demo(); go3D(); r().setWhole(false); r().state.activeFloor = 'fEG'; r().T3.cut = null; r().T3.sel = null; r().build3D(); r().startWalk(); FX.aperture = 0; });
+  during(O('ov7'), O('ov8') - 0.02, t => { const u = sm(seg(t, O('ov7') - 0.4, O('ov8') + 0.4)), W2 = r().T3.walk, px = lerp(5.2, 6.8, u), pz = lerp(7.3, 7.6, u);
+    W2.yaw = Math.atan2(-(lerp(9.5, 11.0, u) - px), -(lerp(7.6, 7.9, u) - pz)); W2.pitch = -0.06; r().T3.camera.position.set(px, 1.62, pz); W2.vy = 0; W2.ground = true; r().setFov(72); });
+  at(O('ov8') - 0.02, () => { if (r().T3.walk.active) r().stopWalk(); });
+  // 8 Garden: tief über den Rasen, Teich und Bäume
+  dip(O('ov8'));
+  cleanShot(O('ov8'), () => { LOOK = 'golden'; SUN = [30, 8.5, -22]; demo({}, s => withGarden(s)); go3D(); r().setWhole(true); r().build3D(); Object.assign(FX, { focus: [1.0, 0.3, 13.6], aperture: 0.0004 }); });
+  during(O('ov8'), O('ov9'), t => { const u = sm(seg(t, O('ov8'), O('ov9'))); cam(r(), [lerp(-4.0, -1.5, u), lerp(2.2, 1.9, u), lerp(20.5, 19.5, u)], [lerp(2.0, 3.5, u), 1.2, 11.0], 42); });
+  // 9 Take it with you: Bauplan
+  dip(O('ov9'));
+  at(O('ov9'), () => { setCard({ op: 0 }); FX.aperture = 0; setBP({ op: 1, k: 'all', wipe: 0, glow: 0 }); });
+  during(O('ov9'), LT('p3'), t => { const X = O('ov9'), u = seg(t, X, LT('p3'));
+    setBP({ wipe: eio(seg(t, X + 0.05, X + 1.1)), s: lerp(0.3, 0.33, sm(u)), rx: lerp(40, 16, eout5(seg(t, X, X + 1.5))), rz: lerp(-7, -3, eout5(seg(t, X, X + 1.5))), ry: lerp(-5, 3, sm(u)), y: lerp(120, 10, eout5(seg(t, X, X + 1.5))), x: 0, glow: 0.5 * sm(seg(t, X + 0.8, X + 1.8)) }); });
+  at(LT('p3') - 0.02, () => setBP({ op: 0 }));
+  // Kino-Balken und Vignette für Einleitung, Titel und Übersicht
+  barK = [[0, 72], [LT('p3') - 0.45, 72], [LT('p3') + 0.05, 0]];
+  // weicher dunkler Verlauf unten, damit das Stichwort auf hellen Bildern lesbar bleibt
+  { const g = document.createElement('div'); g.style.cssText = 'position:absolute;left:0;right:0;bottom:0;height:260px;background:linear-gradient(to top,rgba(0,0,0,.62),rgba(0,0,0,0));z-index:25;opacity:0;pointer-events:none';
+    $('#bar-b').parentElement.append(g); during(tO, LT('p3') + 0.2, t => { g.style.opacity = sm(seg(t, tO, tO + 0.6)) * (1 - sm(seg(t, LT('p3') - 0.6, LT('p3')))); }); }
+  at(0, () => { $('#vign').style.display = ''; $('#vign').style.opacity = 0.75; }); at(LT('p3'), () => { $('#vign').style.display = 'none'; });
   // Übersicht schlicht: nur ein Stichwort zur Zeit, wechselt mit der Stimme
   { const WORDS = ['Get started', 'Floor plan', 'Doors & windows', 'Levels & stairs', 'Roof & balcony', 'Furnish', 'Walk through', 'Garden', 'Take it with you'];
-    const ov = text(`<div class="k">In this video</div><div class="w"></div>`, { top: '560px' }, 'center lg-ov1');
+    const ov = text(`<div class="k">In this video</div><div class="w"></div>`, { top: '520px' }, 'center lg-ov1');
     cue(ov, tO + 0.2, LT('p3') - 0.55, { di: 0.6, y: 10, blur: 6 });
     const ts = ['ov1', 'ov2', 'ov3', 'ov4', 'ov5', 'ov6', 'ov7', 'ov8', 'ov9'].map(LT); let last = -2;
     ov.onFrame = t => { let i = -1; ts.forEach((x, j) => { if (t >= x - 0.1) i = j; }); const w = ov.el.querySelector('.w');
