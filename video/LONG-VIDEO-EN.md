@@ -12,9 +12,9 @@ How we produce it: you generate the voice-over below in ElevenLabs as **one** MP
 |---|---|---|
 | 0:00 | **Intro** – hook | Fast montage: line becomes wall → house rises in 3D → roof flips through shapes → walk through the living room → blueprint |
 | 0:20 | **What's in this video** | Chapter list fills in on screen, one line per chapter |
-| 0:40 | **1 · Getting started** | Start screen, templates (family house, house on the hill), "from scratch" |
+| 0:40 | **1 · Getting started** | Start screen, templates (apartment, family house), "from scratch" |
 | 1:00 | **2 · Draw the floor plan** | Rectangle and polygon rooms, snap grid, room names and m², removing a wall between two rooms, wall thickness and ceiling height |
-| 1:40 | **3 · Doors & windows** | Placing a door and a window in 3D, window styles (casements, fixed glazing, arches, glazing bars), shutters and blinds, canopy over the door |
+| 1:40 | **3 · Doors & windows** | Placing a door and a window in 3D, window styles (casements, fixed glazing, glazing bars), shutters and blinds; open passage between rooms with round/pointed arch |
 | 2:10 | **4 · Levels, stairs & basement** | New upper floor (copy rooms or start empty), the level below shows through, staircase with stairwell opening, basement |
 | 2:40 | **5 · Roof & balcony** | Gable, hip, lean-to, flat; pitch, rotate the roof; roofing (tiles, slate, thatch, green roof, solar); attic storey with living space under the slope; balcony gets a glass door automatically; warnings when something doesn't fit |
 | 3:25 | **6 · Furnish** | Furniture catalog, move and rotate, floors and wall colours, "hits the roof" warning |
@@ -34,11 +34,11 @@ This is Raumplaner. It's free, it runs right in your browser, and you don't need
 
 In this video I'll show you everything, step by step. How to get started. How to draw your floor plan, and add doors and windows. How to stack levels, with stairs and a basement. How to choose your roof and add a balcony. Then we'll furnish the rooms, walk through the house, design the garden – and finally take the plan with us.
 
-Let's start. When you open Raumplaner, you can pick a template – like a family house, or a house on a hill – or start from scratch with an empty plot. I'll begin with a template, because it's the fastest way to see what's possible.
+Let's start. When you open Raumplaner, you can pick a template – like an apartment, or a family house – or start from scratch with an empty plan. I'll begin with a template, because it's the fastest way to see what's possible.
 
 Drawing rooms is simple. Drag out a rectangle, and you've got a room. For angled walls, switch to polygon and click corner by corner. Everything snaps to a grid, and every room shows its name and size right away. Two rooms that should be one? Just remove the wall between them. You can also set the wall thickness and the ceiling height.
 
-One click, and the plan stands in 3D. Now add doors and windows – right on the wall, where you want them. Choose single or double casements, fixed glazing, round or pointed arches, glazing bars, roller shutters or blinds. If something doesn't fit, Raumplaner tells you why.
+One click, and the plan stands in 3D. Now add doors and windows – right on the wall, where you want them. Choose single or double casements, fixed glazing or glazing bars, and add roller shutters or blinds. Between two rooms, you can also make an open passage – with a round or a pointed arch. If something doesn't fit, Raumplaner tells you why.
 
 A house rarely has just one floor. Add a level on top: copy the rooms from below, or start empty. The floor below shows through as a guide, so your walls line up. Place a staircase, and the stairwell opening is cut automatically. And if you need a basement, it goes underground.
 

@@ -1,7 +1,7 @@
 // Baut das Vorzeige-Haus für Trailer und Short (läuft in der App-Seite, braucht ?debug)
 window.buildDemoState = function (opts = {}) {
-  const R = window.__rp, uid = R.uid;
-  const room = (name, pts, floor, wall) => ({ id: uid(), name, points: pts, floor: floor || null, wallSpec: wall || null });
+  const R = window.__rp, uid = R.uid, T = window.tr || (x => x); // Namen in der Sprache der Oberfläche
+  const room = (name, pts, floor, wall) => ({ id: uid(), name: T(name), points: pts, floor: floor || null, wallSpec: wall || null });
   const P = (tex, color) => ({ tex, color });
   const eg = [
     room('Wohnen & Essen', [[0, 0], [7, 0], [7, 3.5], [4, 3.5], [4, 6], [0, 6]], P('parkett', '#9a6438')),
@@ -25,7 +25,7 @@ window.buildDemoState = function (opts = {}) {
     const walls = R.computeWalls(rooms), out = [], pairs = new Set(), used = new Set();
     const mk = (type, w, pos, width, height, sill, name, face) => {
       const nx = -w.u[1], ny = w.u[0];
-      const o = { id: uid(), type, name, x: +(w.a[0] + w.u[0] * pos).toFixed(3), y: +(w.a[1] + w.u[1] * pos).toFixed(3), dir: [...w.u], width, height, sill,
+      const o = { id: uid(), type, name: T(name), x: +(w.a[0] + w.u[0] * pos).toFixed(3), y: +(w.a[1] + w.u[1] * pos).toFixed(3), dir: [...w.u], width, height, sill,
         face: face || [nx, ny], hingeVec: [-w.u[0], -w.u[1]], open: false };
       out.push(o); return o;
     };
@@ -58,7 +58,7 @@ window.buildDemoState = function (opts = {}) {
   const ogOpen = openings(og, 2.6, [
     (w, mk) => { if (w.a[1] === 9 && w.b[1] === 9 && w.a[0] === 0 && w.b[0] === 5) { mk('door', w, 2.5, 1.0, 2.1, 0, 'Balkontür').glass = true; mk('window', w, 0.95, 1.0, 1.3, 0.8, 'Fenster'); mk('window', w, 4.05, 1.0, 1.3, 0.8, 'Fenster'); return true; } },
   ]);
-  const I = (type, x, y, rot = 0, color, ex = {}) => ({ id: uid(), type, name: R.FURN[type].name, x, y, rot, color: color || R.FURN[type].color, ...ex });
+  const I = (type, x, y, rot = 0, color, ex = {}) => ({ id: uid(), type, name: T(R.FURN[type].name), x, y, rot, color: color || R.FURN[type].color, ...ex });
   const D = Math.PI / 2;
   const egItems = [
     I('ecksofa', 2.0, 4.6, Math.PI, '#8d8a84'), I('teppich', 2.0, 3.0, 0, '#b65b4a', { w: 2.6, d: 1.8 }), I('couchtisch', 2.0, 3.1, 0),
@@ -80,11 +80,11 @@ window.buildDemoState = function (opts = {}) {
     I('schreibtisch', 7.0, 8.6, Math.PI, '#5b4636', { w: 1.8 }), I('buerostuhl', 7.0, 7.9), I('pflanze', 5.4, 8.5), I('sideboard', 8.75, 7.2, D, '#2f3135', { w: 1.4 }),
   ];
   const s = {
-    version: 2, name: 'Haus am Hang', wallThickness: 0.2,
+    version: 2, name: T('Haus am Hang'), wallThickness: 0.2,
     defaults: { wall: { tex: 'putz', color: '#f1ece3' }, floor: { tex: 'parkett', color: '#9a6438' } },
     floors: [
-      { id: 'fEG', name: 'Erdgeschoss', wallHeight: 2.75, rooms: eg, openings: egOpen, items: egItems, sides: [], wallNames: [], exterior: { tex: 'putz', color: '#f2efe8' }, roof: false, cellar: false, lines: [], balconies: [] },
-      { id: 'fOG', name: 'Obergeschoss', wallHeight: 2.6, rooms: og, openings: ogOpen, items: ogItems, sides: [], wallNames: [], exterior: { tex: 'holz', color: '#9c6b43' }, roof: !!opts.roofFloor, cellar: false, lines: [],
+      { id: 'fEG', name: T('Erdgeschoss'), wallHeight: 2.75, rooms: eg, openings: egOpen, items: egItems, sides: [], wallNames: [], exterior: { tex: 'putz', color: '#f2efe8' }, roof: false, cellar: false, lines: [], balconies: [] },
+      { id: 'fOG', name: T('Obergeschoss'), wallHeight: 2.6, rooms: og, openings: ogOpen, items: ogItems, sides: [], wallNames: [], exterior: { tex: 'holz', color: '#9c6b43' }, roof: !!opts.roofFloor, cellar: false, lines: [],
         balconies: [{ id: uid(), x: 2.5, y: 9.85, w: 4.2, d: 1.5, rot: 0, rail: 'glas', boden: 'holz' }] },
     ],
     activeFloor: opts.floor || 'fEG',
