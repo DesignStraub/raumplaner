@@ -32,7 +32,7 @@ await page.setViewport(portrait ? { width: 540, height: 960, deviceScaleFactor: 
 page.on('console', m => { const t = m.type(); if (t === 'error' || t === 'warning' || t === 'warn') console.log('[seite]', t, m.text().slice(0, 300)); });
 page.on('pageerror', e => console.log('[fehler]', e.message));
 await page.evaluateOnNewDocument(fs.readFileSync(path.join(here, 'shim.js'), 'utf8'));
-await page.goto(`http://127.0.0.1:${port}/video/stage.html?mode=${mode}&fps=${fps}${args.includes('--dbg') ? '&dbg' : ''}${args.includes('--thumb') ? '&thumb' : ''}`, { waitUntil: 'load' });
+await page.goto(`http://127.0.0.1:${port}/video/stage.html?mode=${mode}&fps=${fps}${args.includes('--dbg') ? '&dbg' : ''}${args.includes('--thumb') ? '&thumb' : ''}${opt('lang', '') ? '&lang=' + opt('lang', '') : ''}`, { waitUntil: 'load' });
 for (let k = 0; k < 900; k++) { if (await page.evaluate('!!(window.stageReady || window.stageError)')) break; await new Promise(r => setTimeout(r, 200)); }
 const err = await page.evaluate('window.stageError'); if (err) { console.error(err); process.exit(1); }
 const frames = await page.evaluate('window.FRAMES');
@@ -41,7 +41,7 @@ console.log(`${mode}: ${frames} Bilder (${(frames / fps).toFixed(1)} s) …`);
 fs.mkdirSync(path.join(here, 'out'), { recursive: true }); fs.mkdirSync(path.join(here, 'frames'), { recursive: true });
 let ff = null;
 if (!preview) {
-  const out = path.join(here, 'out', `raumplaner-${mode}${from > 0 || to < 1e9 ? '-teil' : ''}.mp4`);
+  const out = path.join(here, 'out', `raumplaner-${mode}${opt('lang', '') ? '-' + opt('lang', '') : ''}${from > 0 || to < 1e9 ? '-teil' : ''}.mp4`);
   // --mblur n: n Teilbilder je Videobild, davon die erste Hälfte gemittelt (180°-Verschluss, ab dem Bildzeitpunkt) → echte Bewegungsunschärfe
   const vf = mblur ? ['-vf', `tmix=frames=${Math.max(1, mblur / 2)},select='eq(mod(n\\,${mblur})\\,${Math.max(1, mblur / 2) - 1})',setpts=N/(${outFps}*TB)`] : [];
   const enc = mblur ? ['-c:v', 'prores_ks', '-profile:v', '3', '-pix_fmt', 'yuv422p10le'] : ['-c:v', 'libx264', '-preset', 'slow', '-crf', '15', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-tune', 'film', '-movflags', '+faststart'];
