@@ -529,6 +529,9 @@ function short() {
   $('#grain').style.display = 'none'; $('#vign').style.display = 'none'; $('#stars').style.opacity = 0.35;
   $('#bg').style.background = 'radial-gradient(120% 90% at 50% 40%,#1c1c1e 0%,#0a0a0b 55%,#000 100%)';
   window.SHORT_VO = [0.3, 4.55, 8.85, 11.3, 15.05, 18.85, 21.7];
+  // Szenenlängen: Englisch auf die Sprachaufnahme geschnitten (Stimme ab 0,3 s), Deutsch wie bisher
+  const TL = EN ? { hk: 3.9, pl: 4.6, fd: 2.44, wd: 3.48 } : { hk: 3.3, pl: 2.7, fd: 3.8, wd: 3.8 };
+  const h = x => x * TL.hk / 3.3, p = x => x * TL.pl / 2.7, kf = TL.fd / 3.8, kw = TL.wd / 3.8;
   const UIc = { op: 1, rad: 34, blur: 0, br: 1, x: 0 };
   const tap = (sel, t0, t1, fn) => { moveCursorTo(() => elXY(W(), sel), t0, t1); click(t1 + 0.04, fn || (() => W().document.querySelector(sel)?.click())); };
   const go3D = (opts, then) => { CUR.show = 0; CUR.card = false; setBP({ op: 0 }); setPhone({ op: 0 }); loadState(r(), opts, then); clean(true); r().setMode('3d'); threeReady(r()); setCard({ op: 1, s: 1, rx: 0, ry: 0, x: 0, y: 0, rad: 0, blur: 0, br: 1 }); };
@@ -537,30 +540,30 @@ function short() {
 
   // ---------- 1) Hook: fertiges Haus in der Abendsonne, langsame Drohnenfahrt ----------
   at(0, () => { LOOK = 'golden'; SUN = [30, 8.5, -22]; go3D({ roof: 'sattel', roofFloor: true, roofTex: 'anthrazit' }); r().setWhole(true); Object.assign(FX, { focus: [6, 3, 4.5], aperture: 0.00035, ao: 0.9 }); });
-  during(0, 3.3, t => camPath(r(), [[32, 1.0, 22], [29, 1.35, 19.6], [26.4, 1.75, 17.4]], [[5.5, 5.4, 4.0], [5.5, 5.1, 4.0], [5.7, 4.8, 4.0]], eout(seg(t, -1.2, 3.4)), lerp(40, 38, seg(t, 0, 3.3))));
-  ktext(L('~Ihr ~baut?', '~Walk ~in.'), { top: '120px' }, 0.3, 2.95);
-  ktext(L('Plant erst hier.', "Before it's built."), { top: '178px' }, 1.7, 2.95);
-  fadeK.push([3.12, 0], [3.3, 1], [3.34, 1], [3.5, 0]);
+  during(0, h(3.3), t => camPath(r(), [[32, 1.0, 22], [29, 1.35, 19.6], [26.4, 1.75, 17.4]], [[5.5, 5.4, 4.0], [5.5, 5.1, 4.0], [5.7, 4.8, 4.0]], eout(seg(t, h(-1.2), h(3.4))), lerp(40, 38, seg(t, 0, h(3.3)))));
+  ktext(L('~Ihr ~baut?', '~Walk ~in.'), { top: '120px' }, 0.3, h(2.95));
+  ktext(L('Plant erst hier.', "Before it's built."), { top: '178px' }, h(1.7), h(2.95));
+  fadeK.push([h(3.3) - 0.18, 0], [h(3.3), 1], [h(3.3) + 0.04, 1], [h(3.3) + 0.2, 0]);
 
   // ---------- 2) Grundriss am Handy ----------
-  const G = 3.3;
+  const G = h(3.3);
   at(G, () => {
     FX.aperture = 0; loadState(r(), {}, s => { s.floors = [s.floors[0]]; Object.assign(s.floors[0], { rooms: [], openings: [], items: [] }); });
     clean(false); r().setMode('plan'); setCard({ ...UIc, s: 0.84, rx: 9, ry: -12, y: 70 }); CUR.card = true; CUR.x = 330; CUR.y = 900; CUR.show = 1;
   });
   at(G + 0.04, () => { const P = r().P, cv = W().document.getElementById('plan'); P.scale = 38; P.ox = (cv.clientWidth - 12 * 38) / 2; P.oy = (cv.clientHeight - 9 * 38) / 2 - 10; r().requestPlanDraw(); });
-  during(G, G + 2.7, t => { const u = eout(seg(t, G, G + 2.75)); setCard({ s: lerp(0.84, 0.78, u), rx: lerp(9, 2, u), ry: lerp(-12, 5, u), y: lerp(70, 64, u) }); });
-  tap('#m-draw', G + 0.08, G + 0.32);
-  tap('[data-mtool="rect"]', G + 0.42, G + 0.66);
-  EG.slice(0, 4).forEach(([n, a, b], i) => drawRect(W, G + 0.76 + i * 0.4, a, b, n, 0.4));
-  at(G + 2.42, () => { const f = r().state.floors[0], add = (name, points) => f.rooms.push({ id: r().uid(), name, points, floor: null, wallSpec: null });
+  during(G, G + p(2.7), t => { const u = eout(seg(t, G, G + p(2.75))); setCard({ s: lerp(0.84, 0.78, u), rx: lerp(9, 2, u), ry: lerp(-12, 5, u), y: lerp(70, 64, u) }); });
+  tap('#m-draw', G + p(0.08), G + p(0.32));
+  tap('[data-mtool="rect"]', G + p(0.42), G + p(0.66));
+  EG.slice(0, 4).forEach(([n, a, b], i) => drawRect(W, G + p(0.76 + i * 0.4), a, b, n, p(0.4)));
+  at(G + p(2.42), () => { const f = r().state.floors[0], add = (name, points) => f.rooms.push({ id: r().uid(), name, points, floor: null, wallSpec: null });
     add('Wohnen & Essen', [[0, 0], [7, 0], [7, 3.5], [4, 3.5], [4, 6], [0, 6]]); add('Arbeitszimmer', [[0, 6], [4, 6], [4, 9], [0, 9]]); add('Hauswirtschaft', [[4, 6], [7, 6], [7, 9], [4, 9]]);
     r().renderPlanPanels(); r().requestPlanDraw(); });
-  tap('#m-go3d', G + 2.3, G + 2.58, () => {});
-  ktext(L('01 · Grundriss', '01 · Floor plan'), { top: '40px' }, G + 0.1, G + 2.6, 'eb', { st: 0.03, di: 0.5 }); ktext(L('Vom Plan …', 'From plan …'), { top: '66px' }, G + 1.2, G + 2.6);
+  tap('#m-go3d', G + p(2.3), G + p(2.58), () => {});
+  ktext(L('01 · Grundriss', '01 · Floor plan'), { top: '40px' }, G + 0.1, G + p(2.6), 'eb', { st: 0.03, di: 0.5 }); ktext(L('Vom Plan …', 'From plan …'), { top: '66px' }, G + p(1.2), G + p(2.6));
 
   // ---------- 3) … zu 3D: Draufsicht passt genau auf den Plan, Wände wachsen, Kran schwenkt herunter ----------
-  const Z = 6.0, C3 = [6, 1.2, 4.5], endP = orbitAt(C3, 20, 6.5, 0.75);
+  const Z = G + p(2.7), C3 = [6, 1.2, 4.5], endP = orbitAt(C3, 20, 6.5, 0.75);
   at(Z, () => { go3D({ roof: 'flach' }); r().setWhole(false); r().T3.cut = 0.05; r().build3D(); Object.assign(FX, { aperture: 0, ao: 0.9 }); });
   during(Z, Z + 2.25, t => { const u = eio(seg(t, Z + 0.1, Z + 2.1)); const c = u >= 0.999 ? null : lerp(0.05, 2.75, u); if (c !== r().T3.cut) { r().T3.cut = c; r().build3D(); } });
   during(Z, Z + 2.45, t => camPath(r(), [[6, 25, 4.52], [6, 22.5, 6.5], [13, 14, 15], endP], [[6, 0, 4.5], [6, 0, 4.5], [6, 0.6, 4.5], C3], eio(seg(t, Z, Z + 2.45)), lerp(50, 46, seg(t, Z, Z + 2.45))));
@@ -569,7 +572,7 @@ function short() {
   ktext(L('~Mit einem Klick.', '~In one click.'), { top: '170px' }, Z + 1.0, Z + 2.35, 'sub');
 
   // ---------- 4) Dachformen: drei Schnitte im Takt, die Kamera dreht durch ----------
-  const D = 8.7, CR = [6, 3.0, 4.5], dt3 = 0.77;
+  const D = Z + 2.7, CR = [6, 3.0, 4.5], dt3 = 0.77;
   [['sattel', true, 'anthrazit', L('Satteldach', 'Gable roof')], ['walm', true, 'ziegel', L('Walmdach', 'Hip roof')], ['pult', true, 'anthrazit', L('Pultdach', 'Shed roof')]].forEach(([roof, rf, tex, name], i) => {
     at(D + i * dt3, () => { SUN = [30, 8.5, -22]; go3D({ roof, roofFloor: rf, roofTex: tex }); r().setWhole(true); Object.assign(FX, { focus: [6, 3, 4.5], aperture: 0.0004 }); });
     ktext(name, { top: '128px' }, D + i * dt3 + 0.02, D + (i + 1) * dt3 - 0.12, 'hl', { st: 0.0, di: 0.4, dout: 0.1 });
@@ -582,35 +585,35 @@ function short() {
   const E = D + 3 * dt3; // 11.01
   at(E, () => { go3D({ roof: 'flach' }, stripLounge); r().setWhole(false); r().T3.cut = 1.5; r().build3D(); Object.assign(FX, { focus: [9.6, 0.5, 7.3], aperture: 0.0005 }); });
   at(E, () => { SUN = [16, 15, -14]; });
-  during(E, E + 3.8, t => camPath(r(), [[12.9, 8.2, 14.4], [12.1, 7.0, 13.2], [11.6, 6.3, 12.5]], [[9.3, 0.6, 7.1], [9.5, 0.45, 7.35], [9.6, 0.4, 7.45]], eout(seg(t, E - 0.25, E + 3.9)), 44));
-  LOUNGE_POPS.forEach((f, i) => popItem(r, 0, f, E + 0.25 + i * 0.2));
+  during(E, E + 3.8 * kf, t => camPath(r(), [[12.9, 8.2, 14.4], [12.1, 7.0, 13.2], [11.6, 6.3, 12.5]], [[9.3, 0.6, 7.1], [9.5, 0.45, 7.35], [9.6, 0.4, 7.45]], eout(seg(t, E - 0.25, E + 3.9 * kf)), 44));
+  LOUNGE_POPS.forEach((f, i) => popItem(r, 0, f, E + (0.25 + i * 0.2) * Math.max(kf, 0.75)));
   const swap = (t, fn) => at(t, () => { fn(roomOf(r(), 0, 'Lounge')); r().build3D(); });
-  swap(E + 1.9, x => { x.floor = { tex: 'marmor', color: '#eceae4' }; });
-  swap(E + 2.35, x => { x.floor = { tex: 'teppich', color: '#6f7d8c' }; });
-  swap(E + 2.8, x => { x.floor = { tex: 'parkett', color: '#9a6438' }; x.wallSpec = { tex: 'farbe', color: '#cfdccb' }; });
-  head(L('02 · Einrichten', '02 · Furnish'), L('Einrichten,|Böden, ~Farben.', 'Furniture,|floors, ~colors.'), E + 0.2, E + 3.55);
+  swap(E + 1.9 * kf, x => { x.floor = { tex: 'marmor', color: '#eceae4' }; });
+  swap(E + 2.35 * kf, x => { x.floor = { tex: 'teppich', color: '#6f7d8c' }; });
+  swap(E + 2.8 * kf, x => { x.floor = { tex: 'parkett', color: '#9a6438' }; x.wallSpec = { tex: 'farbe', color: '#cfdccb' }; });
+  head(L('02 · Einrichten', '02 · Furnish'), L('Einrichten,|Böden, ~Farben.', 'Furniture,|floors, ~colors.'), E + 0.2, E + 3.55 * kf);
 
   // ---------- 6) Durchgehen: ruhige Seitwärtsfahrt im großen Wohn- und Essbereich (keine Treppe, weites Bildfeld) ----------
-  const B = E + 3.8; // 14.81
+  const B = E + 3.8 * kf;
   at(B, () => { loadState(r(), { roof: 'flach' }); clean(true); setCard({ op: 1, s: 1, rx: 0, ry: 0, x: 0, y: 0, rad: 0 }); r().setWhole(false); r().T3.cut = null;
     r().state.activeFloor = 'fEG'; r().T3.sel = null; r().startWalk(); r().T3.camera.position.y = 1.62;
     SUN = [14, 14, -16]; Object.assign(FX, { focus: 3.4, aperture: 0.00012 }); });
-  during(B, B + 3.8, t => {
-    const W2 = r().T3.walk, u = sm(seg(t, B - 0.9, B + 4.4));
+  during(B, B + 3.8 * kw, t => {
+    const W2 = r().T3.walk, u = sm(seg(t, B - 0.9, B + 4.4 * kw));
     const px = lerp(1.3, 2.0, u), pz = lerp(5.6, 3.45, u), tx = lerp(3.6, 6.0, u), tz = lerp(0.3, 0.8, u), ty = lerp(0.85, 0.95, u);
     W2.yaw = Math.atan2(-(tx - px), -(tz - pz)); W2.pitch = Math.atan2(ty - 1.62, Math.hypot(tx - px, tz - pz));
     const cm = r().T3.camera; cm.position.set(px, 1.62, pz); W2.vy = 0; W2.ground = true;
     r().setFov(86);
   });
-  at(B + 3.8, () => { if (r().T3.walk.active) r().stopWalk(); });
-  ktext(L('03 · Durchlaufen', '03 · Walk through'), { top: '92px' }, B + 0.2, B + 3.5, 'eb', { st: 0.03, di: 0.5 }); ktext(L('Bevor es ~steht.', 'Like you ~live there.'), { top: '118px' }, B + 1.05, B + 3.5);
+  at(B + 3.8 * kw, () => { if (r().T3.walk.active) r().stopWalk(); });
+  ktext(L('03 · Durchlaufen', '03 · Walk through'), { top: '92px' }, B + 0.2, B + 3.5 * kw, 'eb', { st: 0.03, di: 0.5 }); ktext(L('Bevor es ~steht.', 'Like you ~live there.'), { top: '118px' }, B + 1.05 * kw, B + 3.5 * kw);
 
   // ---------- 7) Blaupause ----------
-  const X = B + 3.8; // 18.61
+  const X = B + 3.8 * kw;
   at(X, () => { setCard({ op: 0 }); FX.aperture = 0; setBP({ op: 1, k: 'all', wipe: 0, glow: 0 }); });
   during(X, X + 2.4, t => { const u = seg(t, X, X + 2.4);
     setBP({ wipe: eio(seg(t, X + 0.05, X + 1.3)), s: lerp(0.2, 0.235, sm(u)), rx: lerp(48, 18, eout5(seg(t, X, X + 1.6))), rz: lerp(-10, -3, eout5(seg(t, X, X + 1.6))), ry: lerp(-6, 4, sm(u)), y: lerp(250, 110, eout5(seg(t, X, X + 1.6))), glow: 0.5 * sm(seg(t, X + 0.9, X + 1.9)) }); });
-  head(L('04 · Blaupause', '04 · Blueprint'), L('Für den ~Architekten.', 'For your ~architect.'), X + 0.2, X + 2.15);
+  head(L('04 · Blaupause', 'Blueprint included'), L('Für den ~Architekten.', 'Free. ~No ~sign-up.'), X + 0.2, X + 2.15);
   fadeK.push([X + 2.2, 0], [X + 2.4, 1], [X + 2.45, 1], [X + 2.75, 0]);
 
   // ---------- 8) Abspann: Haus am Abend, Schärfe zieht weg in Lichtpunkte ----------
@@ -623,7 +626,7 @@ function short() {
   cue(text('<span class="url">' + L('Kostenlos · im Browser · ohne Anmeldung', 'Free · in your browser · no sign-up') + '</span>', { top: '560px' }, 'center'), A + 1.7, 999, { di: 0.9, y: 10, blur: 10 });
   cue(text('<span class="url gh">designstraub.github.io/raumplaner</span>', { top: '596px' }, 'center'), A + 2.1, 999, { di: 0.9, y: 10, blur: 10 });
   fadeK.push([A + 4.3, 0], [A + 4.8, 1]);
-  window.SHORT_T = { G, Z, D, E, B, X, A };
+  window.SHORT_T = { G, Z, D, E, B, X, A, END: A + 4.8 }; console.log('SHORT_T ' + JSON.stringify(window.SHORT_T));
   return A + 4.8;
 }
 
