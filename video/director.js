@@ -137,7 +137,9 @@ function loadState(r, opts, then) {
   const s = win.buildDemoState(opts || {});
   then?.(s);
   r.state = s;
-  return s;
+  // Keine Möbel, die durchs Dach stoßen (z. B. ein Regal an der Traufwand) – im Video darf nichts falsch aussehen
+  const rf = r.state.floors.find(f => f.roof); if (rf && r.itemRoofClash) { const n = rf.items.length; rf.items = rf.items.filter(it => !r.itemRoofClash(it, rf)); if (rf.items.length !== n) r.build3D(); }
+  return r.state;
 }
 function threeReady(r) { r.T3.introDone = true; r.T3.fitted = true; r.T3.controls.maxPolarAngle = Math.PI * 0.99; r.T3.controls.minDistance = 0.1; r.T3.controls.maxDistance = 400; }
 function cam(r, p, l, fov) {
@@ -268,15 +270,15 @@ const BAR = PORT ? 0 : Math.round((VH - VW / 2.39) / 2);
 
 /* ---------- Gemeinsame Bausteine ---------- */
 const EG = [
-  ['Küche', [7, 0], [12, 3.5]], ['Lounge', [7, 6], [12, 9]], ['Diele', [4, 3.5], [9, 6]], ['Windfang', [9, 3.5], [12, 6]],
-  ['Arbeitszimmer', [0, 6], [4, 9]], ['Hauswirtschaft', [4, 6], [7, 9]],
+  ['Küche', [7, 0], [12, 3.5]], ['Lounge', [4, 6], [12, 9]], ['Diele', [4, 3.5], [9, 6]], ['Windfang', [9, 3.5], [12, 6]],
+  ['Arbeitszimmer', [0, 6], [4, 9]],
 ];
 const LOUNGE_POPS = [
-  r => ({ id: r.uid(), type: 'sofa', name: 'Sofa', x: 9.5, y: 6.5, rot: 0, color: '#6b7787' }),
-  r => ({ id: r.uid(), type: 'teppich', name: 'Teppich', x: 9.5, y: 7.5, rot: 0, color: '#e7cf8a', w: 2.4, d: 1.8 }),
-  r => ({ id: r.uid(), type: 'couchtisch', name: 'Couchtisch', x: 9.5, y: 7.6, rot: 0, color: '#c8a27a' }),
-  r => ({ id: r.uid(), type: 'sessel', name: 'Sessel', x: 11.3, y: 8.1, rot: Math.PI / 2 * 1.4, color: '#a8754f' }),
-  r => ({ id: r.uid(), type: 'lampe', name: 'Stehlampe', x: 7.5, y: 8.5, rot: 0, color: '#f3ead8' }),
+  r => ({ id: r.uid(), type: 'sofa', name: 'Sofa', x: 9.0, y: 6.55, rot: 0, color: '#6b7787' }),
+  r => ({ id: r.uid(), type: 'teppich', name: 'Teppich', x: 9.0, y: 7.55, rot: 0, color: '#e7cf8a', w: 2.6, d: 1.9 }),
+  r => ({ id: r.uid(), type: 'couchtisch', name: 'Couchtisch', x: 9.0, y: 7.6, rot: 0, color: '#c8a27a' }),
+  r => ({ id: r.uid(), type: 'sessel', name: 'Sessel', x: 10.95, y: 7.9, rot: Math.PI / 2 * 1.4, color: '#a8754f' }),
+  r => ({ id: r.uid(), type: 'lampe', name: 'Stehlampe', x: 7.45, y: 6.45, rot: 0, color: '#f3ead8' }),
   r => ({ id: r.uid(), type: 'pflanze', name: 'Pflanze', x: 11.55, y: 6.45, rot: 0, color: '#c8b8a6' }),
 ];
 const stripLounge = s => { const f = s.floors[0]; f.items = f.items.filter(it => !(it.x > 7 && it.y > 6)); };
@@ -557,7 +559,7 @@ function short() {
   tap('[data-mtool="rect"]', G + p(0.42), G + p(0.66));
   EG.slice(0, 4).forEach(([n, a, b], i) => drawRect(W, G + p(0.76 + i * 0.4), a, b, n, p(0.4)));
   at(G + p(2.42), () => { const f = r().state.floors[0], add = (name, points) => f.rooms.push({ id: r().uid(), name, points, floor: null, wallSpec: null });
-    add('Wohnen & Essen', [[0, 0], [7, 0], [7, 3.5], [4, 3.5], [4, 6], [0, 6]]); add('Arbeitszimmer', [[0, 6], [4, 6], [4, 9], [0, 9]]); add('Hauswirtschaft', [[4, 6], [7, 6], [7, 9], [4, 9]]);
+    add('Wohnen & Essen', [[0, 0], [7, 0], [7, 3.5], [4, 3.5], [4, 6], [0, 6]]); add('Arbeitszimmer', [[0, 6], [4, 6], [4, 9], [0, 9]]);
     r().renderPlanPanels(); r().requestPlanDraw(); });
   tap('#m-go3d', G + p(2.3), G + p(2.58), () => {});
   ktext(L('01 · Grundriss', '01 · Floor plan'), { top: '40px' }, G + 0.1, G + p(2.6), 'eb', { st: 0.03, di: 0.5 }); ktext(L('Vom Plan …', 'From plan …'), { top: '66px' }, G + p(1.2), G + p(2.6));
@@ -573,19 +575,19 @@ function short() {
 
   // ---------- 4) Dachformen: drei Schnitte im Takt, die Kamera dreht durch ----------
   const D = Z + 2.7, CR = [6, 3.0, 4.5], dt3 = 0.77;
-  [['sattel', true, 'anthrazit', L('Satteldach', 'Gable roof')], ['walm', true, 'ziegel', L('Walmdach', 'Hip roof')], ['pult', true, 'anthrazit', L('Pultdach', 'Shed roof')]].forEach(([roof, rf, tex, name], i) => {
-    at(D + i * dt3, () => { SUN = [30, 8.5, -22]; go3D({ roof, roofFloor: rf, roofTex: tex }); r().setWhole(true); Object.assign(FX, { focus: [6, 3, 4.5], aperture: 0.0004 }); });
+  [['sattel', { roofFloor: true }, 'anthrazit', L('Satteldach', 'Gable roof')], ['walm', { attic: true, pitch: 28 }, 'ziegel', L('Walmdach', 'Hip roof')], ['pult', { attic: true, pitch: 12 }, 'anthrazit', L('Pultdach', 'Shed roof')]].forEach(([roof, ro, tex, name], i) => {
+    at(D + i * dt3, () => { SUN = [30, 8.5, -22]; go3D({ roof, ...ro, roofTex: tex }); r().setWhole(true); Object.assign(FX, { focus: [6, 3, 4.5], aperture: 0.0004 }); });
     ktext(name, { top: '128px' }, D + i * dt3 + 0.02, D + (i + 1) * dt3 - 0.12, 'hl', { st: 0.0, di: 0.4, dout: 0.1 });
   });
   ktext(L('Jede Dachform', 'Any roof'), { top: '96px' }, D - 0.03, D + 3 * dt3 - 0.1, 'eb', { st: 0.03, di: 0.5 });
-  during(D, D + 3 * dt3, t => { const a = 1.5 + 0.55 * eout5(seg(t, D, D + 0.45)) + 0.55 * seg(t, D, D + 3 * dt3) + 0.6 * Math.pow(seg(t, D + 3 * dt3 - 0.24, D + 3 * dt3), 3);
+  during(D, D + 3 * dt3, t => { const a = 1.85 + 0.55 * eout5(seg(t, D, D + 0.45)) + 0.55 * seg(t, D, D + 3 * dt3) + 0.6 * Math.pow(seg(t, D + 3 * dt3 - 0.24, D + 3 * dt3), 3);
     orbit(r(), CR, lerp(35, 32, seg(t, D, D + 3 * dt3)), lerp(9.5, 8.0, seg(t, D, D + 3 * dt3)), a, 36); });
 
   // ---------- 5) Einrichten: Möbel fallen an ihren Platz, Böden und Wände wechseln ----------
   const E = D + 3 * dt3; // 11.01
-  at(E, () => { go3D({ roof: 'flach' }, stripLounge); r().setWhole(false); r().T3.cut = 1.5; r().build3D(); Object.assign(FX, { focus: [9.6, 0.5, 7.3], aperture: 0.0005 }); });
+  at(E, () => { go3D({ roof: 'flach' }, stripLounge); r().setWhole(false); r().T3.cut = 1.5; r().build3D(); Object.assign(FX, { focus: [9.1, 0.5, 7.3], aperture: 0.0005 }); });
   at(E, () => { SUN = [16, 15, -14]; });
-  during(E, E + 3.8 * kf, t => camPath(r(), [[12.9, 8.2, 14.4], [12.1, 7.0, 13.2], [11.6, 6.3, 12.5]], [[9.3, 0.6, 7.1], [9.5, 0.45, 7.35], [9.6, 0.4, 7.45]], eout(seg(t, E - 0.25, E + 3.9 * kf)), 44));
+  during(E, E + 3.8 * kf, t => camPath(r(), [[12.9, 8.2, 14.4], [12.1, 7.0, 13.2], [11.6, 6.3, 12.5]], [[8.8, 0.6, 7.1], [9.0, 0.45, 7.35], [9.1, 0.4, 7.45]], eout(seg(t, E - 0.25, E + 3.9 * kf)), 44));
   LOUNGE_POPS.forEach((f, i) => popItem(r, 0, f, E + (0.25 + i * 0.2) * Math.max(kf, 0.75)));
   const swap = (t, fn) => at(t, () => { fn(roomOf(r(), 0, 'Lounge')); r().build3D(); });
   swap(E + 1.9 * kf, x => { x.floor = { tex: 'marmor', color: '#eceae4' }; });
@@ -619,8 +621,8 @@ function short() {
   // ---------- 8) Abspann: Haus am Abend, Schärfe zieht weg in Lichtpunkte ----------
   const A = X + 2.42; // 21.03
   at(A, () => { LOOK = 'day'; setBP({ op: 0 }); go3D({ roof: 'sattel', roofFloor: true, night: true }); r().setWhole(true); Object.assign(FX, { focus: [6, 2.5, 4.5], aperture: 0.0001, ao: 0.7 }); });
-  during(A, A + 4.8, t => { const a = lerp(1.08, 0.96, seg(t, A, A + 4.8)), rd = lerp(31, 28.5, sm(seg(t, A, A + 4.8)));
-    cam(r(), [6 + Math.sin(a) * rd, 3.4, 4.5 + Math.cos(a) * rd], [6, 5.0, 4.5], 46);
+  during(A, A + 4.8, t => { const a = lerp(0.6, 0.5, seg(t, A, A + 4.8)), rd = lerp(31, 28.5, sm(seg(t, A, A + 4.8)));   // von Süden: Balkon mit Glastür ganz im Bild, keine Laterne davor
+    cam(r(), [6 + Math.sin(a) * rd, 3.4, 4.5 + Math.cos(a) * rd], [4.6, 5.0, 4.5], 46);
     FX.aperture = lerp(0.0002, 0.0022, sm(seg(t, A + 0.3, A + 1.6))); setCard({ br: lerp(1, 0.55, sm(seg(t, A + 0.3, A + 1.6))) }); });
   window.ENDCARD_T = A + 0.45;
   cue(text('<span class="url">' + L('Kostenlos · im Browser · ohne Anmeldung', 'Free · in your browser · no sign-up') + '</span>', { top: '560px' }, 'center'), A + 1.7, 999, { di: 0.9, y: 10, blur: 10 });
