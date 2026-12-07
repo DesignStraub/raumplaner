@@ -3,3 +3,5 @@ frames/
 out/
 vo/
 musik/
+audio/*.wav
+blender/fonts/

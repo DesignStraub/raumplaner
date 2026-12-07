@@ -12,7 +12,7 @@ import { fileURLToPath } from 'url';
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.resolve(here, '..');
 const args = process.argv.slice(2), mode = args[0] === 'short' ? 'short' : 'trailer';
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
-const fps = +opt('fps', 30), preview = +opt('preview', 0), from = +opt('from', 0), to = +opt('to', 1e9);
+const mblur = +opt('mblur', 0), outFps = +opt('fps', 30), fps = mblur ? outFps * mblur : outFps, preview = +opt('preview', 0), from = +opt('from', 0), to = +opt('to', 1e9);
 const chrome = opt('chrome', process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome');
 
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.txt': 'text/plain', '.json': 'application/json', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png' };
@@ -32,7 +32,7 @@ await page.setViewport(portrait ? { width: 540, height: 960, deviceScaleFactor: 
 page.on('console', m => { const t = m.type(); if (t === 'error' || t === 'warning' || t === 'warn') console.log('[seite]', t, m.text().slice(0, 300)); });
 page.on('pageerror', e => console.log('[fehler]', e.message));
 await page.evaluateOnNewDocument(fs.readFileSync(path.join(here, 'shim.js'), 'utf8'));
-await page.goto(`http://127.0.0.1:${port}/video/stage.html?mode=${mode}&fps=${fps}${args.includes('--dbg') ? '&dbg' : ''}`, { waitUntil: 'load' });
+await page.goto(`http://127.0.0.1:${port}/video/stage.html?mode=${mode}&fps=${fps}${args.includes('--dbg') ? '&dbg' : ''}${args.includes('--thumb') ? '&thumb' : ''}`, { waitUntil: 'load' });
 for (let k = 0; k < 900; k++) { if (await page.evaluate('!!(window.stageReady || window.stageError)')) break; await new Promise(r => setTimeout(r, 200)); }
 const err = await page.evaluate('window.stageError'); if (err) { console.error(err); process.exit(1); }
 const frames = await page.evaluate('window.FRAMES');
@@ -42,9 +42,13 @@ fs.mkdirSync(path.join(here, 'out'), { recursive: true }); fs.mkdirSync(path.joi
 let ff = null;
 if (!preview) {
   const out = path.join(here, 'out', `raumplaner-${mode}${from > 0 || to < 1e9 ? '-teil' : ''}.mp4`);
-  ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-',
-    '-c:v', 'libx264', '-preset', 'slow', '-crf', '15', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-tune', 'film', '-movflags', '+faststart', '-r', String(fps), out], { stdio: ['pipe', 'inherit', 'inherit'] });
-  console.log('→', out);
+  // --mblur n: n Teilbilder je Videobild, davon die erste Hälfte gemittelt (180°-Verschluss, ab dem Bildzeitpunkt) → echte Bewegungsunschärfe
+  const vf = mblur ? ['-vf', `tmix=frames=${Math.max(1, mblur / 2)},select='eq(mod(n\\,${mblur})\\,${Math.max(1, mblur / 2) - 1})',setpts=N/(${outFps}*TB)`] : [];
+  const enc = mblur ? ['-c:v', 'prores_ks', '-profile:v', '3', '-pix_fmt', 'yuv422p10le'] : ['-c:v', 'libx264', '-preset', 'slow', '-crf', '15', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-tune', 'film', '-movflags', '+faststart'];
+  const outF = mblur ? out.replace(/\.mp4$/, '-roh.mov') : out;
+  ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-', ...vf,
+    ...enc, '-r', String(outFps), outF], { stdio: ['pipe', 'inherit', 'inherit'] });
+  console.log('→', outF);
 }
 const t0 = Date.now();
 const last = Math.min(frames, Math.ceil((to + 0.5) * fps));

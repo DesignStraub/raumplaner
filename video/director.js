@@ -41,8 +41,10 @@ function track(keys) {
 
 /* ---------- Zeitplan ---------- */
 const EV = [], DUR = [];
-const at = (t, fn) => EV.push({ t, fn });
-const during = (a, b, fn) => DUR.push({ a, b, fn });
+// Ereignisse aufs 1/30-s-Raster: Schnitte fallen so nie mitten in eine Belichtung (Bewegungsunschärfe aus Teilbildern)
+const qt = t => Math.round(t * 30) / 30;
+const at = (t, fn) => EV.push({ t: qt(t), fn });
+const during = (a, b, fn) => DUR.push({ a: qt(a), b: qt(b), fn });
 let evI = 0;
 
 /* ---------- Texte ---------- */
@@ -118,6 +120,7 @@ body.vclean>header,body.vclean aside,body.vclean .floorbar,body.vclean .statusba
 body.booting>header,body.booting>main{animation:none!important;opacity:1!important;transform:none!important}
 .view.enter{animation:none!important}`;
 async function bootApp(frame, w, h) {
+  try { localStorage.setItem('rp-gfx', JSON.stringify({ mode: 'high' })); localStorage.setItem('rp-theme', 'light'); } catch {}
   frame.src = '../index.html?debug';
   for (let i = 0; i < 400; i++) { await sleep(50); try { if (frame.contentWindow.__rp && frame.contentWindow.__vt) break; } catch {} }
   const win = frame.contentWindow, doc = win.document;
@@ -148,20 +151,65 @@ function camPath(r, P, L, u, fov) { cam(r, spline(P, u), spline(L, u), fov); }
 function orbit(r, c, rad, h, ang, fov) { cam(r, [c[0] + Math.sin(ang) * rad, c[1] + h, c[2] + Math.cos(ang) * rad], c, fov); }
 const PK = PORT ? 1.55 : 1; // Hochformat: Kamera weiter weg
 const FOVP = f => PORT ? f + 14 : f;
+// Lichtstimmung fürs Video: 'day' (klar) oder 'golden' (tiefe Abendsonne, lange Schatten)
+let LOOK = 'day', SUN = [30, 8.5, -22];
+const SKY = { day: [[0, '#3b6fb0'], [0.5, '#86b1dd'], [0.86, '#cfe0ee'], [1, '#e6eef3']], golden: [[0, '#34507f'], [0.42, '#7f97bb'], [0.74, '#e3bf9a'], [0.9, '#f6d2a8'], [1, '#f9e0c2']] };
 function grade(r) {
   const T3 = r?.T3; if (!T3?.renderer) return;
-  if (!r.__sky && T3.skyDay?.image?.getContext) {
+  if (r.__sky !== LOOK && T3.skyDay?.image?.getContext) {
     const c = T3.skyDay.image, x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, c.height);
-    [[0, '#3b6fb0'], [0.5, '#86b1dd'], [0.86, '#cfe0ee'], [1, '#e6eef3']].forEach(([t, col]) => g.addColorStop(t, col));
-    x.fillStyle = g; x.fillRect(0, 0, c.width, c.height); T3.skyDay.needsUpdate = true; r.__sky = true;
+    SKY[LOOK].forEach(([t, col]) => g.addColorStop(t, col));
+    x.fillStyle = g; x.fillRect(0, 0, c.width, c.height); T3.skyDay.needsUpdate = true; r.__sky = LOOK;
   }
+  cineUpdate(r);
   if (r.state.world.night) return;
+  if (LOOK === 'golden') {
+    const inside = T3.walk.active || (!T3.whole && T3.cut != null);
+    T3.renderer.toneMappingExposure = inside ? 1.0 : 1.08;
+    T3.scene.fog.color.set('#e8cfb3'); T3.scene.fog.near = 60; T3.scene.fog.far = 300;
+    T3.lights.hemi.color.set('#c4d2e8'); T3.lights.hemi.groundColor.set('#5a4a38'); T3.lights.hemi.intensity = inside ? 0.62 : 0.55;
+    const s = T3.sun; s.color.set('#ffb36b'); s.intensity = 4.6;
+    const tg = s.target.position, want = [tg.x + SUN[0], SUN[1], tg.z + SUN[2]];
+    if (s.position.x !== want[0] || s.position.y !== want[1] || s.position.z !== want[2]) {
+      s.position.set(...want); const c = s.shadow.camera; c.left = -30; c.right = 30; c.top = 30; c.bottom = -30; c.far = 120; c.updateProjectionMatrix();
+    }
+    T3.renderer.shadowMap.needsUpdate = true;
+    return;
+  }
   const inside = T3.walk.active || (!T3.whole && T3.cut != null);
   T3.renderer.toneMappingExposure = inside ? 1.05 : 1.22;
   T3.scene.fog.color.set('#bfd2e4'); T3.scene.fog.near = 70; T3.scene.fog.far = 320;
   T3.lights.hemi.color.set('#d9e7f7'); T3.lights.hemi.intensity = inside ? 0.8 : 0.9;
   const s = T3.sun; s.color.set('#ffe7c7'); s.intensity = 3.3;
   const tg = s.target.position; s.position.set(tg.x + 20, 17, tg.z + 15);
+}
+/* Kino-Optik nur fürs Video: Raumschatten (GTAO) und Tiefenschärfe (Bokeh) in die Nachbearbeitung der App einhängen */
+const FX = { focus: null, aperture: 0, maxblur: 0.032, ao: 0.9 };
+async function cineFX(win) {
+  const r = win.__rp, T3 = r.T3;
+  if (r.GFX.level !== 'high') r.setGfxMode('high');
+  if (!T3.composer) r.applyGfx();
+  const imp = s => win.eval(`import('${s}')`);
+  const [{ GTAOPass }, { BokehPass }] = await Promise.all([imp('three/addons/postprocessing/GTAOPass.js'), imp('three/addons/postprocessing/BokehPass.js')]);
+  const c = T3.composer, w = T3.renderer.domElement.width, h = T3.renderer.domElement.height;
+  const ao = new GTAOPass(T3.scene, T3.camera, w, h);
+  ao.output = GTAOPass.OUTPUT.Default; ao.blendIntensity = FX.ao;
+  ao.updateGtaoMaterial({ radius: 0.55, distanceExponent: 1.4, thickness: 1.5, scale: 1.0, samples: 16 });
+  ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 16 });
+  c.insertPass(ao, 1);
+  const bokeh = new BokehPass(T3.scene, T3.camera, { focus: 10, aperture: 0, maxblur: FX.maxblur });
+  c.insertPass(bokeh, c.passes.length - 2);
+  T3.cine = { ao, bokeh };
+}
+function cineUpdate(r) {
+  const T3 = r.T3, C = T3.cine; if (!C) return;
+  C.ao.enabled = FX.ao > 0; C.ao.blendIntensity = FX.ao;
+  const on = FX.aperture > 0 && FX.focus;
+  C.bokeh.enabled = !!on;
+  if (on) {
+    const p = T3.camera.position, f = typeof FX.focus === 'number' ? FX.focus : Math.hypot(p.x - FX.focus[0], p.y - FX.focus[1], p.z - FX.focus[2]);
+    C.bokeh.uniforms.focus.value = f; C.bokeh.uniforms.aperture.value = FX.aperture; C.bokeh.uniforms.maxblur.value = FX.maxblur;
+  }
 }
 const roomOf = (r, fi, name) => r.state.floors[fi].rooms.find(x => x.name === name);
 // Möbel einblenden (federnd)
@@ -434,92 +482,148 @@ function endCard(t0) {
 }
 
 /* =========================================================
-   SHORT 9:16
+   SHORT 9:16 – Kino-Fassung (goldene Stunde, Tiefenschärfe, Bewegungsunschärfe in der Nachbearbeitung)
    ========================================================= */
+// Wörter steigen einzeln aus einer Maske auf (Apple-Stil). „~wort“ = dünn und grau, „|“ = Zeilenumbruch
+const KT = [];
+function ktext(str, css, t0, t1, cls = 'hl', o = {}) {
+  const el = document.createElement('div'); el.className = 't kt ' + cls; Object.assign(el.style, css);
+  el.innerHTML = str.split('|').map(line => line.trim().split(/\s+/).map(w => `<span class="w"><i${w[0] === '~' ? ' class="g"' : ''}>${w.replace(/^~/, '')}</i></span>`).join(' ')).join('<br>');
+  $('#texts').append(el);
+  const k = { el, t0, t1, ws: [...el.querySelectorAll('.w>i')], st: o.st ?? 0.075, di: o.di ?? 0.6, dout: o.dout ?? 0.32 };
+  KT.push(k); return k;
+}
+function drawKT(t) {
+  let scrim = 0;
+  for (const k of KT) {
+    if (t < k.t0 - 0.01 || t > k.t1 + k.dout) { k.el.style.opacity = 0; continue; }
+    const out = sm(seg(t, k.t1, k.t1 + k.dout));
+    k.el.style.opacity = 1 - out;
+    k.el.style.transform = `translateY(${-out * 14}px)`;
+    k.el.style.filter = (out > 0.01 ? `blur(${out * 7}px) ` : '') + 'drop-shadow(0 2px 16px rgba(0,0,0,.32))';
+    k.ws.forEach((w, i) => { const u = eout5(seg(t, k.t0 + i * k.st, k.t0 + i * k.st + k.di)); w.style.transform = `translateY(${(1 - u) * 108}%)`; });
+    if (k.el.classList.contains('hl')) scrim = Math.max(scrim, sm(seg(t, k.t0 - 0.2, k.t0 + 0.3)) * (1 - out));
+  }
+  $('#scrim').style.opacity = scrim * SCRIM;
+}
+let SCRIM = 1;
+
+// Vorschaubild (Thumbnail) für den Short: Haus in der Abendsonne, großer Titel
+function thumb() {
+  const r = R; bgK = [[0, 1]]; fadeK = [[0, 0]]; flashK = [[0, 0]];
+  $('#grain').style.display = 'none'; $('#vign').style.display = 'none';
+  at(0, () => { LOOK = 'golden'; SUN = [30, 8.5, -22]; CUR.show = 0; loadState(r(), { roof: 'sattel', roofFloor: true, roofTex: 'anthrazit' }); clean(true); r().setMode('3d'); threeReady(r()); r().setWhole(true);
+    setCard({ op: 1, s: 1, rx: 0, ry: 0, x: 0, y: 0, rad: 0, blur: 0, br: 1 }); Object.assign(FX, { focus: [6, 3, 4.5], aperture: 0.0005, ao: 0.9 }); });
+  during(0, 2, () => cam(r(), [27.5, 1.6, 18.2], [5.7, 5.4, 4.0], 40));
+  ktext('Raumplaner · kostenlos', { top: '120px' }, 0, 99, 'eb', { st: 0, di: 0.01 });
+  ktext('Euer Haus|~in 3D.', { top: '150px', fontSize: '84px' }, 0, 99, 'hl', { st: 0, di: 0.01 });
+  ktext('Bevor es gebaut wird.', { top: '342px' }, 0, 99, 'sub', { st: 0, di: 0.01 });
+  SCRIM = 1.3;
+  return 2;
+}
 function short() {
+  if (Q.has('thumb')) return thumb();
   const r = R;
-  bgK = [[0, 1]];
-  fadeK = [[0, 1], [0.4, 0]];
-  flashK = [[0, 0]];
-  const capS = (title, t0, t1, chips = null, top = '70px') => { const c = caption('', title, null, chips, { left: '40px', right: '40px', top }); c.el.querySelector('.ti').style.fontSize = '44px'; return cue(c, t0, t1); };
-  const UI = { op: 1, s: 0.8, rx: 0, ry: 0, x: 0, y: 34, rad: 26, blur: 0, br: 1 }; // App als Handy-Bildschirm, Platz für Titel darüber
-  const tap = (sel, t0, t1, fn) => { moveCursorTo(() => elXY(W(), sel), t0, t1); click(t1 + 0.05, fn || (() => W().document.querySelector(sel)?.click())); };
+  bgK = [[0, 1]]; fadeK = [[0, 1], [0.3, 0]]; flashK = [[0, 0]];
+  $('#grain').style.display = 'none'; $('#vign').style.display = 'none'; $('#stars').style.opacity = 0.35;
+  $('#bg').style.background = 'radial-gradient(120% 90% at 50% 40%,#1c1c1e 0%,#0a0a0b 55%,#000 100%)';
+  window.SHORT_VO = [0.3, 4.55, 8.85, 11.3, 15.05, 18.85, 21.7];
+  const UIc = { op: 1, rad: 34, blur: 0, br: 1, x: 0 };
+  const tap = (sel, t0, t1, fn) => { moveCursorTo(() => elXY(W(), sel), t0, t1); click(t1 + 0.04, fn || (() => W().document.querySelector(sel)?.click())); };
+  const go3D = (opts, then) => { CUR.show = 0; CUR.card = false; setBP({ op: 0 }); setPhone({ op: 0 }); loadState(r(), opts, then); clean(true); r().setMode('3d'); threeReady(r()); setCard({ op: 1, s: 1, rx: 0, ry: 0, x: 0, y: 0, rad: 0, blur: 0, br: 1 }); };
+  const head = (eyebrow, hl, t0, t1, top = 92) => { if (eyebrow) ktext(eyebrow, { top: top + 'px' }, t0 - 0.05, t1, 'eb', { st: 0.03, di: 0.5 }); ktext(hl, { top: (top + 26) + 'px' }, t0 + 0.08, t1); };
+  const orbitAt = (c, rad, h, a) => [c[0] + Math.sin(a) * rad, c[1] + h, c[2] + Math.cos(a) * rad];
 
-  // 1) Hook: fertiges Haus am Abend
-  at(0, () => { setCard({ op: 1, s: 1, rad: 0 }); clean(true); loadState(r(), { roof: 'sattel', roofFloor: true, night: true }); r().setMode('3d'); threeReady(r()); r().setWhole(true); });
-  during(0, 3.1, t => orbit(r(), [6, 2.5, 4.5], lerp(36, 31, sm(seg(t, 0, 3.1))), lerp(12, 9, seg(t, 0, 3.1)), lerp(-0.6, -0.3, seg(t, 0, 3.1)), 62));
-  cue(text('Ihr baut?', { top: '200px' }, 'center mega'), 0.15, 2.7, { di: 0.6, blur: 14, sc: 0.08 });
-  cue(text('Plant erst hier.', { top: '305px', color: '#2997ff', fontSize: '64px' }, 'center mega'), 0.8, 2.7, { di: 0.6, blur: 14, sc: 0.08 });
-  fadeK.push([2.85, 0], [3.05, 1], [3.1, 1], [3.35, 0]);
+  // ---------- 1) Hook: fertiges Haus in der Abendsonne, langsame Drohnenfahrt ----------
+  at(0, () => { LOOK = 'golden'; SUN = [30, 8.5, -22]; go3D({ roof: 'sattel', roofFloor: true, roofTex: 'anthrazit' }); r().setWhole(true); Object.assign(FX, { focus: [6, 3, 4.5], aperture: 0.00035, ao: 0.9 }); });
+  during(0, 3.3, t => camPath(r(), [[32, 1.0, 22], [29, 1.35, 19.6], [26.4, 1.75, 17.4]], [[5.5, 5.4, 4.0], [5.5, 5.1, 4.0], [5.7, 4.8, 4.0]], eout(seg(t, -1.2, 3.4)), lerp(40, 38, seg(t, 0, 3.3))));
+  ktext('~Ihr ~baut?', { top: '120px' }, 0.3, 2.95);
+  ktext('Plant erst hier.', { top: '178px' }, 1.7, 2.95);
+  fadeK.push([3.12, 0], [3.3, 1], [3.34, 1], [3.5, 0]);
 
-  // 2) Grundriss am Handy zeichnen → ein Tipp auf 3D
-  const G = 3.1;
+  // ---------- 2) Grundriss am Handy ----------
+  const G = 3.3;
   at(G, () => {
-    loadState(r(), {}, s => { s.floors = [s.floors[0]]; Object.assign(s.floors[0], { rooms: [], openings: [], items: [] }); });
-    clean(false); r().setMode('plan'); setCard(UI); CUR.card = true; CUR.x = 300; CUR.y = 980; CUR.show = 1;
+    FX.aperture = 0; loadState(r(), {}, s => { s.floors = [s.floors[0]]; Object.assign(s.floors[0], { rooms: [], openings: [], items: [] }); });
+    clean(false); r().setMode('plan'); setCard({ ...UIc, s: 0.84, rx: 9, ry: -12, y: 70 }); CUR.card = true; CUR.x = 330; CUR.y = 900; CUR.show = 1;
   });
-  at(G + 0.06, () => { const P = r().P, cv = W().document.getElementById('plan'); P.scale = 40; P.ox = (cv.clientWidth - 12 * 40) / 2; P.oy = (cv.clientHeight - 9 * 40) / 2 - 30; r().requestPlanDraw(); });
-  tap('#m-draw', G + 0.15, G + 0.55);
-  tap('[data-mtool="rect"]', G + 0.7, G + 1.0);
-  EG.slice(0, 4).forEach(([n, a, b], i) => drawRect(W, G + 1.15 + i * 0.62, a, b, n, 0.62));
-  at(G + 3.7, () => { const f = r().state.floors[0], add = (name, points) => f.rooms.push({ id: r().uid(), name, points, floor: null, wallSpec: null });
+  at(G + 0.04, () => { const P = r().P, cv = W().document.getElementById('plan'); P.scale = 38; P.ox = (cv.clientWidth - 12 * 38) / 2; P.oy = (cv.clientHeight - 9 * 38) / 2 - 10; r().requestPlanDraw(); });
+  during(G, G + 2.7, t => { const u = eout(seg(t, G, G + 2.75)); setCard({ s: lerp(0.84, 0.78, u), rx: lerp(9, 2, u), ry: lerp(-12, 5, u), y: lerp(70, 64, u) }); });
+  tap('#m-draw', G + 0.08, G + 0.32);
+  tap('[data-mtool="rect"]', G + 0.42, G + 0.66);
+  EG.slice(0, 4).forEach(([n, a, b], i) => drawRect(W, G + 0.76 + i * 0.4, a, b, n, 0.4));
+  at(G + 2.42, () => { const f = r().state.floors[0], add = (name, points) => f.rooms.push({ id: r().uid(), name, points, floor: null, wallSpec: null });
     add('Wohnen & Essen', [[0, 0], [7, 0], [7, 3.5], [4, 3.5], [4, 6], [0, 6]]); add('Arbeitszimmer', [[0, 6], [4, 6], [4, 9], [0, 9]]); add('Hauswirtschaft', [[4, 6], [7, 6], [7, 9], [4, 9]]);
     r().renderPlanPanels(); r().requestPlanDraw(); });
-  tap('#m-go3d', G + 3.8, G + 4.3, () => {});
-  capS('Grundriss zeichnen', G + 0.2, G + 4.4, null, '22px');
-  flashK.push([G + 4.4, 0], [G + 4.5, 1, eout], [G + 4.95, 0]);
+  tap('#m-go3d', G + 2.3, G + 2.58, () => {});
+  ktext('01 · Grundriss', { top: '40px' }, G + 0.1, G + 2.6, 'eb', { st: 0.03, di: 0.5 }); ktext('Vom Plan …', { top: '66px' }, G + 1.2, G + 2.6);
 
-  // 3) … zu 3D: Wände wachsen
-  const Z = G + 4.5;
-  at(Z, () => { CUR.show = 0; CUR.card = false; });
-  riseScene(r, Z, Z + 2.6, [[6, 34, 4.6], [4, 27, 13], [-2, 17, 23]], [[6, 0, 4.5], [6, 0.4, 4.5], [6, 0.8, 4.5]], 56, 62);
-  capS('Ein Tipp: 3D', Z + 0.4, Z + 2.4);
-  fadeK.push([Z + 2.4, 0], [Z + 2.6, 0.9], [Z + 2.85, 0]);
+  // ---------- 3) … zu 3D: Draufsicht passt genau auf den Plan, Wände wachsen, Kran schwenkt herunter ----------
+  const Z = 6.0, C3 = [6, 1.2, 4.5], endP = orbitAt(C3, 20, 6.5, 0.75);
+  at(Z, () => { go3D({ roof: 'flach' }); r().setWhole(false); r().T3.cut = 0.05; r().build3D(); Object.assign(FX, { aperture: 0, ao: 0.9 }); });
+  during(Z, Z + 2.25, t => { const u = eio(seg(t, Z + 0.1, Z + 2.1)); const c = u >= 0.999 ? null : lerp(0.05, 2.75, u); if (c !== r().T3.cut) { r().T3.cut = c; r().build3D(); } });
+  during(Z, Z + 2.45, t => camPath(r(), [[6, 25, 4.52], [6, 22.5, 6.5], [13, 14, 15], endP], [[6, 0, 4.5], [6, 0, 4.5], [6, 0.6, 4.5], C3], eio(seg(t, Z, Z + 2.45)), lerp(50, 46, seg(t, Z, Z + 2.45))));
+  during(Z + 2.45, Z + 2.71, t => { const u = seg(t, Z + 2.45, Z + 2.7); orbit(r(), C3, 20, 6.5, 0.75 + 0.75 * u * u * u, 46); });
+  head('', '~zu 3D.', Z + 0.25, Z + 2.35, 40);
+  ktext('~Mit einem Klick.', { top: '170px' }, Z + 1.0, Z + 2.35, 'sub');
 
-  // 4) Dachformen
-  const D = Z + 2.6;
-  roofScene(r, D, D + 3.0, [6, 3.4, 4.5], 30, 8, 0.15, 0.7, 60, [ROOFS[1], ROOFS[2], ROOFS[0]]);
-  capS('Jede Dachform', D + 0.2, D + 2.8, ['Satteldach', 'Walmdach', 'Flachdach']);
-  fadeK.push([D + 2.8, 0], [D + 3.0, 0.9], [D + 3.25, 0]);
+  // ---------- 4) Dachformen: drei Schnitte im Takt, die Kamera dreht durch ----------
+  const D = 8.7, CR = [6, 3.0, 4.5], dt3 = 0.77;
+  [['sattel', true, 'anthrazit', 'Satteldach'], ['walm', true, 'ziegel', 'Walmdach'], ['pult', true, 'anthrazit', 'Pultdach']].forEach(([roof, rf, tex, name], i) => {
+    at(D + i * dt3, () => { SUN = [30, 8.5, -22]; go3D({ roof, roofFloor: rf, roofTex: tex }); r().setWhole(true); Object.assign(FX, { focus: [6, 3, 4.5], aperture: 0.0004 }); });
+    ktext(name, { top: '128px' }, D + i * dt3 + 0.02, D + (i + 1) * dt3 - 0.12, 'hl', { st: 0.0, di: 0.4, dout: 0.1 });
+  });
+  ktext('Jede Dachform', { top: '96px' }, D - 0.03, D + 3 * dt3 - 0.1, 'eb', { st: 0.03, di: 0.5 });
+  during(D, D + 3 * dt3, t => { const a = 1.5 + 0.55 * eout5(seg(t, D, D + 0.45)) + 0.55 * seg(t, D, D + 3 * dt3) + 0.6 * Math.pow(seg(t, D + 3 * dt3 - 0.24, D + 3 * dt3), 3);
+    orbit(r(), CR, lerp(35, 32, seg(t, D, D + 3 * dt3)), lerp(9.5, 8.0, seg(t, D, D + 3 * dt3)), a, 36); });
 
-  // 5) Einrichten
-  const E = D + 3.0;
-  furnishScene(r, E, E + 4.2, [[8.0, 9.5, 17.5], [10.5, 8.5, 16.5]], [[9.2, 0.3, 6.6], [9.6, 0.3, 7.0]], 62);
-  capS('Einrichten', E + 0.3, E + 3.9, ['Möbel', 'Böden', 'Farben']);
-  fadeK.push([E + 4.0, 0], [E + 4.2, 1], [E + 4.45, 0]);
+  // ---------- 5) Einrichten: Möbel fallen an ihren Platz, Böden und Wände wechseln ----------
+  const E = D + 3 * dt3; // 11.01
+  at(E, () => { go3D({ roof: 'flach' }, stripLounge); r().setWhole(false); r().T3.cut = 1.5; r().build3D(); Object.assign(FX, { focus: [9.6, 0.5, 7.3], aperture: 0.0005 }); });
+  at(E, () => { SUN = [16, 15, -14]; });
+  during(E, E + 3.8, t => camPath(r(), [[12.9, 8.2, 14.4], [12.1, 7.0, 13.2], [11.6, 6.3, 12.5]], [[9.3, 0.6, 7.1], [9.5, 0.45, 7.35], [9.6, 0.4, 7.45]], eout(seg(t, E - 0.25, E + 3.9)), 44));
+  LOUNGE_POPS.forEach((f, i) => popItem(r, 0, f, E + 0.25 + i * 0.2));
+  const swap = (t, fn) => at(t, () => { fn(roomOf(r(), 0, 'Lounge')); r().build3D(); });
+  swap(E + 1.9, x => { x.floor = { tex: 'marmor', color: '#eceae4' }; });
+  swap(E + 2.35, x => { x.floor = { tex: 'teppich', color: '#6f7d8c' }; });
+  swap(E + 2.8, x => { x.floor = { tex: 'parkett', color: '#9a6438' }; x.wallSpec = { tex: 'farbe', color: '#cfdccb' }; });
+  head('02 · Einrichten', 'Einrichten,|Böden, ~Farben.', E + 0.2, E + 3.55);
 
-  // 6) Begehen
-  const B = E + 4.2;
-  at(B - 0.05, () => { loadState(r(), { roof: 'flach' }); r().setWhole(false); r().T3.cut = null; });
-  walkScene(r, B, B + 4.0, 0.3, 1);
-  capS('Durchlaufen –<br>bevor es steht', B + 0.3, B + 3.7);
-  fadeK.push([B + 3.8, 0], [B + 4.0, 1], [B + 4.1, 1], [B + 4.35, 0]);
+  // ---------- 6) Durchgehen: ruhige Seitwärtsfahrt im großen Wohn- und Essbereich (keine Treppe, weites Bildfeld) ----------
+  const B = E + 3.8; // 14.81
+  at(B, () => { loadState(r(), { roof: 'flach' }); clean(true); setCard({ op: 1, s: 1, rx: 0, ry: 0, x: 0, y: 0, rad: 0 }); r().setWhole(false); r().T3.cut = null;
+    r().state.activeFloor = 'fEG'; r().T3.sel = null; r().startWalk(); r().T3.camera.position.y = 1.62;
+    SUN = [14, 14, -16]; Object.assign(FX, { focus: 3.4, aperture: 0.00012 }); });
+  during(B, B + 3.8, t => {
+    const W2 = r().T3.walk, u = sm(seg(t, B - 0.9, B + 4.4));
+    const px = lerp(1.3, 2.0, u), pz = lerp(5.6, 3.45, u), tx = lerp(3.6, 6.0, u), tz = lerp(0.3, 0.8, u), ty = lerp(0.85, 0.95, u);
+    W2.yaw = Math.atan2(-(tx - px), -(tz - pz)); W2.pitch = Math.atan2(ty - 1.62, Math.hypot(tx - px, tz - pz));
+    const cm = r().T3.camera; cm.position.set(px, 1.62, pz); W2.vy = 0; W2.ground = true;
+    r().setFov(86);
+  });
+  at(B + 3.8, () => { if (r().T3.walk.active) r().stopWalk(); });
+  ktext('03 · Durchlaufen', { top: '92px' }, B + 0.2, B + 3.5, 'eb', { st: 0.03, di: 0.5 }); ktext('Bevor es ~steht.', { top: '118px' }, B + 1.05, B + 3.5);
 
-  // 7) Blaupause: Menü → Blaupause exportieren → Dialog mit Vorschau
-  const X = B + 4.05;
-  at(X, () => { setBP({ op: 0 }); loadState(r(), { roof: 'sattel', roofFloor: true }); clean(false); r().setMode('3d'); r().setWhole(true); setCard(UI); CUR.card = true; CUR.x = 300; CUR.y = 700; CUR.show = 1; });
-  during(X, X + 3.0, t => orbit(r(), [6, 2.6, 4.5], 40, 14, lerp(0.35, 0.6, seg(t, X, X + 3)), 58));
-  tap('#btn-menu', X + 0.15, X + 0.5);
-  tap('#m-blueprint', X + 0.65, X + 1.0);
-  moveCursorTo(() => elXY(W(), '#bp-save'), X + 1.6, X + 2.1); click(X + 2.15);
-  capS('Als Blaupause<br>exportieren', X + 0.2, X + 2.8, null, '10px');
-  flashK.push([X + 2.75, 0], [X + 2.9, 0.8, eout], [X + 3.3, 0]);
-  // … und als Bogen auf die Bühne
-  const S = X + 2.9;
-  at(S, () => { const d = W().document.getElementById('bp-dlg'); try { d.close(); } catch {} CUR.show = 0; CUR.card = false; setCard({ op: 0 }); setBP({ op: 1, k: 'all', wipe: 1, glow: 0 }); });
-  during(S, S + 1.9, t => { setBP({ s: lerp(0.17, 0.2, sm(seg(t, S, S + 1.9))), rx: lerp(50, 14, eout5(seg(t, S, S + 1.4))), rz: lerp(-12, -4, eout5(seg(t, S, S + 1.4))), y: lerp(220, 60, eout5(seg(t, S, S + 1.4))), glow: 0.4 * sm(seg(t, S + 0.6, S + 1.6)) }); });
-  cue(text('Für Architekt und Bauträger.', { top: '230px' }, 'center cine small'), S + 0.2, S + 1.7, { di: 0.7, y: 10, blur: 10 });
-  fadeK.push([S + 1.7, 0], [S + 1.9, 1], [S + 2.0, 1], [S + 2.3, 0]);
+  // ---------- 7) Blaupause ----------
+  const X = B + 3.8; // 18.61
+  at(X, () => { setCard({ op: 0 }); FX.aperture = 0; setBP({ op: 1, k: 'all', wipe: 0, glow: 0 }); });
+  during(X, X + 2.4, t => { const u = seg(t, X, X + 2.4);
+    setBP({ wipe: eio(seg(t, X + 0.05, X + 1.3)), s: lerp(0.2, 0.235, sm(u)), rx: lerp(48, 18, eout5(seg(t, X, X + 1.6))), rz: lerp(-10, -3, eout5(seg(t, X, X + 1.6))), ry: lerp(-6, 4, sm(u)), y: lerp(250, 110, eout5(seg(t, X, X + 1.6))), glow: 0.5 * sm(seg(t, X + 0.9, X + 1.9)) }); });
+  head('04 · Blaupause', 'Für den ~Architekten.', X + 0.2, X + 2.15);
+  fadeK.push([X + 2.2, 0], [X + 2.4, 1], [X + 2.45, 1], [X + 2.75, 0]);
 
-  // 8) Abspann
-  const A = S + 1.95;
-  at(A, () => { setBP({ op: 0 }); setCard({ op: 1, s: 1.04, rx: 0, ry: 0, x: 0, y: 0, rad: 0, blur: 4, br: 0.4 }); clean(true); loadState(r(), { roof: 'sattel', roofFloor: true, night: true }); r().setWhole(true); });
-  during(A, A + 5.2, t => orbit(r(), [6, 2.5, 4.5], 32, 10, lerp(0.3, 0.55, seg(t, A, A + 5.2)), 60));
-  endCard(A + 0.2);
-  cue(text('<span class="pill" style="font-size:16px;padding:10px 18px">Kostenlos · ohne Anmeldung · auch am Handy</span>', { top: '760px' }, 'center'), A + 1.6, 999);
-  fadeK.push([A + 4.5, 0], [A + 5.2, 1]);
-  window.SHORT_T = { G, Z, D, E, B, X, S, A };
-  return A + 5.2;
+  // ---------- 8) Abspann: Haus am Abend, Schärfe zieht weg in Lichtpunkte ----------
+  const A = X + 2.42; // 21.03
+  at(A, () => { LOOK = 'day'; setBP({ op: 0 }); go3D({ roof: 'sattel', roofFloor: true, night: true }); r().setWhole(true); Object.assign(FX, { focus: [6, 2.5, 4.5], aperture: 0.0001, ao: 0.7 }); });
+  during(A, A + 4.8, t => { const a = lerp(1.08, 0.96, seg(t, A, A + 4.8)), rd = lerp(31, 28.5, sm(seg(t, A, A + 4.8)));
+    cam(r(), [6 + Math.sin(a) * rd, 3.4, 4.5 + Math.cos(a) * rd], [6, 5.0, 4.5], 46);
+    FX.aperture = lerp(0.0002, 0.0022, sm(seg(t, A + 0.3, A + 1.6))); setCard({ br: lerp(1, 0.55, sm(seg(t, A + 0.3, A + 1.6))) }); });
+  window.ENDCARD_T = A + 0.45;
+  cue(text('<span class="url">Kostenlos · im Browser · ohne Anmeldung</span>', { top: '560px' }, 'center'), A + 1.7, 999, { di: 0.9, y: 10, blur: 10 });
+  cue(text('<span class="url gh">designstraub.github.io/raumplaner</span>', { top: '596px' }, 'center'), A + 2.1, 999, { di: 0.9, y: 10, blur: 10 });
+  fadeK.push([A + 4.3, 0], [A + 4.8, 1]);
+  window.SHORT_T = { G, Z, D, E, B, X, A };
+  return A + 4.8;
 }
 
 /* ---------- Ablauf ---------- */
@@ -528,6 +632,7 @@ async function setup() {
   const jobs = [bootApp(app, AW, AH), bootApp(papp, 390, 844)];
   await Promise.all(jobs);
   for (const f of [app, papp]) { const win = f.contentWindow; pump(win, 4); win.__rp.state = win.buildDemoState({}); win.__rp.setMode('3d'); threeReady(win.__rp); pump(win, 30); }
+  if (MODE === 'short') { await cineFX(W()); pump(W(), 10); }
   await makeBlueprints();
   DURATION = MODE === 'short' ? short() : trailer();
   EV.sort((a, b) => a.t - b.t);
@@ -542,7 +647,7 @@ window.__frame = i => {
   while (evI < EV.length && EV[evI].t <= t) { try { EV[evI].fn(); } catch (e) { console.error('Ereignis', EV[evI].t, e); } evI++; }
   for (const d of DUR) if (t >= d.a && t < d.b) { try { d.fn(t); } catch (e) { console.error('Spur', d.a, e); } }
   try { grade(R()); grade(R2()); } catch {}
-  drawPops(t); drawTexts(t); drawCursor(t);
+  drawPops(t); drawTexts(t); drawKT(t); drawCursor(t);
   applyCard(); applyPhone(); applyBP();
   $('#fade').style.opacity = fadeF(t); $('#flash').style.opacity = flashF(t);
   const bh = barF(t); $('#bar-t').style.height = bh + 'px'; $('#bar-b').style.height = bh + 'px';

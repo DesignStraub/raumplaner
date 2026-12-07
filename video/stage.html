@@ -69,6 +69,18 @@ body.portrait .eyebrow{font-size:16px}
 body.portrait .chips b{font-size:18px;padding:10px 16px}
 body.portrait .cine{font-size:34px}
 body.portrait .cine.small{font-size:30px}
+/* Kino-Short: Wörter aus der Maske, Schwarz-Weiß wie die App */
+.kt{left:0;right:0;text-align:center;opacity:0;text-shadow:none}
+.kt .w{display:inline-block;overflow:hidden;vertical-align:bottom;padding:0 .03em .16em;margin-bottom:-.16em}
+.kt .w>i{display:inline-block;font-style:normal;will-change:transform}
+.hl{font:680 52px/1.02 -apple-system,BlinkMacSystemFont,"SF Pro Display",sans-serif;letter-spacing:-.035em;color:#fff}
+.hl .g{font-weight:300;color:rgba(255,255,255,.78)}
+.eb{font:600 14px/1 -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:.34em;text-transform:uppercase;color:rgba(255,255,255,.8)}
+.kt.sub{font:400 22px/1.2 -apple-system,BlinkMacSystemFont,sans-serif;color:rgba(255,255,255,.86);letter-spacing:-.005em}
+.kt.sub .g{font-weight:400;color:rgba(255,255,255,.86)}
+#scrim{background:linear-gradient(180deg,rgba(0,0,0,.42) 0%,rgba(0,0,0,.18) 22%,rgba(0,0,0,0) 38%);opacity:0;z-index:17}
+body.portrait .url{font-size:17px;font-weight:500;letter-spacing:.005em}
+body.portrait .url.gh{font-size:14px;color:rgba(245,245,247,.6)}
 </style>
 </head>
 <body>
@@ -78,6 +90,7 @@ body.portrait .cine.small{font-size:30px}
   <div id="cardwrap"><div id="card"><iframe id="app" title="App"></iframe><div id="ripple"></div><svg id="cursor" viewBox="0 0 34 34"><path d="M4 3 L4 27 L10.5 21 L15 31 L19 29.3 L14.6 19.6 L23.5 19.6 Z" fill="#fff" stroke="#111" stroke-width="1.8" stroke-linejoin="round"/></svg></div></div>
   <div id="phonewrap"><div id="phone"><div class="scr"><div class="island"></div><iframe id="papp" title="Handy" width="390" height="844"></iframe><div class="pcur"></div></div></div></div>
   <div id="bpwrap" class="layer"><div id="bpsheet"><img id="bp" alt=""><div id="bpscan"></div></div></div>
+  <div class="layer" id="scrim"></div>
   <div class="layer" id="texts"></div>
   <div class="layer" id="vign"></div>
   <canvas class="layer" id="grain"></canvas>
