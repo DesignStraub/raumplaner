@@ -124,6 +124,26 @@ function longVideo() {
   const demo = (o = {}, then) => { const s = loadState(r(), { roof: 'sattel', roofFloor: true, roofTex: 'anthrazit', ...o }, s => { tidy(s); then?.(s); }); roofSafe(r()); r().build3D(); return s; };
   const go3D = () => { r().setMode('3d'); threeReady(r()); };
 
+  // Vorschaubild (YouTube-Thumbnail): eingerichtetes Erdgeschoss im Schnitt, Abendlicht, große Schrift links
+  const TH = { pos: [-4.5, 12.0, 19.5], look: [2.0, 0.3, 5.0], fov: 37 };
+  if (Q.has('thumb')) {
+    fadeK = [[0, 0]]; $('#stars').style.opacity = 0;
+    cleanShot(0, () => { LOOK = 'golden'; SUN = [30, 8.5, -22]; demo(); go3D(); r().setWhole(false); r().state.activeFloor = 'fEG'; r().T3.cut = 1.5; r().build3D(); setCard({ br: 1.05 }); Object.assign(FX, { focus: [7, 0.8, 5], aperture: 0.00012 }); });
+    during(0, 2, () => cam(r(), TH.pos, TH.look, TH.fov));
+    const sh = document.createElement('div'); sh.style.cssText = 'position:absolute;inset:0;z-index:5;pointer-events:none;background:linear-gradient(90deg,rgba(0,0,0,.78) 0%,rgba(0,0,0,.55) 34%,rgba(0,0,0,0) 58%)'; $('#bar-b').after(sh);
+    const tx = document.createElement('div'); tx.className = 'lg-thumb';
+    tx.innerHTML = `<div class="k">Free · Full tutorial</div><div class="h">Plan your<br>home <em>in 3D</em></div><div class="s">From floor plan to walk-through</div>`;
+    $('#bar-b').after(tx);
+    const s3 = document.createElement('style'); s3.textContent = `
+      .lg-thumb{position:absolute;left:64px;top:190px;width:600px;z-index:6;color:#fff;font-family:-apple-system,"SF Pro Display",sans-serif}
+      .lg-thumb .k{display:inline-block;font:700 20px/1 -apple-system,sans-serif;letter-spacing:.16em;text-transform:uppercase;background:#0a84ff;padding:11px 16px;border-radius:10px;box-shadow:0 8px 30px rgba(10,132,255,.45)}
+      .lg-thumb .h{font-weight:800;font-size:96px;line-height:.98;letter-spacing:-.045em;margin-top:26px;text-shadow:0 4px 34px rgba(0,0,0,.6)}
+      .lg-thumb .h em{font-style:normal;color:#ffcf6b}
+      .lg-thumb .s{font:500 30px/1.25 -apple-system,sans-serif;margin-top:24px;color:rgba(255,255,255,.92);text-shadow:0 2px 18px rgba(0,0,0,.6)}`;
+    document.head.append(s3);
+    return 2;
+  }
+
   /* =================== EINLEITUNG =================== */
   // a) Striche im Plan (Fenster leicht gekippt)
   const t0 = LT('p0');
