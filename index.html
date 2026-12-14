@@ -806,7 +806,13 @@ var I18N = { de: {}, en: {
 'Neue Türen bekommen wieder die üblichen Maße.': 'New doors get the usual dimensions again.',
 'Maße (cm)': 'Dimensions (cm)',
 'Drehung': 'Rotation',
-'Zum Verschieben das Möbelstück in der Ansicht ziehen. Taste R dreht um 90°.': 'Drag the piece in the view to move it. The R key rotates it by 90°.',
+'Zum Verschieben das Möbelstück in der Ansicht ziehen, an den Punkten an den Kanten zieht man es breiter, tiefer oder höher. Taste R dreht um 90°.': 'Drag the piece in the view to move it; drag the dots on its edges to make it wider, deeper or taller. The R key rotates it by 90°.',
+'Nur {a} cm möglich – „{b}“ ist im Weg.': 'Only {a} cm possible – “{b}” is in the way.',
+'Decke': 'Ceiling',
+'Dachschräge': 'Sloped roof',
+'Breiter oder schmaler ziehen': 'Drag to make it wider or narrower',
+'Tiefer oder flacher ziehen': 'Drag to make it deeper or shallower',
+'Höher oder niedriger ziehen': 'Drag to make it taller or lower',
 'Entfernen': 'Remove',
 'Breite': 'Width',
 'Lauflänge': 'Run length',
@@ -1388,6 +1394,10 @@ html[data-theme="dark"]{color-scheme:dark;
 .stage:has(#draftbar:not([hidden])) .guide,.stage:has(#walk-overlay:not([hidden])) .guide,.cine .guide,body.vclean .guide,body.booting .guide{display:none!important}
 .ctxbar{position:absolute;left:0;top:0;z-index:7;display:flex;gap:2px;align-items:center;padding:4px;border-radius:14px;background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);box-shadow:var(--shadow);transform:translate(-50%,-100%);white-space:nowrap;transition:opacity .15s}
 .ctxbar[hidden]{display:none}
+.rsz-h{position:absolute;left:0;top:0;z-index:6;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#fff;border:2.5px solid #0071e3;box-shadow:0 1px 6px rgba(0,0,0,.35);touch-action:none;transition:transform .12s}
+.rsz-h:hover,.rsz-h.on{transform:scale(1.3)}
+.rsz-h[data-k="h"]{border-radius:4px}
+@media (pointer:coarse){.rsz-h{width:22px;height:22px;margin:-11px 0 0 -11px}}
 .ctxbar b{padding:0 6px 0 9px;font-size:12.5px;font-weight:700;max-width:150px;overflow:hidden;text-overflow:ellipsis}
 .ctxbar button{border:0;background:none;color:var(--text);width:34px;height:34px;border-radius:10px;display:grid;place-items:center;cursor:pointer;flex:none}
 .ctxbar button:hover{background:var(--hl)}
@@ -2393,6 +2403,80 @@ function furnHeight(type) {
 }
 const sizeLimits = type => FURN[type]?.stair ? { w: [0.6, 3], d: [1.5, 8] } : { w: [0.1, 12], d: [0.1, 12], h: [0.05, 4] };
 function itemSize(it) { const f = FURN[it.type]; return { ...f, w: it.w ?? f.w, d: it.d ?? f.d, h: f.stair ? 0 : (it.h ?? furnHeight(it.type)), h0: f.stair ? 0 : furnHeight(it.type) }; }
+// Eigene Maße ohne Verzerrung: Ränder (Armlehnen, Beine, Kopfteil, Platten) behalten ihre Stärke und wandern mit der Kante,
+// nur die Mitte dehnt sich. Kleinteile (Griffe, Beine in der Mitte) und Kissen behalten ihre Größe und rücken mit.
+const FURN_KEEP = new Set(['cushion', 'cushion2', 'pillow']);
+function axisMap(A, A2, band) {
+  if (Math.abs(A2 - A) < 1e-6) return null;
+  const h = A / 2, h2 = A2 / 2, b = Math.min(band, A * 0.25, A2 * 0.25), k = (h2 - b) / Math.max(1e-6, h - b);
+  return x => { const ax = Math.abs(x); return ax <= h - b ? x * k : Math.sign(x) * (h2 - (h - ax)); };
+}
+function heightMap(H, H2) {
+  if (!H || Math.abs(H2 - H) < 1e-6) return null;
+  const b = Math.min(0.06, H * 0.2, H2 * 0.2), k = (H2 - 2 * b) / Math.max(1e-6, H - 2 * b);
+  return y => y <= b ? y : y >= H - b ? H2 - (H - y) : b + (y - b) * k;
+}
+function itemMaps(it) {
+  const f = FURN[it.type], d = itemSize(it);
+  return f.stair ? [null, null, null] : [axisMap(f.w, d.w, 0.22), heightMap(d.h0, d.h), axisMap(f.d, d.d, 0.22)];
+}
+// Achsen-Box [min, max] eines Teils auf die neuen Maße abbilden
+function mapSpan(m, lo, hi, keep) {
+  if (!m) return [lo, hi];
+  if (keep || hi - lo < 0.12) { const c = m((lo + hi) / 2), e = (hi - lo) / 2; return [c - e, c + e]; }
+  return [m(lo), m(hi)];
+}
+
+/* Platz für Möbel: Grundriss-Rechtecke gegen Wände und andere Möbel (Teppiche liegen darunter und zählen nicht) */
+const isRug = it => !FURN[it.type]?.stair && itemSize(it).h < 0.05;
+function itemOBB(it, shrink = 0.01) {
+  const d = itemSize(it), c = Math.cos(it.rot), s = Math.sin(it.rot);
+  return { c: [it.x, it.y], u: [c, s], v: [-s, c], hu: Math.max(0, d.w / 2 - shrink), hv: Math.max(0, d.d / 2 - shrink) };
+}
+function obbHit(A, B) {
+  for (const ax of [A.u, A.v, B.u, B.v]) {
+    const dist = Math.abs((B.c[0] - A.c[0]) * ax[0] + (B.c[1] - A.c[1]) * ax[1]);
+    const ra = A.hu * Math.abs(dot2(A.u, ax)) + A.hv * Math.abs(dot2(A.v, ax)), rb = B.hu * Math.abs(dot2(B.u, ax)) + B.hv * Math.abs(dot2(B.v, ax));
+    if (dist >= ra + rb) return false;
+  }
+  return true;
+}
+function itemObstacles(it, floor = F()) {
+  const out = [], T = state.wallThickness / 2;
+  for (const w of computeWalls(floor.rooms, floor.openWalls)) out.push({ key: 'w' + w.key, name: tr('Wand'), obb: { c: [(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2], u: w.u, v: w.nL, hu: w.len / 2, hv: T } });
+  if (!isRug(it)) for (const o of floor.items) if (o.id !== it.id && !isRug(o)) out.push({ key: o.id, name: o.name, obb: itemOBB(o, 0) });
+  return out;
+}
+// Was steht schon jetzt im Weg (bündig an der Wand, Stühle unter dem Tisch)? Das bleibt erlaubt, nur Neues bremst.
+const itemTouching = (it, obs) => new Set(obs.filter(o => obbHit(itemOBB(it), o.obb)).map(o => o.key));
+const itemBlocker = (it, obs, ign) => obs.find(o => !ign.has(o.key) && obbHit(itemOBB(it), o.obb)) || null;
+// Breite oder Tiefe auf v setzen, so weit Platz ist. anchors: 0 = wächst nach beiden Seiten, ±1 = die Gegenkante bleibt stehen.
+function fitItemSize(it, k, v, anchors = [0, 1, -1], start = null) {
+  const cur = itemSize(it)[k], s0 = start || { x: it.x, y: it.y, size: cur };
+  const ax = k === 'w' ? [Math.cos(it.rot), Math.sin(it.rot)] : [-Math.sin(it.rot), Math.cos(it.rot)];
+  const put = (s, a) => { it[k] = s; const sh = a * (s - s0.size) / 2; it.x = s0.x + ax[0] * sh; it.y = s0.y + ax[1] * sh; };
+  if (v <= s0.size + 1e-4 || FURN[it.type].stair) { put(v, anchors[0]); return { v, by: null }; }
+  put(s0.size, 0); const obs = itemObstacles(it), ign = itemTouching(it, obs);
+  let best = { s: s0.size, a: anchors[0] };
+  for (const a of anchors) {
+    put(v, a); if (!itemBlocker(it, obs, ign)) { best = { s: v, a }; break; }
+    let lo = s0.size, hi = v; for (let i = 0; i < 18; i++) { const m = (lo + hi) / 2; put(m, a); if (itemBlocker(it, obs, ign)) hi = m; else lo = m; }
+    if (lo > best.s + 1e-4) best = { s: lo, a };
+  }
+  let by = null;
+  if (best.s < v - 1e-4) { put(Math.min(v, best.s + 0.02), best.a); by = itemBlocker(it, obs, ign); best.s = Math.max(s0.size, Math.floor(best.s * 1000) / 1000); }
+  put(best.s, best.a); it.x = r3(it.x); it.y = r3(it.y);
+  return { v: best.s, by };
+}
+// Höhe: höchstens bis zur Decke bzw. unter die Dachschräge
+function fitItemHeight(it, v) {
+  const f = F(), h0 = itemSize(it).h; let max = f.wallHeight - 0.01;
+  const save = it.h; it.h = h0; const clashed = !!itemRoofClash(it);
+  if (!clashed && v > h0) { let lo = h0, hi = Math.min(v, max); it.h = hi; if (itemRoofClash(it)) { for (let i = 0; i < 18; i++) { const m = (lo + hi) / 2; it.h = m; if (itemRoofClash(it)) hi = m; else lo = m; } max = Math.min(max, lo); } }
+  it.h = save;
+  const h = v > h0 ? Math.max(h0, Math.min(v, max)) : v;
+  return { v: Math.floor(h * 1000) / 1000, by: h < v - 1e-4 ? (max < f.wallHeight - 0.02 ? tr('Dachschräge') : tr('Decke')) : null };
+}
 const FURN_CATS = [
   ['wohnen', 'Wohnen', ['sofa', 'ecksofa', 'sessel', 'couchtisch', 'tv', 'sideboard', 'regal']],
   ['schlafen', 'Schlafen', ['bett', 'einzelbett', 'kinderbett', 'nachttisch', 'kommode', 'schrank']],
@@ -3282,14 +3366,15 @@ function balconyTurnHelps(b) {
 function itemRoofClash(it, floor = F()) {
   const rf = roofFrame(); if (!rf || rf.rf !== floor || rf.type === 'flach') return null;
   const f = FURN[it.type]; if (!f || f.stair) return null;
-  const d = itemSize(it), sx = d.w / f.w, sz = d.d / f.d, sy = d.h0 ? d.h / d.h0 : 1, c = Math.cos(it.rot), sn = Math.sin(it.rot);
+  const [mx, my, mz] = itemMaps(it), c = Math.cos(it.rot), sn = Math.sin(it.rot);
   let worst = null;
   for (const p of f.parts) {
     let x = p[2], z = p[4], hw, hd, top;
     if (p[0] === 's') { hw = hd = p[5]; top = p[3] + p[5]; } else if (p[0] === 't') { hw = hd = p[5]; top = p[3] + p[6]; } else { hw = p[5] / 2; hd = p[7] / 2; top = p[3] + p[6] / 2; }
-    top *= sy; if (top < 0.6) continue;
-    for (const [lx, lz] of [[x - hw, z - hd], [x + hw, z - hd], [x + hw, z + hd], [x - hw, z + hd], [x, z]]) {
-      const wx = it.x + lx * sx * c - lz * sz * sn, wz = it.y + lx * sx * sn + lz * sz * c, head = roofUnderAt(rf, wx, wz);
+    const keep = FURN_KEEP.has(p[1]), [x0, x1] = mapSpan(mx, x - hw, x + hw, keep), [z0, z1] = mapSpan(mz, z - hd, z + hd, keep);
+    top = my ? my(top) : top; if (top < 0.6) continue;
+    for (const [lx, lz] of [[x0, z0], [x1, z0], [x1, z1], [x0, z1], [(x0 + x1) / 2, (z0 + z1) / 2]]) {
+      const wx = it.x + lx * c - lz * sn, wz = it.y + lx * sn + lz * c, head = roofUnderAt(rf, wx, wz);
       if (top > head - 0.02 && (!worst || top - head > worst.top - worst.head)) worst = { top, head };
     }
   }
@@ -5088,7 +5173,7 @@ function buildItem(it, parent, active, idx = floorIdx()) {
   const d = FURN[it.type]; if (!d) return;
   const g = new THREE.Group(); g.position.set(it.x, 0, it.y); g.rotation.y = -it.rot; g.userData = { kind: 'item', id: it.id };
   if (d.stair) buildStair(it, g, floorRise(idx));
-  const sz = itemSize(it), inner = new THREE.Group(); inner.scale.set(sz.w / d.w, d.stair ? 1 : sz.h / sz.h0, sz.d / d.d); g.add(inner);
+  const sz = itemSize(it), inner = new THREE.Group(), maps = itemMaps(it); if (d.stair) inner.scale.set(sz.w / d.w, 1, sz.d / d.d); g.add(inner);
   const lite = Q().lite, byMat = new Map();
   d.parts.forEach((p, k) => {
     // Jedes Teil minimal unterschiedlich groß: bündige Flächen zweier Teile liegen so nie exakt aufeinander (kein Flimmern)
@@ -5106,6 +5191,12 @@ function buildItem(it, parent, active, idx = floorIdx()) {
     // Teil an seinen Platz bringen und nach Material sammeln
     _fq.setFromEuler(_fe.set(o.rx || 0, o.ry || 0, o.rz || 0)); _fs.set(...(o.sc || [1, 1, 1]));
     geo.applyMatrix4(_fm.compose(_fp.set(p[2], p[3], p[4]), _fq, _fs));
+    if (maps[0] || maps[1] || maps[2]) { // eigene Maße: Teil in seiner Achsen-Box neu einpassen
+      geo.computeBoundingBox(); const bb = geo.boundingBox, keep = FURN_KEEP.has(p[1]);
+      const sp = [0, 1, 2].map(i => { const a = ['x', 'y', 'z'][i]; return mapSpan(maps[i], bb.min[a], bb.max[a], keep); });
+      const c0 = [0, 1, 2].map(i => (bb.min.getComponent(i) + bb.max.getComponent(i)) / 2), e0 = [0, 1, 2].map(i => bb.max.getComponent(i) - bb.min.getComponent(i));
+      geo.translate(-c0[0], -c0[1], -c0[2]); geo.scale(...sp.map((q, i) => e0[i] > 1e-6 ? (q[1] - q[0]) / e0[i] : 1)); geo.translate(...sp.map(q => (q[0] + q[1]) / 2));
+    }
     const mat = furnMat(p[1], it.color), key = mat.uuid + (p[1] === 'glass' ? '|g' : '');
     (byMat.get(key) || byMat.set(key, { mat, glass: p[1] === 'glass', geos: [] }).get(key)).geos.push(geo);
   });
@@ -6415,6 +6506,7 @@ function setItemRotLive(d, ang, free) {
 }
 function dragMove(e) {
   const d = T3.drag;
+  if (d?.kind === 'size') return;
   if (!d) { if (e.pointerType === 'mouse' && T3.renderer && mode === '3d') $('#three-host').style.cursor = itemRotHandle(e) ? ROT_CURSOR : ''; return; }
   if (d.kind === 'twist') { if (!d.pts.has(e.pointerId)) return; d.pts.set(e.pointerId, [e.clientX, e.clientY]); setItemRotLive(d, twistAngle(d) - d.f0, false); return; }
   if (d.kind === 'rot') { if (e.pointerId !== d.pid) return; const it = itemById(d.id), a = it && itemAngle(it, e); if (a != null) setItemRotLive(d, a - d.a0, e.shiftKey); return; }
@@ -6438,6 +6530,7 @@ function dragMove(e) {
 }
 function dragEnd(e) {
   const d0 = T3.drag;
+  if (d0?.kind === 'size') return;
   if (d0 && (d0.kind === 'twist' || d0.kind === 'rot')) {
     if (e && e.pointerId !== d0.pid && e.pointerId !== d0.pid2) return;
     T3.drag = null; if (!T3.walk.active) T3.controls.enabled = true;
@@ -7402,7 +7495,7 @@ function renderItemProps(box, s) {
     <div class="row" style="margin:10px 0"><span class="lbl grow">Farbe</span><input type="color" id="p-color" value="${it.color}"></div>
     <div class="field"><div class="valrow"><span class="lbl">Drehung</span><b data-out="rot">${deg}°</b></div><input type="range" id="p-rot" min="-180" max="180" step="1" value="${deg}">
       <div class="btnrow" style="margin-top:6px"><button class="btn small" data-rot="-90">↺ 90°</button><button class="btn small" data-rot="-15">↺ 15°</button><button class="btn small" data-rot="15">↻ 15°</button><button class="btn small" data-rot="90">↻ 90°</button></div></div>
-    <p class="hint" style="margin-top:0">Zum Verschieben das Möbelstück in der Ansicht ziehen. Taste R dreht um 90°.</p>
+    <p class="hint" style="margin-top:0">Zum Verschieben das Möbelstück in der Ansicht ziehen, an den Punkten an den Kanten zieht man es breiter, tiefer oder höher. Taste R dreht um 90°.</p>
     ${(() => { const rc = itemRoofClash(it); return rc ? `<p class="hint warntxt">Stößt an die Dachschräge: Das Möbel ist ${fmtM(rc.top)} hoch, das Dach hier nur ${fmtM(Math.max(0, rc.head))}. Schieb es weiter zur Raummitte oder dreh es.</p>` : ''; })()}
     ${canShop(it) ? `<div class="field" style="margin-top:12px"><label>Ähnliches finden</label><div class="btnrow">${shopLinksHTML(shopQuery(it))}</div>${shopNote()}</div>` : ''}
     <div class="btnrow" style="margin-top:12px"><button class="btn small" id="p-dup">Duplizieren</button><button class="btn small danger" id="p-del">Entfernen</button></div>`;
@@ -7414,7 +7507,11 @@ function renderItemProps(box, s) {
     el.addEventListener('change', () => {
       const v = parseFloat(String(el.value).replace(',', '.')) / 100;
       if (!isFinite(v)) { renderProps(); return; }
-      checkpoint(); it[k] = r3(clamp(v, lim[k][0], lim[k][1])); rebuildAfterEdit();
+      const want = r3(clamp(v, lim[k][0], lim[k][1])), snap = snapshot();
+      const res = k === 'h' ? fitItemHeight(it, want) : fitItemSize(it, k, want);
+      if (k === 'h') it.h = res.v; else it[k] = r3(res.v);
+      if (snap !== snapshot()) { pushUndo(snap); rebuildAfterEdit(); } else renderProps();
+      if (res.by) toast(tr('Nur {a} cm möglich – „{b}“ ist im Weg.', { a: cm2(res.v), b: typeof res.by === 'string' ? res.by : res.by.name }), 'error');
       if (d.stair && k === 'd') { const st = stairSteps(it, floorRise(floorIdx())); if (st.tr < 0.22 || st.tr > 0.34) toast(`Die Stufen sind jetzt ${cm2(st.tr)} cm tief – bequem sind etwa 25–30 cm.`); }
     });
   }
@@ -8095,6 +8192,64 @@ function renderCtxBar() {
   for (const ev of ['pointerdown', 'pointerup', 'wheel']) bar.addEventListener(ev, e => e.stopPropagation());
   positionCtxBar();
 }
+// Griffe zum Größerziehen: Mitte jeder Kante (Breite/Tiefe, die Gegenkante bleibt stehen) und oben (Höhe)
+const RSZ = [['w', 1], ['w', -1], ['d', 1], ['d', -1], ['h', 1]];
+function sizeHandles() {
+  if (T3.rsz) return T3.rsz;
+  const host = $('#three-host'); T3.rsz = RSZ.map(([k, sg]) => {
+    const el = document.createElement('div'); el.className = 'rsz-h'; el.dataset.k = k; el.hidden = true;
+    el.title = tr(k === 'w' ? 'Breiter oder schmaler ziehen' : k === 'd' ? 'Tiefer oder flacher ziehen' : 'Höher oder niedriger ziehen');
+    el.addEventListener('pointerdown', e => startSizeDrag(e, k, sg, el)); el.addEventListener('pointermove', moveSizeDrag); el.addEventListener('pointerup', endSizeDrag); el.addEventListener('pointercancel', endSizeDrag);
+    el.addEventListener('wheel', e => e.stopPropagation()); host.parentNode.appendChild(el); return el;
+  });
+  return T3.rsz;
+}
+function positionSizeHandles() {
+  const hs = sizeHandles(), s = T3.sel, it = s?.kind === 'item' && mode === '3d' && !T3.walk.active && T3.tool === 'select' && !T3.fly && itemById(s.id);
+  const busy = T3.drag && T3.drag.kind !== 'size';
+  if (!it || busy) { hs.forEach(h => { h.hidden = true; }); return; }
+  const d = itemSize(it), base = floorBase(floorIdx()), host = T3.renderer.domElement, w = host.clientWidth, hh = host.clientHeight, top = Math.min(d.h, T3.cut ?? 99);
+  RSZ.forEach(([k, sg], i) => {
+    const el = hs[i]; if (d.stair && k !== 'w') { el.hidden = true; return; }
+    const [x, z] = k === 'h' ? [it.x, it.y] : itemToWorld(it, k === 'w' ? sg * d.w / 2 : 0, k === 'd' ? sg * d.d / 2 : 0);
+    const v = new THREE.Vector3(x, base + (k === 'h' ? top : Math.min(0.25, top / 2)), z).project(T3.camera);
+    const px = (v.x + 1) / 2 * w, py = (1 - v.y) / 2 * hh;
+    el.hidden = !(v.z < 1 && px > 0 && px < w && py > 0 && py < hh);
+    el.style.transform = ''; el.style.left = (host.offsetLeft + px) + 'px'; el.style.top = (host.offsetTop + py) + 'px';
+  });
+}
+function startSizeDrag(e, k, sg, el) {
+  const it = T3.sel?.kind === 'item' && itemById(T3.sel.id); if (!it || T3.drag) return;
+  e.preventDefault(); e.stopPropagation(); el.setPointerCapture(e.pointerId); el.classList.add('on');
+  const d = itemSize(it), base = floorBase(floorIdx());
+  const a = new THREE.Vector3(it.x, base + d.h, it.y).project(T3.camera), b = new THREE.Vector3(it.x, base + d.h + 1, it.y).project(T3.camera);
+  T3.drag = { kind: 'size', k, sg, id: it.id, pid: e.pointerId, y0: e.clientY, before: snapshot(), start: { x: it.x, y: it.y, size: d[k] }, ppm: Math.max(20, Math.abs(a.y - b.y) / 2 * T3.renderer.domElement.clientHeight), by: null, el };
+  T3.controls.enabled = false;
+}
+function moveSizeDrag(e) {
+  const dr = T3.drag; if (!dr || dr.kind !== 'size' || e.pointerId !== dr.pid) return;
+  const it = itemById(dr.id); if (!it) return;
+  const lim = sizeLimits(it.type)[dr.k]; let want;
+  if (dr.k === 'h') want = dr.start.size + (dr.y0 - e.clientY) / dr.ppm;
+  else {
+    const pt = planeHit(e); if (!pt) return;
+    const ax = dr.k === 'w' ? [Math.cos(it.rot), Math.sin(it.rot)] : [-Math.sin(it.rot), Math.cos(it.rot)];
+    want = dr.sg * ((pt.x - dr.start.x) * ax[0] + (pt.z - dr.start.y) * ax[1]) + dr.start.size / 2;
+  }
+  want = clamp(Math.round(want * 100) / 100, lim[0], lim[1]);
+  const res = dr.k === 'h' ? fitItemHeight(it, want) : fitItemSize(it, dr.k, want, [dr.sg], dr.start);
+  it[dr.k] = r3(res.v); dr.by = res.by;
+  const g = T3.itemGroups.get(it.id), par = g?.parent;
+  if (par) { par.remove(g); g.traverse(o => o.geometry?.dispose()); buildItem(it, par, true); applyHighlight(); T3.dirty = true; }
+  const inp = $('#p-' + dr.k); if (inp) inp.value = cm2(res.v);
+}
+function endSizeDrag(e) {
+  const dr = T3.drag; if (!dr || dr.kind !== 'size' || e.pointerId !== dr.pid) return;
+  dr.el.classList.remove('on'); T3.drag = null; if (!T3.walk.active) T3.controls.enabled = true;
+  if (snapshot() !== dr.before) { pushUndo(dr.before); scheduleSave(); }
+  build3D(); renderProps();
+  if (dr.by) toast(tr('Nur {a} cm möglich – „{b}“ ist im Weg.', { a: cm2(itemSize(itemById(dr.id))[dr.k]), b: typeof dr.by === 'string' ? dr.by : dr.by.name }), 'error');
+}
 function positionCtxBar() {
   const bar = $('#ctxbar'); if (!bar || bar.hidden || bar.classList.contains('dock') || !T3.camera) return;
   const s = T3.sel; if (!s) return;
@@ -8183,7 +8338,7 @@ function loop(now) {
   for (const f of T3.anims) f(adt);
   if (Q().post && T3.composer) T3.composer.render(adt); else T3.renderer.render(T3.scene, T3.camera);
   T3.labels.render(T3.scene, T3.camera);
-  positionCtxBar();
+  positionCtxBar(); positionSizeHandles();
   if ((T3.lblN = ((T3.lblN || 0) + 1) % 6) === 0) declutterLabels();
 }
 
