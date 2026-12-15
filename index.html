@@ -809,6 +809,15 @@ var I18N = { de: {}, en: {
 'Zum Verschieben das Möbelstück in der Ansicht ziehen, an den Punkten an den Kanten zieht man es breiter, tiefer oder höher. Taste R dreht um 90°.': 'Drag the piece in the view to move it; drag the dots on its edges to make it wider, deeper or taller. The R key rotates it by 90°.',
 'Nur {a} cm möglich – „{b}“ ist im Weg.': 'Only {a} cm possible – “{b}” is in the way.',
 'Decke': 'Ceiling',
+'Im Projekt': 'In this project',
+'Eigene Farbe …': 'Custom colour …',
+'Creme': 'Cream', 'Sand': 'Sand', 'Greige': 'Greige', 'Grau': 'Grey',
+'Eiche hell': 'Light oak', 'Nussbaum': 'Walnut', 'Salbei': 'Sage', 'Tannengrün': 'Fir green', 'Taubenblau': 'Dove blue', 'Nachtblau': 'Midnight blue', 'Terrakotta': 'Terracotta', 'Senf': 'Mustard', 'Beere': 'Berry',
+'Rahmenfarbe': 'Frame colour',
+'Farbe Türblatt': 'Door leaf colour',
+'Farbe Rahmen': 'Frame colour',
+'Farbe Fassade': 'Facade colour',
+'Farbe Dach': 'Roof colour',
 'Dachschräge': 'Sloped roof',
 'Breiter oder schmaler ziehen': 'Drag to make it wider or narrower',
 'Tiefer oder flacher ziehen': 'Drag to make it deeper or shallower',
@@ -1062,6 +1071,19 @@ section.group{background:var(--card);border-radius:var(--radius);padding:14px;ma
 .tool svg{width:20px;height:20px}
 .tool.active{background:var(--accent);color:var(--on-accent)}
 .texpick{display:flex;gap:8px;align-items:center}
+.texwrap .cpick{margin-top:8px}
+.cpick{display:flex;flex-direction:column;gap:7px;margin-top:2px}
+.cp-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.cpick .sw{width:22px;height:22px;flex:none;border-radius:50%;border:0;padding:0;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(0,0,0,.16);transition:transform .1s}
+.cpick .sw:hover{transform:scale(1.12)}
+.cpick .sw.on{outline:2px solid #0071e3;outline-offset:2px}
+.cpick .sw.def{position:relative}
+.cpick .sw.def::after{content:'';position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.35)}
+.cp-lbl{font-size:11px;color:var(--muted);margin-right:2px}
+.cp-own{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;cursor:pointer;color:var(--text)}
+.cp-own input{width:24px;height:24px;padding:0;border:0;background:none;cursor:pointer}
+.cpick code{font-size:11px;color:var(--muted)}
+[data-theme="dark"] .cpick .sw{box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
 .texpick select{flex:1}
 .texpick canvas{width:34px;height:34px;border-radius:8px;flex:none;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.15)}
 .hint{font-size:12px;color:var(--muted);margin:8px 0 0;line-height:1.45}
@@ -2605,8 +2627,9 @@ function normOpening(o) {
   const out = { id: String(o.id || uid()), type: o.type, name: String(o.name ?? OPEN_NAMES[o.type]),
     x: +o.x, y: +o.y, dir, width: +o.width, height: +o.height, sill: o.type === 'window' ? (+o.sill || 0) : 0,
     face: isVec2(o.face) ? unit2(o.face) : [-dir[1], dir[0]], hingeVec: isVec2(o.hingeVec) ? unit2(o.hingeVec) : neg2(dir), open: !!o.open, glass: o.type === 'door' && !!o.glass };
+  if (o.type === 'door') Object.assign(out, { fcol: isHex(o.fcol) ? o.fcol : null, leafCol: isHex(o.leafCol) ? o.leafCol : null });
   if (o.type === 'passage') Object.assign(out, { shape: PASS_SHAPES[o.shape] ? o.shape : 'rect', rise: clamp(+o.rise || 0.3, 0.05, 2), angle: clamp(+o.angle || 45, 10, 80), frame: PASS_FRAMES[o.frame] ? o.frame : 'none' });
-  if (o.type === 'window') Object.assign(out, { style: WIN_STYLES[o.style] ? o.style : 'auto', fcol: WIN_FRAMES[o.fcol] ? o.fcol : 'weiss', shade: SHADES[o.shade] ? o.shade : 'none', shadeAmt: clamp(isFinite(+o.shadeAmt) ? +o.shadeAmt : 0.3, 0, 1), shadeCol: isHex(o.shadeCol) ? o.shadeCol : null });
+  if (o.type === 'window') Object.assign(out, { style: WIN_STYLES[o.style] ? o.style : 'auto', fcol: WIN_FRAMES[o.fcol] || isHex(o.fcol) ? o.fcol : 'weiss', shade: SHADES[o.shade] ? o.shade : 'none', shadeAmt: clamp(isFinite(+o.shadeAmt) ? +o.shadeAmt : 0.3, 0, 1), shadeCol: isHex(o.shadeCol) ? o.shadeCol : null });
   return out;
 }
 function normItem(it) {
@@ -2635,7 +2658,7 @@ function normFloor(f, i) {
     openDef: normOpenDef(f.openDef) };
 }
 // Zuletzt angepasste Tür bzw. Fenster einer Ebene = Standard für neue auf dieser Ebene
-const OPEN_KEYS = ['type', 'width', 'height', 'sill', 'glass', 'shape', 'rise', 'angle', 'frame', 'style', 'fcol', 'shade', 'shadeAmt', 'shadeCol'];
+const OPEN_KEYS = ['type', 'width', 'height', 'sill', 'glass', 'shape', 'rise', 'angle', 'frame', 'style', 'fcol', 'leafCol', 'shade', 'shadeAmt', 'shadeCol'];
 const openSpec = o => { const n = normOpening({ x: 0, y: 0, ...o }); return n ? Object.fromEntries(OPEN_KEYS.filter(k => n[k] !== undefined).map(k => [k, n[k]])) : null; };
 const openTool = t => t === 'window' ? 'window' : 'door';
 function normOpenDef(d) {
@@ -2695,6 +2718,7 @@ function normGarden(g) {
     out.roof = SHED_ROOFS[g.roof] ? g.roof : 'sattel'; out.rmat = SHED_ROOF[g.rmat] ? g.rmat : 'pappe';
     out.door = SHED_SIDES[g.door] ? g.door : 's'; out.win = clamp(Math.round(isFinite(+g.win) ? +g.win : 2), 0, 4); out.canopy = g.canopy !== false;
     out.name = typeof g.name === 'string' ? g.name.slice(0, 40) : '';
+    if (isHex(g.wcol)) out.wcol = g.wcol; if (isHex(g.rcol)) out.rcol = g.rcol;
     const fl = normSpec('floor', g.floor, null); if (fl) out.floor = fl;
   }
   if (d.kind === 'point') out.size = clamp(+g.size || 1, 0.4, 3);
@@ -3614,7 +3638,7 @@ function freeShedSpot(w, d) {
 // Gartenhaus im Plan: Dachfarbe, Firstlinie, Tür (Lücke + Aufschlag), Fenster als Doppelstrich, Name
 function drawShed2D(g, path) {
   const C = rectCorners(g), toS = (lx, lz) => { const c = Math.cos(g.rot), s = Math.sin(g.rot); return W2S(g.x + lx * c - lz * s, g.y + lx * s + lz * c); }, hw = g.w / 2, hd = g.d / 2;
-  path(C); ctx.fillStyle = SHED_ROOF[g.rmat][2]; ctx.globalAlpha = 0.55; ctx.fill(); ctx.globalAlpha = 1;
+  path(C); ctx.fillStyle = g.rcol || SHED_ROOF[g.rmat][2]; ctx.globalAlpha = 0.55; ctx.fill(); ctx.globalAlpha = 1;
   ctx.strokeStyle = '#2b2b2e'; ctx.lineWidth = Math.max(2, 0.08 * P.scale); ctx.stroke();
   ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.setLineDash([5, 4]); ctx.beginPath();
   if (g.roof === 'sattel') { ctx.moveTo(...toS(-hw, 0)); ctx.lineTo(...toS(hw, 0)); } else if (g.roof === 'pult') { for (const k of [-0.25, 0.25]) { ctx.moveTo(...toS(k * g.w, -hd * 0.6)); ctx.lineTo(...toS(k * g.w, hd * 0.6)); } }
@@ -3738,6 +3762,8 @@ function renderSitePanels() {
   if (g.type === 'shed') fields = `<div class="grid2">${num('g-w', 'Breite (m)', g.w, 1.2, 12, 0.1)}${num('g-d', 'Tiefe (m)', g.d, 1.2, 12, 0.1)}${num('g-h', 'Wandhöhe (m)', g.h, 1.8, 3.5, 0.05)}${num('g-rot', 'Drehung (°)', Math.round(g.rot * 180 / Math.PI), -180, 180, 5)}</div>
     <div class="field"><label>Dachform</label><div class="seg" id="g-roof">${Object.entries(SHED_ROOFS).map(([k, n]) => `<button data-v="${k}" class="${k === g.roof ? 'active' : ''}">${n.replace('dach', '')}</button>`).join('')}</div></div>
     <div class="field"><label for="g-rmat">Dachdeckung</label><select id="g-rmat">${opts(SHED_ROOF, g.rmat)}</select></div>
+    <div class="field"><label>Farbe Fassade</label><div id="g-wcol"></div></div>
+    <div class="field"><label>Farbe Dach</label><div id="g-rcol"></div></div>
     <div class="grid2"><div class="field"><label for="g-door">Tür</label><select id="g-door">${opts(SHED_SIDES, g.door)}</select></div>
     <div class="field"><label for="g-win">Fenster</label><select id="g-win">${[0, 1, 2, 3, 4].map(n => `<option value="${n}" ${n === g.win ? 'selected' : ''}>${n ? n : 'Keine'}</option>`).join('')}</select></div></div>
     <label class="check" style="margin:2px 0 8px"><input type="checkbox" id="g-canopy" ${g.canopy ? 'checked' : ''}> Vordach über der Tür</label>
@@ -3754,11 +3780,13 @@ function renderSitePanels() {
     pushUndo(before); gardenChanged(); if (link) { T3.envKey = ''; build3D(); } }); };
   bindNum('g-width', v => { g.width = v; }); bindNum('g-w', v => { g.w = v; }); bindNum('g-d', v => { g.d = v; }); bindNum('g-h', v => { g.h = v; });
   bindNum('g-rot', v => { g.rot = v * Math.PI / 180; }); bindNum('g-size', v => { g.size = v; });
-  $('#g-mat')?.addEventListener('change', e => { checkpoint(); g.mat = e.target.value; gardenChanged(); });
+  $('#g-mat')?.addEventListener('change', e => { checkpoint(); g.mat = e.target.value; delete g.wcol; gardenChanged(); });
   if (g.type === 'shed') {
     const set = (k, v) => { checkpoint(); g[k] = v; Object.assign(g, normGarden(g)); gardenChanged(); };
     ed.querySelectorAll('#g-roof [data-v]').forEach(b => b.addEventListener('click', () => set('roof', b.dataset.v)));
-    $('#g-rmat').addEventListener('change', e => set('rmat', e.target.value)); $('#g-door').addEventListener('change', e => set('door', e.target.value));
+    $('#g-rmat').addEventListener('change', e => { delete g.rcol; set('rmat', e.target.value); });
+    $('#g-wcol').append(colorField(g.wcol, () => SHED_WALL[g.mat][1], c => set('wcol', c === SHED_WALL[g.mat][1] ? null : c)));
+    $('#g-rcol').append(colorField(g.rcol, () => SHED_ROOF[g.rmat][2], c => set('rcol', c === SHED_ROOF[g.rmat][2] ? null : c))); $('#g-door').addEventListener('change', e => set('door', e.target.value));
     $('#g-win').addEventListener('change', e => set('win', +e.target.value)); $('#g-canopy').addEventListener('change', e => set('canopy', e.target.checked));
     $('#g-name').addEventListener('change', e => { checkpoint(); g.name = e.target.value.trim().slice(0, 40); gardenChanged(); });
     $('#g-furnish').addEventListener('click', () => furnishShed(g.id)); $('#g-link')?.addEventListener('click', () => connectShedCellar(g));
@@ -4137,19 +4165,50 @@ function planKey(e) {
 window.addEventListener('keyup', e => { if (e.key === ' ') { P.spaceDown = false; if (P.tool === 'select') cv.style.cursor = 'default'; } });
 
 /* ---------- Panels ---------- */
+/* ---------- Farben: ein Farbwähler für alles (Möbel, Wände, Böden, Dach, Türen, Fenster, Gartenhaus) ----------
+   Damit es stimmig bleibt: oben abgestimmte Hausfarben (Neutraltöne, Hölzer, gedeckte Akzente), darunter die Farben,
+   die im Projekt schon vorkommen (so passt Neues zum Bestehenden), dann eine ganz eigene Farbe. Der Punkt mit Kern = Standard. */
+const HOUSE_COLORS = [['#f4f2ee', 'Weiß'], ['#e8e0d2', 'Creme'], ['#d3c6b0', 'Sand'], ['#b7afa3', 'Greige'], ['#8e9196', 'Grau'], ['#4a4d52', 'Anthrazit'], ['#202124', 'Schwarz'],
+  ['#c9a273', 'Eiche hell'], ['#8a5d3b', 'Nussbaum'], ['#9aa68a', 'Salbei'], ['#5f7f6a', 'Tannengrün'], ['#7290a8', 'Taubenblau'], ['#2f4a63', 'Nachtblau'], ['#b8664b', 'Terrakotta'], ['#d8b15c', 'Senf'], ['#8c5a6e', 'Beere']];
+function projectColors(skip) {
+  const n = new Map(), no = new Set([...HOUSE_COLORS.map(c => c[0]), ...skip]);
+  for (const m of snapshot().matchAll(/"(#[0-9a-fA-F]{6})"/g)) { const c = m[1].toLowerCase(); if (!no.has(c)) n.set(c, (n.get(c) || 0) + 1); }
+  return [...n.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(e => e[0]);
+}
+function colorField(value, def, onChange) {
+  const wrap = document.createElement('div'); wrap.className = 'cpick';
+  const D = () => String(typeof def === 'function' ? def() : def).toLowerCase();
+  let cur = (isHex(value) ? value : D()).toLowerCase();
+  const sw = (c, t, cls = '') => `<button type="button" class="sw ${cls}${c === cur ? ' on' : ''}" data-c="${c}" style="background:${c}" title="${esc(t)}" aria-label="${esc(t)}"></button>`;
+  const render = () => {
+    const d = D(), proj = projectColors([d, cur]);
+    wrap.innerHTML = `<div class="cp-row">${sw(d, tr('Standard'), 'def')}${HOUSE_COLORS.filter(c => c[0] !== d).map(([c, t]) => sw(c, tr(t))).join('')}</div>`
+      + (proj.length || !HOUSE_COLORS.some(c => c[0] === cur) && cur !== d ? `<div class="cp-row"><span class="cp-lbl">${tr('Im Projekt')}</span>${[...new Set([...(HOUSE_COLORS.some(c => c[0] === cur) || cur === d ? [] : [cur]), ...proj])].map(c => sw(c, c)).join('')}</div>` : '')
+      + `<div class="cp-row"><label class="cp-own"><input type="color" value="${cur}"><span>${tr('Eigene Farbe …')}</span></label><code>${cur}</code></div>`;
+    wrap.querySelectorAll('[data-c]').forEach(b => b.addEventListener('click', () => pick(b.dataset.c)));
+    const inp = wrap.querySelector('input');
+    inp.addEventListener('input', () => { wrap.querySelector('code').textContent = inp.value; });
+    inp.addEventListener('change', () => pick(inp.value));
+  };
+  const pick = c => { c = c.toLowerCase(); if (c === cur) return; cur = c; render(); onChange?.(c); };
+  wrap.setValue = v => { cur = (isHex(v) ? v : D()).toLowerCase(); render(); };
+  wrap.getValue = () => cur;
+  render(); return wrap;
+}
 function texPicker(kind, spec, onChange) {
   const wrap = document.createElement('div'); wrap.className = 'texpick';
   const sw = document.createElement('canvas'); sw.width = sw.height = 64;
   const sel = document.createElement('select');
   for (const [k, d] of Object.entries(texDefs(kind))) { const o = document.createElement('option'); o.value = k; o.textContent = d.name; sel.append(o); }
-  const col = document.createElement('input'); col.type = 'color'; col.title = 'Farbe';
-  sel.value = texDefs(kind)[spec.tex] ? spec.tex : 'farbe'; col.value = isHex(spec.color) ? spec.color.toLowerCase() : texDef(kind, sel.value).color;
-  const paint = () => { const c = sw.getContext('2d'); c.drawImage(getTexCanvas(kind, sel.value, col.value), 0, 0, 64, 64); };
-  sel.addEventListener('change', () => { col.value = texDef(kind, sel.value).color; paint(); onChange?.({ tex: sel.value, color: col.value }); });
-  col.addEventListener('change', () => { paint(); onChange?.({ tex: sel.value, color: col.value }); });
-  paint(); wrap.append(sw, sel, col);
-  wrap.getValue = () => ({ tex: sel.value, color: col.value });
-  return wrap;
+  sel.value = texDefs(kind)[spec.tex] ? spec.tex : 'farbe';
+  let color = isHex(spec.color) ? spec.color.toLowerCase() : texDef(kind, sel.value).color;
+  const paint = () => { const c = sw.getContext('2d'); c.drawImage(getTexCanvas(kind, sel.value, color), 0, 0, 64, 64); };
+  const cf = colorField(color, () => texDef(kind, sel.value).color, c => { color = c; paint(); onChange?.({ tex: sel.value, color }); });
+  sel.addEventListener('change', () => { color = texDef(kind, sel.value).color; cf.setValue(color); paint(); onChange?.({ tex: sel.value, color }); });
+  paint(); wrap.append(sw, sel);
+  const outer = document.createElement('div'); outer.className = 'texwrap'; outer.append(wrap, cf);
+  outer.getValue = () => ({ tex: sel.value, color });
+  return outer;
 }
 function bindText(input, set, live) {
   let before = null;
@@ -4999,10 +5058,12 @@ function buildOpening(g, w, o, x0, x1, bottom, top, viewH, H, mats) {
   };
   const h = top - bottom;
   if (o.type === 'door') {
-    const fw = 0.05, fd = T + 0.03;
-    box(FRAME_MAT, x0 + fw / 2, bottom + h / 2, 0, fw, h, fd);
-    box(FRAME_MAT, x1 - fw / 2, bottom + h / 2, 0, fw, h, fd);
-    box(FRAME_MAT, (x0 + x1) / 2, top - fw / 2, 0, x1 - x0, fw, fd);
+    const fw = 0.05, fd = T + 0.03, frameM = o.fcol ? plainMat(o.fcol, { roughness: 0.6 }) : FRAME_MAT;
+    const leafM = o.leafCol ? plainMat(o.leafCol, { roughness: 0.7 }) : LEAF_MAT, panelM = o.leafCol ? plainMat(shadeHex(o.leafCol, -0.08), { roughness: 0.75 }) : LEAF_PANEL_MAT;
+    const metalM = o.fcol ? plainMat(o.fcol, { roughness: 0.35, metalness: 0.4 }) : HANDLE_MAT;
+    box(frameM, x0 + fw / 2, bottom + h / 2, 0, fw, h, fd);
+    box(frameM, x1 - fw / 2, bottom + h / 2, 0, fw, h, fd);
+    box(frameM, (x0 + x1) / 2, top - fw / 2, 0, x1 - x0, fw, fd);
     const lw = (x1 - x0) - 2 * fw - 0.01, lh = Math.min(h - fw - 0.01, viewH - bottom - 0.005);
     const hingeLeft = dot2(o.hingeVec, w.u) < 0, dir = hingeLeft ? 1 : -1, swing = dot2(o.face, w.nL) >= 0 ? 1 : -1;
     const pivot = new THREE.Group(); pivot.position.set(hingeLeft ? x0 + fw : x1 - fw, bottom, 0);
@@ -5015,13 +5076,13 @@ function buildOpening(g, w, o, x0, x1, bottom, top, viewH, H, mats) {
       if (o.glass) { // Ladentür: Glasflügel im schmalen Metallrahmen mit Griffstange
         const glass = new THREE.Mesh(new THREE.BoxGeometry(lw - 0.1, lh - 0.1, 0.012), GLASS_MAT); glass.position.set(dir * lw / 2, lh / 2, 0); pivot.add(glass);
         for (const [sx, sy, px, py] of [[lw, 0.05, lw / 2, 0.025], [lw, 0.05, lw / 2, lh - 0.025], [0.05, lh, 0.025, lh / 2], [0.05, lh, lw - 0.025, lh / 2]]) {
-          const f = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, 0.045), HANDLE_MAT); f.position.set(dir * px, py, 0); f.castShadow = true; pivot.add(f); }
+          const f = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, 0.045), metalM); f.position.set(dir * px, py, 0); f.castShadow = true; pivot.add(f); }
       } else {
-        const leaf = new THREE.Mesh(new THREE.BoxGeometry(lw, lh, 0.04), LEAF_MAT);
+        const leaf = new THREE.Mesh(new THREE.BoxGeometry(lw, lh, 0.04), leafM);
         leaf.position.set(dir * lw / 2, lh / 2, 0); leaf.castShadow = true; leaf.receiveShadow = true; pivot.add(leaf);
         // Zwei flache Kassetten je Seite
         if (lh > 1.4 && lw > 0.45) for (const zs of [1, -1]) for (const [py, ph] of [[lh * 0.73, lh * 0.36], [lh * 0.28, lh * 0.4]]) {
-          const pn = new THREE.Mesh(new THREE.BoxGeometry(lw - 0.22, ph, 0.006), LEAF_PANEL_MAT); pn.position.set(dir * lw / 2, py, zs * 0.0215); pn.receiveShadow = true; pivot.add(pn);
+          const pn = new THREE.Mesh(new THREE.BoxGeometry(lw - 0.22, ph, 0.006), panelM); pn.position.set(dir * lw / 2, py, zs * 0.0215); pn.receiveShadow = true; pivot.add(pn);
         }
       }
       // Drücker mit Rosette und Schlüsselschild auf beiden Seiten
@@ -5097,7 +5158,7 @@ function buildPassage(og, w, o, x0, x1, bottom, top, viewH, mats, box) {
 }
 function buildWindow(og, w, o, x0, x1, bottom, top, viewH, box) {
   const T = state.wallThickness, W = x1 - x0, cx = (x0 + x1) / 2, h = top - bottom, fw = 0.06, fd = Math.min(0.1, T);
-  const fm = plainMat(WIN_FRAMES[o.fcol]?.[1] || '#f4f4f2', { roughness: o.fcol === 'holz' ? 0.7 : 0.55 }), bar = 0.03;
+  const fm = plainMat(WIN_FRAMES[o.fcol]?.[1] || (isHex(o.fcol) ? o.fcol : '#f4f4f2'), { roughness: o.fcol === 'holz' ? 0.7 : 0.55 }), bar = 0.03;
   box(fm, x0 + fw / 2, bottom + h / 2, 0, fw, h, fd); box(fm, x1 - fw / 2, bottom + h / 2, 0, fw, h, fd);
   box(fm, cx, bottom + fw / 2, 0, W, fw, fd); box(fm, cx, top - fw / 2, 0, W, fw, fd);
   const style = o.style === 'auto' || !o.style ? (W > 1.0 ? 'zwei' : 'dreh') : o.style;
@@ -5800,7 +5861,7 @@ function shedWalkSegs(el) {
   return out;
 }
 function buildShed(el, solid, flatB, group, { roofOn = true, wallH = el.h } = {}) {
-  const night = state.world.night, nc = c => night ? shadeHex(c, -0.5) : c, [wt, wc, trimC] = SHED_WALL[el.mat], [, rt, rc] = SHED_ROOF[el.rmat];
+  const night = state.world.night, nc = c => night ? shadeHex(c, -0.5) : c, [wt, wc0, trimC] = SHED_WALL[el.mat], [, rt, rc0] = SHED_ROOF[el.rmat], wc = el.wcol || wc0, rc = el.rcol || rc0;
   const wallM = getMaterial('wall', { tex: wt, color: nc(wc) }), roofM = getMaterial('roof', { tex: rt, color: nc(rc) });
   const trimM = plainMat(nc(trimC), { roughness: 0.6 }), baseM = gardenMat('stein'), doorM = plainMat(nc(el.mat === 'rot' || el.mat === 'schwarz' ? trimC : '#6b4e36'), { roughness: 0.7 });
   const glassM = night ? plainMat('#ffd9a0', { emissive: '#ffb860', emissiveIntensity: 0.9, roughness: 0.3 }) : plainMat('#9fb6c4', { roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.35 });
@@ -7387,11 +7448,15 @@ function renderOpeningProps(box, s) {
     <div class="field"><label for="p-frame">Rahmen</label><select id="p-frame">${opt(PASS_FRAMES, o.frame)}</select></div>
     ${o.shape === 'segment' || o.shape === 'chamfer' ? `<div class="field"><label>${o.shape === 'segment' ? 'Bogenhöhe' : 'Schräge, Breite'} (cm)</label><input type="number" id="p-rise" value="${cm(o.rise)}" min="5" max="200" step="5"></div>` : ''}
     ${o.shape === 'chamfer' ? `<div class="field"><label>Winkel (°)</label><input type="number" id="p-angle" value="${Math.round(o.angle)}" min="10" max="80" step="5"></div>` : ''}</div>`
-    : isDoor ? `<div class="field"><label>Art</label><div class="seg" id="p-kind"><button data-v="door" class="active">Tür</button><button data-v="passage">Durchgang</button></div></div>`
+    : isDoor ? `<div class="field"><label>Art</label><div class="seg" id="p-kind"><button data-v="door" class="active">Tür</button><button data-v="passage">Durchgang</button></div></div>
+    ${o.glass ? '' : '<div class="field"><label>Farbe Türblatt</label><div id="p-lcol"></div></div>'}
+    <div class="field"><label>Farbe Rahmen</label><div id="p-fcol"></div></div>`
     : `<div class="grid2"><div class="field"><label for="p-style">Fensterart</label><select id="p-style">${opt(WIN_STYLES, o.style)}</select></div>
-    <div class="field"><label for="p-fcol">Rahmen</label><select id="p-fcol">${opt(WIN_FRAMES, o.fcol)}</select></div></div>
+</div>
+    <div class="field"><label>Rahmenfarbe</label><div id="p-fcol"></div></div>
     <div class="field"><label for="p-shade">Sonnenschutz</label><select id="p-shade">${opt(SHADES, o.shade)}</select></div>
-    ${o.shade !== 'none' ? `<div class="field"><label>${o.shade === 'vorhang' ? 'Zugezogen' : 'Geschlossen'} <span class="thin" id="p-amt-out">${Math.round(o.shadeAmt * 100)} %</span></label><div class="valrow"><input type="range" id="p-amt" min="0" max="100" step="5" value="${Math.round(o.shadeAmt * 100)}"><input type="color" id="p-scol" value="${o.shadeCol || SHADE_COLS[o.shade]}" title="Farbe"></div></div>` : ''}`;
+    ${o.shade !== 'none' ? `<div class="field"><label>${o.shade === 'vorhang' ? 'Zugezogen' : 'Geschlossen'} <span class="thin" id="p-amt-out">${Math.round(o.shadeAmt * 100)} %</span></label><div class="valrow"><input type="range" id="p-amt" min="0" max="100" step="5" value="${Math.round(o.shadeAmt * 100)}"></div></div>
+    <div class="field"><label>Farbe</label><div id="p-scol"></div></div>` : ''}`;
   box.innerHTML = `<h3>${isPass ? 'Durchgang' : isDoor ? (o.glass ? 'Ladentür' : 'Tür') : 'Fenster'}</h3>
     <div class="field"><label>Vorlage</label><div class="seg" id="p-preset">${presets.map(([k, n]) => `<button data-k="${k}">${n}</button>`).join('')}</div></div>
     <div class="field"><label for="p-name">Name</label><input type="text" id="p-name" value="${esc(o.name)}"></div>
@@ -7476,11 +7541,12 @@ function renderOpeningProps(box, s) {
   $('#p-shape')?.addEventListener('change', e => set('shape', e.target.value));
   $('#p-frame')?.addEventListener('change', e => set('frame', e.target.value));
   $('#p-style')?.addEventListener('change', e => set('style', e.target.value));
-  $('#p-fcol')?.addEventListener('change', e => set('fcol', e.target.value));
+  $('#p-fcol')?.append(colorField(o.type === 'window' ? WIN_FRAMES[o.fcol]?.[1] || o.fcol : o.fcol, o.type === 'window' || !o.glass ? '#f4f4f2' : '#9aa0a6', c => set('fcol', c)));
+  $('#p-lcol')?.append(colorField(o.leafCol, '#a8774a', c => set('leafCol', c)));
   $('#p-shade')?.addEventListener('change', e => { checkpoint(); o.shade = e.target.value; o.shadeAmt = SHADE_AMT[o.shade] ?? 0.3; o.shadeCol = null; edited(); });
   $('#p-amt')?.addEventListener('input', e => { $('#p-amt-out').textContent = e.target.value + ' %'; });
   $('#p-amt')?.addEventListener('change', e => set('shadeAmt', +e.target.value / 100));
-  $('#p-scol')?.addEventListener('change', e => set('shadeCol', e.target.value));
+  $('#p-scol')?.append(colorField(o.shadeCol, SHADE_COLS[o.shade] || '#a3a7ab', c => set('shadeCol', c)));
   for (const [id, k, f] of [['#p-rise', 'rise', 100], ['#p-angle', 'angle', 1]]) $(id)?.addEventListener('change', e => { const v = parseFloat(String(e.target.value).replace(',', '.')); if (isFinite(v)) set(k, v / f); else renderProps(); });
 }
 function renderItemProps(box, s) {
@@ -7492,7 +7558,7 @@ function renderItemProps(box, s) {
     <div class="field"><label>Maße (cm)</label><div class="grid3">${num('w', 'Breite', d.w)}${num('d', d.stair ? 'Lauflänge' : 'Tiefe', d.d)}${d.stair ? '' : num('h', 'Höhe', d.h)}</div>
       ${custom ? '<button class="btn small" id="p-size-reset" style="margin-top:4px">Katalogmaß</button>' : ''}</div>
     ${d.stair ? stairInfoHTML(it) : ''}
-    <div class="row" style="margin:10px 0"><span class="lbl grow">Farbe</span><input type="color" id="p-color" value="${it.color}"></div>
+    <div class="field" style="margin:10px 0"><label>Farbe</label><div id="p-color"></div></div>
     <div class="field"><div class="valrow"><span class="lbl">Drehung</span><b data-out="rot">${deg}°</b></div><input type="range" id="p-rot" min="-180" max="180" step="1" value="${deg}">
       <div class="btnrow" style="margin-top:6px"><button class="btn small" data-rot="-90">↺ 90°</button><button class="btn small" data-rot="-15">↺ 15°</button><button class="btn small" data-rot="15">↻ 15°</button><button class="btn small" data-rot="90">↻ 90°</button></div></div>
     <p class="hint" style="margin-top:0">Zum Verschieben das Möbelstück in der Ansicht ziehen, an den Punkten an den Kanten zieht man es breiter, tiefer oder höher. Taste R dreht um 90°.</p>
@@ -7500,7 +7566,7 @@ function renderItemProps(box, s) {
     ${canShop(it) ? `<div class="field" style="margin-top:12px"><label>Ähnliches finden</label><div class="btnrow">${shopLinksHTML(shopQuery(it))}</div>${shopNote()}</div>` : ''}
     <div class="btnrow" style="margin-top:12px"><button class="btn small" id="p-dup">Duplizieren</button><button class="btn small danger" id="p-del">Entfernen</button></div>`;
   bindText($('#p-name'), v => { it.name = v; });
-  $('#p-color').addEventListener('change', e => { checkpoint(); it.color = e.target.value; rebuildAfterEdit(); });
+  $('#p-color').append(colorField(it.color, FURN[it.type].color, c => { checkpoint(); it.color = c; rebuildAfterEdit(); }));
   box.querySelectorAll('[data-rot]').forEach(b => b.addEventListener('click', () => rotateItem(it.id, +b.dataset.rot * Math.PI / 180)));
   for (const k of ['w', 'd', 'h']) {
     const el = $('#p-' + k); if (!el) continue;
