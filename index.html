@@ -818,6 +818,12 @@ var I18N = { de: {}, en: {
 'Farbe Rahmen': 'Frame colour',
 'Farbe Fassade': 'Facade colour',
 'Farbe Dach': 'Roof colour',
+'Farbe Geländer': 'Railing colour',
+'Farbe Boden': 'Floor colour',
+'Farbe Laub': 'Foliage colour',
+'Farbe Belag': 'Surface colour',
+'Farbe Rand': 'Edge colour',
+'Farbe Einfassung': 'Border colour',
 'Dachschräge': 'Sloped roof',
 'Breiter oder schmaler ziehen': 'Drag to make it wider or narrower',
 'Tiefer oder flacher ziehen': 'Drag to make it deeper or shallower',
@@ -2628,7 +2634,7 @@ function normOpening(o) {
     x: +o.x, y: +o.y, dir, width: +o.width, height: +o.height, sill: o.type === 'window' ? (+o.sill || 0) : 0,
     face: isVec2(o.face) ? unit2(o.face) : [-dir[1], dir[0]], hingeVec: isVec2(o.hingeVec) ? unit2(o.hingeVec) : neg2(dir), open: !!o.open, glass: o.type === 'door' && !!o.glass };
   if (o.type === 'door') Object.assign(out, { fcol: isHex(o.fcol) ? o.fcol : null, leafCol: isHex(o.leafCol) ? o.leafCol : null });
-  if (o.type === 'passage') Object.assign(out, { shape: PASS_SHAPES[o.shape] ? o.shape : 'rect', rise: clamp(+o.rise || 0.3, 0.05, 2), angle: clamp(+o.angle || 45, 10, 80), frame: PASS_FRAMES[o.frame] ? o.frame : 'none' });
+  if (o.type === 'passage') Object.assign(out, { shape: PASS_SHAPES[o.shape] ? o.shape : 'rect', rise: clamp(+o.rise || 0.3, 0.05, 2), angle: clamp(+o.angle || 45, 10, 80), frame: PASS_FRAMES[o.frame] ? o.frame : 'none', frameCol: isHex(o.frameCol) ? o.frameCol : null });
   if (o.type === 'window') Object.assign(out, { style: WIN_STYLES[o.style] ? o.style : 'auto', fcol: WIN_FRAMES[o.fcol] || isHex(o.fcol) ? o.fcol : 'weiss', shade: SHADES[o.shade] ? o.shade : 'none', shadeAmt: clamp(isFinite(+o.shadeAmt) ? +o.shadeAmt : 0.3, 0, 1), shadeCol: isHex(o.shadeCol) ? o.shadeCol : null });
   return out;
 }
@@ -2658,7 +2664,7 @@ function normFloor(f, i) {
     openDef: normOpenDef(f.openDef) };
 }
 // Zuletzt angepasste Tür bzw. Fenster einer Ebene = Standard für neue auf dieser Ebene
-const OPEN_KEYS = ['type', 'width', 'height', 'sill', 'glass', 'shape', 'rise', 'angle', 'frame', 'style', 'fcol', 'leafCol', 'shade', 'shadeAmt', 'shadeCol'];
+const OPEN_KEYS = ['type', 'width', 'height', 'sill', 'glass', 'shape', 'rise', 'angle', 'frame', 'frameCol', 'style', 'fcol', 'leafCol', 'shade', 'shadeAmt', 'shadeCol'];
 const openSpec = o => { const n = normOpening({ x: 0, y: 0, ...o }); return n ? Object.fromEntries(OPEN_KEYS.filter(k => n[k] !== undefined).map(k => [k, n[k]])) : null; };
 const openTool = t => t === 'window' ? 'window' : 'door';
 function normOpenDef(d) {
@@ -2674,8 +2680,11 @@ const BAL_RAILS = { glas: 'Glas', metall: 'Metallstäbe', holz: 'Holz' }, BAL_FL
 function normBalcony(b) {
   if (!b || !isFinite(b.x) || !isFinite(b.y)) return null;
   return { id: String(b.id || uid()), x: +b.x, y: +b.y, w: clamp(+b.w || 3, 0.6, 20), d: clamp(+b.d || 1.5, 0.6, 10), rot: +b.rot || 0,
-    rail: BAL_RAILS[b.rail] ? b.rail : 'glas', boden: BAL_FLOORS[b.boden] ? b.boden : 'holz' };
+    rail: BAL_RAILS[b.rail] ? b.rail : 'glas', boden: BAL_FLOORS[b.boden] ? b.boden : 'holz', ...(isHex(b.railCol) ? { railCol: b.railCol } : {}), ...(isHex(b.floorCol) ? { floorCol: b.floorCol } : {}) };
 }
+const balRailDef = b => b.rail === 'holz' ? '#9a6b41' : '#3a3d42';
+const BAL_FLOOR_SPEC = { holz: ['parkett', '#8c6a48'], platten: ['fliesen', '#bdb7ad'], beton: ['beton', '#a3a39e'] };
+function balFloorMat(b) { const [tex, c] = BAL_FLOOR_SPEC[b.boden] || BAL_FLOOR_SPEC.holz; return getMaterial('floor', { tex, color: b.floorCol || c }); }
 const LINE_KINDS = { strom: { name: 'Strom', color: '#ff3b30', h: 0.3 }, wasser: { name: 'Wasser', color: '#0a84ff', h: 0.6 }, heizung: { name: 'Heizung', color: '#ff9500', h: 0.2 } };
 function normLine(l) {
   if (!l || !LINE_KINDS[l.kind] || !Array.isArray(l.pts)) return null;
@@ -2710,6 +2719,7 @@ const nameRe = (...des) => new RegExp('^(' + des.flatMap(both).map(x => x.replac
 function normGarden(g) {
   const d = g && GARDEN_TYPES[g.type]; if (!d) return null;
   const out = { id: String(g.id || uid()), type: g.type, mat: d.mats[g.mat] ? g.mat : d.mat };
+  if (g.type !== 'shed' && isHex(g.col)) out.col = g.col;
   if (d.kind === 'line') { const pts = (g.pts || []).filter(isVec2).map(q => [+q[0], +q[1]]); if (pts.length < 2) return null; out.pts = pts; out.width = clamp(+g.width || 1.2, 0.4, 5); }
   else { if (!isFinite(g.x) || !isFinite(g.y)) return null; out.x = +g.x; out.y = +g.y; }
   if (d.kind === 'rect') { out.w = clamp(+g.w || d.w, 0.3, 40); out.d = clamp(+g.d || d.d, 0.3, 40); out.rot = +g.rot || 0; out.h = clamp(isFinite(+g.h) ? +g.h : d.h, 0, 1.5); }
@@ -3441,7 +3451,8 @@ function balconyEditorHTML(b) {
   const sel = (id, lbl, opts, cur) => `<div class="field"><label for="${id}">${lbl}</label><select id="${id}">${Object.entries(opts).map(([k, n]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${n}</option>`).join('')}</select></div>`;
   return `<h3>Balkon</h3><div class="kv"><span>Fläche</span><b>${fmtA(b.w * b.d)}</b></div>
     <div class="grid2">${num('b-w', 'Breite (m)', b.w, 0.6, 20, 0.1)}${num('b-d', 'Tiefe (m)', b.d, 0.6, 10, 0.1)}${num('b-rot', 'Drehung (°)', Math.round(b.rot * 180 / Math.PI), -180, 180, 5)}</div>
-    ${sel('b-rail', 'Geländer', BAL_RAILS, b.rail)}${sel('b-boden', 'Boden', BAL_FLOORS, b.boden)}
+    ${sel('b-rail', 'Geländer', BAL_RAILS, b.rail)}<div class="field"><label>Farbe Geländer</label><div id="b-rcol"></div></div>
+    ${sel('b-boden', 'Boden', BAL_FLOORS, b.boden)}<div class="field"><label>Farbe Boden</label><div id="b-fcol"></div></div>
     <p class="hint">Ziehen zum Verschieben, Ecken ziehen für die Größe. Das Geländer sitzt an allen Seiten, die nicht an einer Wand liegen.</p>
     ${balconyRoofIssue(b) ? `<p class="hint warntxt">${BAL_ROOF_MSG} ${balconyTurnHelps(b) ? 'Dreh das Dach, dann steht der Balkon an der Giebelseite.' : 'Setz ihn an die Giebelseite des Hauses.'}</p>` : ''}
     ${(() => { const sp = !balconyRoofIssue(b) && balconyFreeEdges(b, computeWalls(rooms())).length < 4 ? balconyDoorSpot(b) : null; return sp && !sp.has ? `<p class="hint warntxt">Noch keine Tür zum Balkon.${sp.err ? ' ' + sp.err : ''}</p>${sp.err ? '' : '<div class="row" style="margin-top:6px"><button class="btn small" id="b-door">Balkontür einsetzen</button></div>'}` : ''; })()}
@@ -3451,7 +3462,10 @@ function bindBalconyEditor(b) {
   const upd = (id, set) => { const el = $('#' + id); el.addEventListener('change', () => { const before = snapshot(); set(el.value); Object.assign(b, normBalcony(b)); const err = balconyError(b); if (err) { restoreSnapshot(before); toast(err, 'error'); } else pushUndo(before); scheduleSave(); renderPlanPanels(); requestPlanDraw(); }); };
   const n = v => parseFloat(String(v).replace(',', '.'));
   upd('b-w', v => { b.w = n(v); }); upd('b-d', v => { b.d = n(v); }); upd('b-rot', v => { b.rot = n(v) * Math.PI / 180; });
-  upd('b-rail', v => { b.rail = v; }); upd('b-boden', v => { b.boden = v; });
+  upd('b-rail', v => { b.rail = v; delete b.railCol; }); upd('b-boden', v => { b.boden = v; delete b.floorCol; });
+  const col = (k, def) => c => { checkpoint(); if (c === def()) delete b[k]; else b[k] = c; scheduleSave(); requestPlanDraw(); if (typeof build3D === 'function') build3D(); };
+  $('#b-rcol').append(colorField(b.railCol, () => balRailDef(b), col('railCol', () => balRailDef(b))));
+  $('#b-fcol').append(colorField(b.floorCol, () => BAL_FLOOR_SPEC[b.boden][1], col('floorCol', () => BAL_FLOOR_SPEC[b.boden][1])));
   $('#b-del').addEventListener('click', () => deleteBalcony(b.id));
   $('#b-door')?.addEventListener('click', () => { checkpoint(); if (addBalconyDoor(b)) toast('Verglaste Balkontür eingesetzt – in der 3D-Ansicht kannst du sie verschieben oder ändern.'); });
   $('#b-turn')?.addEventListener('click', () => { checkpoint(); state.world.roof.turn = !state.world.roof.turn; scheduleSave(); renderPlanPanels(); requestPlanDraw(); if (typeof build3D === 'function') build3D(); toast('Dach gedreht – der Balkon steht jetzt an der Giebelseite.'); });
@@ -3585,11 +3599,11 @@ function drawSite(path) {
       ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       ctx.beginPath(); g.pts.forEach((q, i) => { const [x, y] = W2S(q[0], q[1]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
       ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = g.width * P.scale + 2; ctx.stroke();
-      ctx.strokeStyle = PATH_COLS[g.mat]; ctx.lineWidth = g.width * P.scale; ctx.stroke();
+      ctx.strokeStyle = g.col ? shadeHex(g.col, 0.2) : PATH_COLS[g.mat]; ctx.lineWidth = g.width * P.scale; ctx.stroke();
     } else if (g.type === 'shed') drawShed2D(g, path);
     else if (d.kind === 'rect') {
       path(rectCorners(g));
-      const fillC = g.type === 'terrace' ? TERR_COLS[g.mat] : g.type === 'pond' ? '#8ec5e6' : '#7a5a40';
+      const fillC = g.type === 'terrace' ? (g.col ? shadeHex(g.col, 0.2) : TERR_COLS[g.mat]) : g.type === 'pond' ? '#8ec5e6' : '#7a5a40';
       ctx.fillStyle = fillC; ctx.fill(); ctx.strokeStyle = g.type === 'raised' ? '#5b3d22' : g.type === 'pond' ? '#8d877d' : 'rgba(0,0,0,.25)'; ctx.lineWidth = g.type === 'raised' ? 4 : g.type === 'pond' ? 5 : 1.5; ctx.stroke();
       if (g.type === 'bed' || g.type === 'raised') {
         ctx.clip(); const n = Math.min(60, Math.round(g.w * g.d * 5));
@@ -3771,6 +3785,7 @@ function renderSitePanels() {
   ed.innerHTML = `<h3>${esc(d.name)}</h3>
     ${g.type === 'shed' ? `<div class="field"><label for="g-name">Name</label><input type="text" id="g-name" maxlength="40" placeholder="Gartenhaus" value="${esc(g.name || '')}"></div>` : ''}
     ${Object.keys(d.mats).length > 1 ? `<div class="field"><label for="g-mat">${g.type === 'tree' || g.type === 'bush' ? 'Art' : g.type === 'bed' ? 'Bepflanzung' : g.type === 'shed' ? 'Fassade' : 'Material'}</label><select id="g-mat">${Object.entries(d.mats).map(([k, n]) => `<option value="${k}" ${k === g.mat ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>` : ''}
+    ${g.type !== 'shed' ? `<div class="field"><label>${g.type === 'tree' || g.type === 'bush' ? 'Farbe Laub' : g.type === 'path' || g.type === 'terrace' ? 'Farbe Belag' : g.type === 'pond' ? 'Farbe Rand' : 'Farbe Einfassung'}</label><div id="g-col"></div></div>` : ''}
     ${fields}
     <p class="hint">${g.type === 'shed' ? 'Ziehen zum Verschieben, Ecken ziehen zum Ändern der Größe. „Vorne“ ist bei Drehung 0° die untere Seite im Plan. In 3D siehst du es im Garten.' : d.kind === 'line' ? 'Punkte ziehen zum Verlegen. Doppelklick auf den Weg fügt einen Punkt ein, auf einen Punkt löscht ihn.' : d.kind === 'rect' ? 'Ziehen zum Verschieben, Ecken ziehen zum Ändern der Größe.' : 'Ziehen zum Verschieben.'}</p>
     ${g.type === 'shed' ? `<div class="btnrow"><button class="btn small primary" id="g-furnish">Innen einrichten</button>${shedCellar(g) ? '' : '<button class="btn small" id="g-link">Gang zum Keller</button>'}</div>` : ''}
@@ -3780,7 +3795,8 @@ function renderSitePanels() {
     pushUndo(before); gardenChanged(); if (link) { T3.envKey = ''; build3D(); } }); };
   bindNum('g-width', v => { g.width = v; }); bindNum('g-w', v => { g.w = v; }); bindNum('g-d', v => { g.d = v; }); bindNum('g-h', v => { g.h = v; });
   bindNum('g-rot', v => { g.rot = v * Math.PI / 180; }); bindNum('g-size', v => { g.size = v; });
-  $('#g-mat')?.addEventListener('change', e => { checkpoint(); g.mat = e.target.value; delete g.wcol; gardenChanged(); });
+  $('#g-mat')?.addEventListener('change', e => { checkpoint(); g.mat = e.target.value; delete g.wcol; delete g.col; gardenChanged(); });
+  $('#g-col')?.append(colorField(g.col, () => GARDEN_COL[gardenColKey(g)], c => { checkpoint(); if (c === GARDEN_COL[gardenColKey(g)]) delete g.col; else g.col = c; gardenChanged(); }));
   if (g.type === 'shed') {
     const set = (k, v) => { checkpoint(); g[k] = v; Object.assign(g, normGarden(g)); gardenChanged(); };
     ed.querySelectorAll('#g-roof [data-v]').forEach(b => b.addEventListener('click', () => set('roof', b.dataset.v)));
@@ -4762,10 +4778,10 @@ function balconyFreeEdges(b, walls) {
   });
 }
 function buildBalcony(b, walls, group) {
-  const night = state.world.night, floorMat = b.boden === 'holz' ? getMaterial('floor', { tex: 'parkett', color: '#8c6a48' }) : b.boden === 'platten' ? getMaterial('floor', { tex: 'fliesen', color: '#bdb7ad' }) : getMaterial('floor', { tex: 'beton', color: '#a3a39e' });
+  const night = state.world.night, floorMat = balFloorMat(b);
   const solid = makeBatch(), slab = new THREE.BoxGeometry(b.w, BAL_TH, b.d); slab.rotateY(-b.rot); slab.translate(b.x, BAL_TOP - BAL_TH / 2, b.y);
   solid.add(floorMat, worldUV(slab));
-  const metal = STAIR_MATS.rail, wood = getMaterial('wall', { tex: 'holz', color: '#9a6b41' });
+  const metal = b.railCol ? plainMat(b.railCol, { roughness: 0.4, metalness: 0.5 }) : STAIR_MATS.rail, wood = getMaterial('wall', { tex: 'holz', color: b.railCol || '#9a6b41' });
   const glass = envMat('balglass', () => new THREE.MeshStandardMaterial({ color: '#cfe3ee', roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide }));
   const segs = [], glassParts = [];
   for (const [a, q] of balconyFreeEdges(b, walls)) {
@@ -5142,7 +5158,7 @@ function buildPassage(og, w, o, x0, x1, bottom, top, viewH, mats, box) {
       }
     }
   }
-  const fc = PASS_FRAMES[o.frame]?.[1]; if (!fc) return;
+  const fc = PASS_FRAMES[o.frame]?.[1] && (o.frameCol || PASS_FRAMES[o.frame][1]); if (!fc) return;
   const fm = plainMat(fc, { roughness: o.frame === 'holz' ? 0.7 : 0.5 }), ft = 0.02, fw = 0.07;
   // Laibung: Brett entlang des Umrisses (innen), über die ganze Wandstärke
   for (let i = 0; i < pts.length - 1; i++) {
@@ -5686,18 +5702,21 @@ function buildEnvironment() {
 function distToPolyline(p, pts) { let d = Infinity; for (let i = 0; i < pts.length - 1; i++) d = Math.min(d, distToSeg(p, pts[i], pts[i + 1])); return d; }
 const strHash = str => { let h = 2166136261; for (const c of String(str)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 // Materialien für Gartenelemente (Texturen in Metern, daher worldUV)
-function gardenMat(key) {
-  const n = state.world.night, c = col => n ? shadeHex(col, -0.55) : col;
+const GARDEN_COL = { kies: '#a8a195', pflaster: '#8d8781', platten: '#bcb6ab', holz: '#8c6a48', rindenmulch: '#5e4130', stein: '#9d978b', corten: '#8b4a2b', brett: '#9a6b41', erde: '#3d2b1f', leaf: '#528d5b' };
+// Welche Farbe ein Gartenelement trägt: Wegbelag, Terrassenbelag, Einfassung (Beet, Hochbeet, Teichrand) oder Laub
+const gardenColKey = g => g.type === 'path' || g.type === 'terrace' ? g.mat : g.type === 'raised' ? (g.mat === 'holz' ? 'brett' : g.mat) : g.type === 'tree' || g.type === 'bush' ? 'leaf' : 'stein';
+function gardenMat(key, own) {
+  const n = state.world.night, c = col => n ? shadeHex(col, -0.55) : col, k = own || GARDEN_COL[key];
   switch (key) {
-    case 'kies': return getMaterial('roof', { tex: 'kies', color: c('#a8a195') });
-    case 'pflaster': return getMaterial('wall', { tex: 'ziegel', color: c('#8d8781') });
-    case 'platten': return getMaterial('floor', { tex: 'fliesen', color: c('#bcb6ab') });
-    case 'holz': return getMaterial('floor', { tex: 'parkett', color: c('#8c6a48') });
-    case 'rindenmulch': return getMaterial('roof', { tex: 'kies', color: c('#5e4130') });
-    case 'stein': return getMaterial('wall', { tex: 'ziegel', color: c('#9d978b') });
-    case 'corten': return plainMat(c('#8b4a2b'), { roughness: 0.75, metalness: 0.35 });
-    case 'brett': return getMaterial('wall', { tex: 'holz', color: c('#9a6b41') });
-    case 'erde': return getMaterial('roof', { tex: 'kies', color: c('#3d2b1f') });
+    case 'kies': return getMaterial('roof', { tex: 'kies', color: c(k) });
+    case 'pflaster': return getMaterial('wall', { tex: 'ziegel', color: c(k) });
+    case 'platten': return getMaterial('floor', { tex: 'fliesen', color: c(k) });
+    case 'holz': return getMaterial('floor', { tex: 'parkett', color: c(k) });
+    case 'rindenmulch': return getMaterial('roof', { tex: 'kies', color: c(k) });
+    case 'stein': return getMaterial('wall', { tex: 'ziegel', color: c(k) });
+    case 'corten': return plainMat(c(k), { roughness: 0.75, metalness: 0.35 });
+    case 'brett': return getMaterial('wall', { tex: 'holz', color: c(k) });
+    case 'erde': return getMaterial('roof', { tex: 'kies', color: c(k) });
     case 'wasser': return envMat('water|' + n, () => new THREE.MeshStandardMaterial({ color: n ? '#0d2633' : '#2f6f8c', roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.88 }));
     default: return plainMat(c(key));
   }
@@ -5742,11 +5761,11 @@ function buildGarden(env, leafMats) {
   for (const el of state.garden) {
     const R = mulberry32(strHash(el.id));
     if (el.type === 'path') {
-      const g = ribbonGeo(el.pts, el.width, -0.012, 0.032); if (g) put(flatB, gardenMat(el.mat), g);
+      const g = ribbonGeo(el.pts, el.width, -0.012, 0.032); if (g) put(flatB, gardenMat(el.mat, el.col), g);
       continue;
     }
     if (el.type === 'tree' || el.type === 'bush') {
-      const s = el.size, x = el.x, z = el.y;
+      const s = el.size, x = el.x, z = el.y, own = el.col && leafMat(shadeHex(el.col, night ? -0.78 : -0.47)), leaf = i => own || leafMats[i % leafMats.length];
       if (el.type === 'tree') {
         const tr = new THREE.CylinderGeometry(0.1 * s, 0.16 * s, 2.2 * s, 7); tr.translate(x, 1.1 * s, z); solid.add(plainMat(night ? '#1d1611' : '#4a3626', { roughness: 1 }), tr);
         if (el.mat === 'nadel') { for (const [yy, r, h] of [[2.2, 1.3, 2.4], [3.4, 1.0, 2.0], [4.4, 0.65, 1.6]]) { const c = new THREE.ConeGeometry(r * s, h * s, 8); c.translate(x, yy * s, z); solid.add(leaf(1), c); } }
@@ -5776,14 +5795,14 @@ function buildGarden(env, leafMats) {
         if (kind === 'blumen' || (kind === 'stauden' && R() < 0.5)) for (let k = 0; k < 3; k++) flatB.add(plainMat(flowerCols[Math.floor(R() * flowerCols.length)], { roughness: 0.6 }), ico(0.045, wx + (R() - 0.5) * r * 1.4, top + r * (kind === 'stauden' ? 1.6 : 1.1), wz + (R() - 0.5) * r * 1.4));
       }
     };
-    if (el.type === 'terrace') box(flatB, gardenMat(el.mat), el.w, el.h, el.d, 0, el.h / 2 - 0.01, 0);
+    if (el.type === 'terrace') box(flatB, gardenMat(el.mat, el.col), el.w, el.h, el.d, 0, el.h / 2 - 0.01, 0);
     else if (el.type === 'pond') {
-      const rim = gardenMat('stein'), t = 0.25;
+      const rim = gardenMat('stein', el.col), t = 0.25;
       box(flatB, gardenMat('wasser'), el.w - t, 0.02, el.d - t, 0, 0.02, 0);
       for (const [sx, sz, lx, lz] of [[el.w, t, 0, -hd + t / 2], [el.w, t, 0, hd - t / 2], [t, el.d - 2 * t, -hw + t / 2, 0], [t, el.d - 2 * t, hw - t / 2, 0]]) box(flatB, rim, sx, 0.07, sz, lx, 0.025, lz);
     } else {
       const raised = el.type === 'raised', t = raised ? 0.06 : 0.07, H = raised ? el.h : el.h + 0.04;
-      const wall = raised ? gardenMat(el.mat === 'holz' ? 'brett' : el.mat) : gardenMat('stein');
+      const wall = gardenMat(gardenColKey(el), el.col);
       for (const [sx, sz, lx, lz] of [[el.w, t, 0, -hd + t / 2], [el.w, t, 0, hd - t / 2], [t, el.d - 2 * t, -hw + t / 2, 0], [t, el.d - 2 * t, hw - t / 2, 0]]) box(raised ? solid : flatB, wall, sx, H, sz, lx, H / 2 - 0.01, lz, raised && el.mat === 'holz');
       const soilTop = raised ? H - 0.06 : el.h;
       box(flatB, gardenMat('erde'), el.w - 2 * t, soilTop, el.d - 2 * t, 0, soilTop / 2 - 0.01, 0);
@@ -7446,6 +7465,7 @@ function renderOpeningProps(box, s) {
     <div class="field"><label>Art</label><div class="seg" id="p-kind"><button data-v="door">Tür</button><button data-v="passage" class="active">Durchgang</button></div></div>
     <div class="grid2"><div class="field"><label for="p-shape">Form</label><select id="p-shape">${opt(PASS_SHAPES, o.shape)}</select></div>
     <div class="field"><label for="p-frame">Rahmen</label><select id="p-frame">${opt(PASS_FRAMES, o.frame)}</select></div>
+    ${o.frame !== 'none' ? '<div class="field" style="grid-column:1/-1"><label>Rahmenfarbe</label><div id="p-pcol"></div></div>' : ''}
     ${o.shape === 'segment' || o.shape === 'chamfer' ? `<div class="field"><label>${o.shape === 'segment' ? 'Bogenhöhe' : 'Schräge, Breite'} (cm)</label><input type="number" id="p-rise" value="${cm(o.rise)}" min="5" max="200" step="5"></div>` : ''}
     ${o.shape === 'chamfer' ? `<div class="field"><label>Winkel (°)</label><input type="number" id="p-angle" value="${Math.round(o.angle)}" min="10" max="80" step="5"></div>` : ''}</div>`
     : isDoor ? `<div class="field"><label>Art</label><div class="seg" id="p-kind"><button data-v="door" class="active">Tür</button><button data-v="passage">Durchgang</button></div></div>
@@ -7539,7 +7559,8 @@ function renderOpeningProps(box, s) {
     if (rename) o.name = OPEN_NAMES[o.type]; edited();
   }));
   $('#p-shape')?.addEventListener('change', e => set('shape', e.target.value));
-  $('#p-frame')?.addEventListener('change', e => set('frame', e.target.value));
+  $('#p-frame')?.addEventListener('change', e => { o.frameCol = null; set('frame', e.target.value); });
+  $('#p-pcol')?.append(colorField(o.frameCol, PASS_FRAMES[o.frame]?.[1] || '#f4f4f2', c => set('frameCol', c === PASS_FRAMES[o.frame]?.[1] ? null : c)));
   $('#p-style')?.addEventListener('change', e => set('style', e.target.value));
   $('#p-fcol')?.append(colorField(o.type === 'window' ? WIN_FRAMES[o.fcol]?.[1] || o.fcol : o.fcol, o.type === 'window' || !o.glass ? '#f4f4f2' : '#9aa0a6', c => set('fcol', c)));
   $('#p-lcol')?.append(colorField(o.leafCol, '#a8774a', c => set('leafCol', c)));
