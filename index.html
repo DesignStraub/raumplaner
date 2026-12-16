@@ -822,6 +822,24 @@ var I18N = { de: {}, en: {
 'Was planst du?': 'What are you planning?',
 'Eigenes Haus': 'A house',
 'Wohnung im Mehrfamilienhaus': 'A flat in a block',
+'Nachbarhaus': 'Neighbouring house',
+'Nachbarhäuser': 'Neighbouring houses',
+'Nachbarhäuser setzen': 'Place neighbouring houses',
+'{a} Geschosse': '{a} storeys',
+'{a} selbst gesetzt': '{a} placed by you',
+'Freie Fläche': 'Open land',
+'Dorf': 'Village',
+'Freie Fläche: außer deinem Grundstück steht hier nichts. Setze Nachbarhäuser, wo sie wirklich stehen.': 'Open land: nothing stands here except your plot. Place neighbouring houses where they really are.',
+'Lage, Größe, Stockwerke und Dach selbst festlegen.': 'Set position, size, storeys and roof yourself.',
+'Geschosse': 'Storeys',
+'Geschosshöhe (m)': 'Storey height (m)',
+'Höhe bis Traufe': 'Height to the eaves',
+'Putz sandfarben': 'Sand render',
+'Putz grau': 'Grey render',
+'Klinker': 'Brick',
+'Holzfassade': 'Timber cladding',
+'Nachbarhaus als Rechteck aufziehen (oder antippen für 10 × 9 m) – auch außerhalb des Grundstücks. Rechts Stockwerke, Dach und Fassade einstellen.': 'Drag a neighbouring house as a rectangle (or tap for 10 × 9 m) – outside your plot too. Set storeys, roof and facade on the right.',
+'Ziehen zum Verschieben, Ecken ziehen zum Ändern der Größe. Nachbarhäuser dürfen auch außerhalb des Grundstücks stehen. In 3D siehst du sie in der Umgebung.': 'Drag to move, drag corners to resize. Neighbouring houses may stand outside your plot. In 3D they appear in the surroundings.',
 'Stockwerke im Haus (über der Erde)': 'Storeys in the building (above ground)',
 'Deine Wohnung liegt im': 'Your flat is on the',
 '{a}. Obergeschoss': 'Floor {a}',
@@ -2613,8 +2631,8 @@ function normWorld(w) {
   const r = w.roof || {};
   const plot = Array.isArray(w.plot) ? cleanPolygon(w.plot.filter(isVec2).map(q => [+q[0], +q[1]])) : null;
   const bd = w.building || {}, storeys = clamp(Math.round(+bd.storeys || 5), 1, 30);
-  return { building: { on: !!bd.on, storeys, level: clamp(Math.round(isFinite(+bd.level) && bd.level !== null ? +bd.level : 2), -1, storeys - 1) },
-    env: w.env === 'city' ? 'city' : 'garden', garden: clamp(isFinite(+w.garden) && w.garden !== null ? +w.garden : d.garden, 1, 30), night: !!w.night,
+  return { building: { on: !!bd.on, storeys, level: clamp(Math.round(isFinite(+bd.level) && bd.level !== null ? +bd.level : 2), -1, storeys - 1) }, aptEnvSet: !!w.aptEnvSet,
+    env: w.env === 'city' || w.env === 'empty' ? w.env : 'garden', garden: clamp(isFinite(+w.garden) && w.garden !== null ? +w.garden : d.garden, 1, 30), night: !!w.night,
     plot: plot && plot.length >= 3 && isSimple(plot) ? plot : null, hedge: w.hedge === true && w.hedgeOpt === true, hedgeOpt: true,
     access: { on: w.access?.on !== false, side: ['s', 'n', 'e', 'w'].includes(w.access?.side) ? w.access.side : 's', pos: clamp(isFinite(+w.access?.pos) && w.access?.pos !== null ? +w.access.pos : 0.5, 0, 1) },
     facade: normSpec('wall', w.facade, null),
@@ -2724,12 +2742,15 @@ const GARDEN_TYPES = {
   pond:    { name: 'Teich', kind: 'rect', mats: { wasser: 'Wasser' }, mat: 'wasser', w: 2.5, d: 1.8, h: 0 },
   tree:    { name: 'Baum', kind: 'point', mats: { laub: 'Laubbaum', nadel: 'Nadelbaum', obst: 'Obstbaum' }, mat: 'laub', size: 1 },
   bush:    { name: 'Strauch', kind: 'point', mats: { gruen: 'Grün', bluehend: 'Blühend' }, mat: 'gruen', size: 1 },
+  nb:      { name: 'Nachbarhaus', kind: 'rect', mats: { weiss: 'Putz weiß', hell: 'Putz sandfarben', grau: 'Putz grau', ziegel: 'Klinker', beton: 'Sichtbeton', holz: 'Holzfassade' }, mat: 'weiss', w: 10, d: 9, h: 0 },
   shed:    { name: 'Gartenhaus', kind: 'rect', mats: { holz: 'Holz natur', grau: 'Holz grau lasiert', schwarz: 'Holz schwarz', rot: 'Schwedenrot', weiss: 'Putz weiß', stein: 'Naturstein' }, mat: 'holz', w: 3, d: 2.5, h: 2.2 },
 };
 // Gartenhaus: Fassaden, Dachdeckungen, Dachformen, Seiten (lokal: vorne = +z bei Drehung 0°)
 const SHED_WALL = { holz: ['lattung', '#9b7350', '#5a4232'], grau: ['lattung', '#8f8e88', '#4a4b4d'], schwarz: ['lattung', '#2f3033', '#e9e6df'], rot: ['lattung', '#8e2f25', '#f2efe8'], weiss: ['putz', '#efebe3', '#4a4b4d'], stein: ['stein', '#a39886', '#3d3f42'] };
 const SHED_ROOF = { pappe: ['Dachpappe', 'farbe', '#36383b'], anthrazit: ['Ziegel anthrazit', 'anthrazit', '#3c3f44'], ziegel: ['Ziegel rot', 'ziegel', '#a5442f'], blech: ['Blech', 'blech', '#6f767d'], schindel: ['Holzschindeln', 'schindel', '#8a6a4a'], gruen: ['Gründach', 'gruen', '#4f6b3a'] };
 const SHED_ROOFS = { sattel: 'Satteldach', pult: 'Pultdach', flach: 'Flachdach' };
+// Nachbarhaus: Fassaden (Textur, Farbe), Dachdeckung wie beim Gartenhaus
+const NB_WALL = { weiss: ['putz', '#efebe3'], hell: ['putz', '#e2d5bd'], grau: ['putz', '#b7b4ac'], ziegel: ['ziegel', '#a5533b'], beton: ['beton', '#a9a9a4'], holz: ['lattung', '#9b7350'] };
 const SHED_SIDES = { s: 'Vorne', n: 'Hinten', w: 'Links', e: 'Rechts' };
 // Englisch: Bezeichnungen der Kataloge und Vorlagen übersetzen (neue Möbel, Räume, Türen bekommen so englische Namen)
 if (LANG === 'en') {
@@ -2744,7 +2765,7 @@ const nameRe = (...des) => new RegExp('^(' + des.flatMap(both).map(x => x.replac
 function normGarden(g) {
   const d = g && GARDEN_TYPES[g.type]; if (!d) return null;
   const out = { id: String(g.id || uid()), type: g.type, mat: d.mats[g.mat] ? g.mat : d.mat };
-  if (g.type !== 'shed' && isHex(g.col)) out.col = g.col;
+  if (g.type !== 'shed' && g.type !== 'nb' && isHex(g.col)) out.col = g.col;
   if (d.kind === 'line') { const pts = (g.pts || []).filter(isVec2).map(q => [+q[0], +q[1]]); if (pts.length < 2) return null; out.pts = pts; out.width = clamp(+g.width || 1.2, 0.4, 5); }
   else { if (!isFinite(g.x) || !isFinite(g.y)) return null; out.x = +g.x; out.y = +g.y; }
   if (d.kind === 'rect') { out.w = clamp(+g.w || d.w, 0.3, 40); out.d = clamp(+g.d || d.d, 0.3, 40); out.rot = +g.rot || 0; out.h = clamp(isFinite(+g.h) ? +g.h : d.h, 0, 1.5); }
@@ -2755,6 +2776,13 @@ function normGarden(g) {
     out.name = typeof g.name === 'string' ? g.name.slice(0, 40) : '';
     if (isHex(g.wcol)) out.wcol = g.wcol; if (isHex(g.rcol)) out.rcol = g.rcol;
     const fl = normSpec('floor', g.floor, null); if (fl) out.floor = fl;
+  }
+  if (g.type === 'nb') {
+    out.w = clamp(+g.w || d.w, 3, 80); out.d = clamp(+g.d || d.d, 3, 80); out.h = 0;
+    out.n = clamp(Math.round(+g.n || 2), 1, 30); out.sh = clamp(+g.sh || 2.9, 2.4, 4.5);
+    out.roof = SHED_ROOFS[g.roof] ? g.roof : 'sattel'; out.rmat = SHED_ROOF[g.rmat] ? g.rmat : 'ziegel';
+    out.name = typeof g.name === 'string' ? g.name.slice(0, 40) : '';
+    if (isHex(g.wcol)) out.wcol = g.wcol; if (isHex(g.rcol)) out.rcol = g.rcol;
   }
   if (d.kind === 'point') out.size = clamp(+g.size || 1, 0.4, 3);
   return out;
@@ -3046,7 +3074,8 @@ function fitPlan() {
   let x0 = 0, y0 = 0, x1 = 10, y1 = 8;
   const all = state.floors.flatMap(f => f.rooms);
   if (all.length) { x0 = y0 = Infinity; x1 = y1 = -Infinity; for (const r of all) for (const p of r.points) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); } }
-  if (P.layer === 'site') { const b = polyBBox(plotPoly()); x0 = Math.min(x0, b.x0); y0 = Math.min(y0, b.z0); x1 = Math.max(x1, b.x1); y1 = Math.max(y1, b.z1); }
+  if (P.layer === 'site') { const b = polyBBox(plotPoly()); x0 = Math.min(x0, b.x0); y0 = Math.min(y0, b.z0); x1 = Math.max(x1, b.x1); y1 = Math.max(y1, b.z1);
+    for (const g of state.garden) if (g.type === 'nb') for (const q of rectCorners(g)) { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); } }
   const padTop = isMobile() ? 50 : 40, padBottom = isMobile() ? 100 : 40, pad = isMobile() ? 30 : 60;
   P.scale = clamp(Math.min((w - 2 * pad) / Math.max(1, x1 - x0), (h - padTop - padBottom) / Math.max(1, y1 - y0)), 8, 200);
   P.ox = w / 2 - (x0 + x1) / 2 * P.scale;
@@ -3632,6 +3661,7 @@ function drawSite(path) {
       ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = g.width * P.scale + 2; ctx.stroke();
       ctx.strokeStyle = g.col ? shadeHex(g.col, 0.2) : PATH_COLS[g.mat]; ctx.lineWidth = g.width * P.scale; ctx.stroke();
     } else if (g.type === 'shed') drawShed2D(g, path);
+    else if (g.type === 'nb') drawNeighbor2D(g, path);
     else if (d.kind === 'rect') {
       path(rectCorners(g));
       const fillC = g.type === 'terrace' ? (g.col ? shadeHex(g.col, 0.2) : TERR_COLS[g.mat]) : g.type === 'pond' ? '#8ec5e6' : '#7a5a40';
@@ -3749,6 +3779,20 @@ function createLine(pts) {
   toast(`${LINE_KINDS[l.kind].name}leitung verlegt (${fmtM(polyLen(l.pts))}).`); return true;
 }
 function deleteLine(id) { checkpoint(); F().lines = F().lines.filter(l => l.id !== id); P.lsel = null; scheduleSave(); renderPlanPanels(); requestPlanDraw(); toast('Leitung gelöscht.'); }
+// Nachbarhaus im Plan: graue Grundfläche, First als Linie, Name und Stockwerke
+function drawNeighbor2D(g, path) {
+  const cs = rectCorners(g); path(cs);
+  ctx.fillStyle = g.roof === 'flach' ? '#a9a8a3' : shadeHex(g.rcol || SHED_ROOF[g.rmat][2], 0.35); ctx.fill();
+  ctx.strokeStyle = '#4a4a4f'; ctx.lineWidth = 2; ctx.stroke();
+  const P2 = (lx, lz) => W2S(...itemToWorld(g, lx, lz));
+  ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1.2; ctx.beginPath();
+  if (g.roof === 'sattel') { ctx.moveTo(...P2(-g.w / 2, 0)); ctx.lineTo(...P2(g.w / 2, 0)); }
+  else if (g.roof === 'flach') { path(rectCorners({ ...g, w: g.w - 0.6, d: g.d - 0.6 })); }
+  ctx.stroke();
+  const [x, y] = W2S(g.x, g.y); ctx.font = '600 12px system-ui, -apple-system, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#1d1d1f'; ctx.fillText(g.name || tr('Nachbarhaus'), x, y - 8); ctx.font = '11px system-ui, -apple-system, sans-serif'; ctx.fillStyle = '#3a3a3c';
+  ctx.fillText(tr('{a} Geschosse', { a: g.n }), x, y + 8);
+}
 // Rechte Seite im Grundstücks-Modus
 function renderSitePanels() {
   const list = $('#room-list'), ed = $('#room-editor'), plot = plotPoly(), pb = polyBBox(plot), area = Math.abs(polyArea(plot));
@@ -3757,7 +3801,7 @@ function renderSitePanels() {
   state.garden.forEach(g => {
     const d = GARDEN_TYPES[g.type], it = document.createElement('div'); it.className = 'item' + (g.id === P.gsel ? ' active' : '');
     const meta = d.kind === 'line' ? fmtM(polyLen(g.pts)) : d.kind === 'rect' ? `${fmtM(g.w)} × ${fmtM(g.d)}` : d.mats[g.mat];
-    it.innerHTML = `<span class="name">${esc(g.type === 'shed' && g.name ? g.name : d.name)} <span class="thin">${esc(d.mats[g.mat])}</span></span><span class="meta">${meta}</span>`;
+    it.innerHTML = `<span class="name">${esc((g.type === 'shed' || g.type === 'nb') && g.name ? g.name : d.name)} <span class="thin">${esc(d.mats[g.mat])}</span></span><span class="meta">${meta}</span>`;
     it.addEventListener('click', () => { P.gsel = g.id; renderPlanPanels(); requestPlanDraw(); }); list.append(it);
   });
   if (!state.garden.length) list.innerHTML = '<p class="hint">Noch nichts angelegt. Zeichne links Wege, Beete, eine Terrasse oder ein Gartenhaus, oder setze Bäume.</p>';
@@ -3813,12 +3857,17 @@ function renderSitePanels() {
     <div class="field"><label for="g-win">Fenster</label><select id="g-win">${[0, 1, 2, 3, 4].map(n => `<option value="${n}" ${n === g.win ? 'selected' : ''}>${n ? n : 'Keine'}</option>`).join('')}</select></div></div>
     <label class="check" style="margin:2px 0 8px"><input type="checkbox" id="g-canopy" ${g.canopy ? 'checked' : ''}> Vordach über der Tür</label>
     <div class="kv"><span>Grundfläche</span><b>${fmtA(g.w * g.d)}</b></div>`;
+  if (g.type === 'nb') fields = `<div class="grid2">${num('g-w', 'Breite (m)', g.w, 3, 80, 0.5)}${num('g-d', 'Tiefe (m)', g.d, 3, 80, 0.5)}${num('g-n', 'Geschosse', g.n, 1, 30, 1)}${num('g-sh', 'Geschosshöhe (m)', g.sh, 2.4, 4.5, 0.1)}${num('g-rot', 'Drehung (°)', Math.round(g.rot * 180 / Math.PI), -180, 180, 5)}</div>
+    <div class="field"><label>Dachform</label><div class="seg" id="g-roof">${Object.entries(SHED_ROOFS).map(([k, n]) => `<button data-v="${k}" class="${k === g.roof ? 'active' : ''}">${n.replace('dach', '')}</button>`).join('')}</div></div>
+    ${g.roof !== 'flach' ? `<div class="field"><label for="g-rmat">Dachdeckung</label><select id="g-rmat">${opts(SHED_ROOF, g.rmat)}</select></div><div class="field"><label>Farbe Dach</label><div id="g-rcol"></div></div>` : ''}
+    <div class="field"><label>Farbe Fassade</label><div id="g-wcol"></div></div>
+    <div class="kv"><span>Höhe bis Traufe</span><b>${fmtM(g.n * g.sh)}</b></div>`;
   ed.innerHTML = `<h3>${esc(d.name)}</h3>
-    ${g.type === 'shed' ? `<div class="field"><label for="g-name">Name</label><input type="text" id="g-name" maxlength="40" placeholder="Gartenhaus" value="${esc(g.name || '')}"></div>` : ''}
-    ${Object.keys(d.mats).length > 1 ? `<div class="field"><label for="g-mat">${g.type === 'tree' || g.type === 'bush' ? 'Art' : g.type === 'bed' ? 'Bepflanzung' : g.type === 'shed' ? 'Fassade' : 'Material'}</label><select id="g-mat">${Object.entries(d.mats).map(([k, n]) => `<option value="${k}" ${k === g.mat ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>` : ''}
-    ${g.type !== 'shed' ? `<div class="field"><label>${g.type === 'tree' || g.type === 'bush' ? 'Farbe Laub' : g.type === 'path' || g.type === 'terrace' ? 'Farbe Belag' : g.type === 'pond' ? 'Farbe Rand' : 'Farbe Einfassung'}</label><div id="g-col"></div></div>` : ''}
+    ${g.type === 'shed' || g.type === 'nb' ? `<div class="field"><label for="g-name">Name</label><input type="text" id="g-name" maxlength="40" placeholder="${esc(d.name)}" value="${esc(g.name || '')}"></div>` : ''}
+    ${Object.keys(d.mats).length > 1 ? `<div class="field"><label for="g-mat">${g.type === 'tree' || g.type === 'bush' ? 'Art' : g.type === 'bed' ? 'Bepflanzung' : g.type === 'shed' || g.type === 'nb' ? 'Fassade' : 'Material'}</label><select id="g-mat">${Object.entries(d.mats).map(([k, n]) => `<option value="${k}" ${k === g.mat ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>` : ''}
+    ${g.type !== 'shed' && g.type !== 'nb' ? `<div class="field"><label>${g.type === 'tree' || g.type === 'bush' ? 'Farbe Laub' : g.type === 'path' || g.type === 'terrace' ? 'Farbe Belag' : g.type === 'pond' ? 'Farbe Rand' : 'Farbe Einfassung'}</label><div id="g-col"></div></div>` : ''}
     ${fields}
-    <p class="hint">${g.type === 'shed' ? 'Ziehen zum Verschieben, Ecken ziehen zum Ändern der Größe. „Vorne“ ist bei Drehung 0° die untere Seite im Plan. In 3D siehst du es im Garten.' : d.kind === 'line' ? 'Punkte ziehen zum Verlegen. Doppelklick auf den Weg fügt einen Punkt ein, auf einen Punkt löscht ihn.' : d.kind === 'rect' ? 'Ziehen zum Verschieben, Ecken ziehen zum Ändern der Größe.' : 'Ziehen zum Verschieben.'}</p>
+    <p class="hint">${g.type === 'nb' ? 'Ziehen zum Verschieben, Ecken ziehen zum Ändern der Größe. Nachbarhäuser dürfen auch außerhalb des Grundstücks stehen. In 3D siehst du sie in der Umgebung.' : g.type === 'shed' ? 'Ziehen zum Verschieben, Ecken ziehen zum Ändern der Größe. „Vorne“ ist bei Drehung 0° die untere Seite im Plan. In 3D siehst du es im Garten.' : d.kind === 'line' ? 'Punkte ziehen zum Verlegen. Doppelklick auf den Weg fügt einen Punkt ein, auf einen Punkt löscht ihn.' : d.kind === 'rect' ? 'Ziehen zum Verschieben, Ecken ziehen zum Ändern der Größe.' : 'Ziehen zum Verschieben.'}</p>
     ${g.type === 'shed' ? `<div class="btnrow"><button class="btn small primary" id="g-furnish">Innen einrichten</button>${shedCellar(g) ? '' : '<button class="btn small" id="g-link">Gang zum Keller</button>'}</div>` : ''}
     <div class="btnrow"><button class="btn small" id="g-dup">Duplizieren</button><button class="btn small danger" id="g-del">Löschen</button></div>`;
   const bindNum = (id, set) => { const el = $('#' + id); if (!el) return; el.addEventListener('change', () => { const v = parseFloat(String(el.value).replace(',', '.')); if (!isFinite(v)) { renderPlanPanels(); return; } const before = snapshot(), carry = shedCarry(g), link = g.type === 'shed' ? shedLink(g) : null; set(v); Object.assign(g, normGarden(g)); shedPlace(g, carry);
@@ -3826,6 +3875,7 @@ function renderSitePanels() {
     pushUndo(before); gardenChanged(); if (link) { T3.envKey = ''; build3D(); } }); };
   bindNum('g-width', v => { g.width = v; }); bindNum('g-w', v => { g.w = v; }); bindNum('g-d', v => { g.d = v; }); bindNum('g-h', v => { g.h = v; });
   bindNum('g-rot', v => { g.rot = v * Math.PI / 180; }); bindNum('g-size', v => { g.size = v; });
+  bindNum('g-n', v => { g.n = v; }); bindNum('g-sh', v => { g.sh = v; });
   $('#g-mat')?.addEventListener('change', e => { checkpoint(); g.mat = e.target.value; delete g.wcol; delete g.col; gardenChanged(); });
   $('#g-col')?.append(colorField(g.col, () => GARDEN_COL[gardenColKey(g)], c => { checkpoint(); if (c === GARDEN_COL[gardenColKey(g)]) delete g.col; else g.col = c; gardenChanged(); }));
   if (g.type === 'shed') {
@@ -3837,6 +3887,14 @@ function renderSitePanels() {
     $('#g-win').addEventListener('change', e => set('win', +e.target.value)); $('#g-canopy').addEventListener('change', e => set('canopy', e.target.checked));
     $('#g-name').addEventListener('change', e => { checkpoint(); g.name = e.target.value.trim().slice(0, 40); gardenChanged(); });
     $('#g-furnish').addEventListener('click', () => furnishShed(g.id)); $('#g-link')?.addEventListener('click', () => connectShedCellar(g));
+  }
+  if (g.type === 'nb') {
+    const set = (k, v) => { checkpoint(); if (v == null) delete g[k]; else g[k] = v; Object.assign(g, normGarden(g)); gardenChanged(); };
+    ed.querySelectorAll('#g-roof [data-v]').forEach(b => b.addEventListener('click', () => set('roof', b.dataset.v)));
+    $('#g-rmat')?.addEventListener('change', e => { delete g.rcol; set('rmat', e.target.value); });
+    $('#g-wcol').append(colorField(g.wcol, () => NB_WALL[g.mat][1], c => set('wcol', c === NB_WALL[g.mat][1] ? null : c)));
+    $('#g-rcol')?.append(colorField(g.rcol, () => SHED_ROOF[g.rmat][2], c => set('rcol', c === SHED_ROOF[g.rmat][2] ? null : c)));
+    $('#g-name').addEventListener('change', e => { checkpoint(); g.name = e.target.value.trim().slice(0, 40); gardenChanged(); });
   }
   $('#g-del').addEventListener('click', () => deleteGarden(g.id));
   $('#g-dup').addEventListener('click', () => { const c = JSON.parse(JSON.stringify(g)); delete c.id; if (c.pts) c.pts = c.pts.map(q => [q[0] + 1, q[1] + 1]); else { c.x += 1; c.y += 1; } addGarden(c); });
@@ -3876,6 +3934,7 @@ const TOOL_HINTS = {
   terrace: 'Terrasse als Rechteck aufziehen (oder antippen).',
   pond: 'Teich als Rechteck aufziehen (oder antippen).',
   shed: 'Gartenhaus als Rechteck aufziehen (oder antippen für 3 × 2,5 m). Rechts dann Fassade, Dach, Tür und Fenster gestalten.',
+  nb: 'Nachbarhaus als Rechteck aufziehen (oder antippen für 10 × 9 m) – auch außerhalb des Grundstücks. Rechts Stockwerke, Dach und Fassade einstellen.',
   tree: 'Antippen, um einen Baum zu pflanzen.',
   bush: 'Antippen, um einen Strauch zu setzen.',
   siteSelect: 'Gebäude ziehen = verschieben, knapp außerhalb einer Ecke ziehen = drehen (Handy: halten + zweiter Finger). Grenze: Ecken ziehen, Doppelklick auf eine Kante = neue Ecke. Gartenelemente antippen zum Bearbeiten, ziehen zum Verschieben.',
@@ -5740,11 +5799,15 @@ function buildEnvironment() {
       const s = 0.35 + R() * 0.35, o = add(leafGeo(k), leafMats[Math.floor(R() * 5)], x, s * 0.6, z, s * 1.3, s, s * 1.3); o.rotation.y = R() * 6;
     }
   });
-  buildGarden(T3.env, leafMats);
+  buildGarden(T3.env, leafMats); buildNeighbors(T3.env);
   if (night) for (const p of lights) lightPool(T3.env, p.x, p.z, 4.5, px0, px1, pz0, pz1, -0.004);
   const r1 = Math.hypot(pw, pd) / 2 + 4;
   if (city) buildCity({ px0, px1, pz0, pz1, cx, cz, night, R, lights, gate });
-  else {
+  else if (W.env === 'empty') { // Freie Fläche: nur Wiese bis zum Horizont, keine Kulisse
+    T3.ground.position.y = -0.03;
+    T3.ground.material = getMaterial('env', { tex: 'grass', color: nightCol(ENV_TEX.grass.color) });
+    T3.scene.fog.near = size * 2 + 60 + m; T3.scene.fog.far = size * 8 + 320 + m * 2;
+  } else {
     T3.ground.position.y = -0.03;
     T3.ground.material = getMaterial('env', { tex: 'grass', color: nightCol(ENV_TEX.grass.color) });
     const occ = buildVillage({ px0, px1, pz0, pz1, night, R, lights, gate, leafMats });
@@ -5775,6 +5838,45 @@ function buildEnvironment() {
   lights.sort((a, b) => Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz));
   T3.lamps.forEach((l, i) => { const p = lights[i]; if (p) l.position.copy(p); l.intensity = night && p ? (i < 2 ? 30 : 42) : 0; l.visible = l.intensity > 0; }); // aus = unsichtbar: tagsüber rechnet kein Shader diese Lichter mit
   applyTimeOfDay();
+}
+// Nachbarhäuser: Baukörper mit Fensterreihen je Geschoss, Haustür vorne, Sattel-, Pult- oder Flachdach
+function buildNeighbors(env) {
+  const list = state.garden.filter(g => g.type === 'nb'); if (!list.length) return;
+  const night = state.world.night, solid = makeBatch(), group = new THREE.Group(); group.userData = { kind: 'neighbors' }; env.add(group);
+  const glassM = plainMat(night ? '#1c2530' : '#3d4d5b', { roughness: 0.12, metalness: 0.35 }), litM = plainMat('#ffd9a0', { emissive: '#ffb860', emissiveIntensity: 0.9, roughness: 0.4 });
+  const frameM = plainMat(nightCol('#f1efe9'), { roughness: 0.6 }), doorM = plainMat(nightCol('#4a3a2e'), { roughness: 0.7 }), flatM = plainMat(nightCol('#5c5f64'), { roughness: 1 });
+  for (const el of list) {
+    const R = mulberry32(strHash(el.id)), [wt, wc0] = NB_WALL[el.mat], wallM = getMaterial('wall', { tex: wt, color: nightCol(el.wcol || wc0) });
+    const roofM = getMaterial('roof', { tex: SHED_ROOF[el.rmat][1], color: nightCol(el.rcol || SHED_ROOF[el.rmat][2]) });
+    const W = el.w, D = el.d, H = el.n * el.sh, o = 0.35;
+    const put = (mat, g, uv = false) => { g.rotateY(-el.rot); g.translate(el.x, 0, el.y); if (uv) worldUV(g); solid.add(mat, g); };
+    const box = (mat, sx, sy, sz, x, y, z, uv = false) => put(mat, new THREE.BoxGeometry(sx, sy, sz).translate(x, y, z), uv);
+    // Wandkörper als Prisma (Querschnitt in z/y, entlang x): Giebel bzw. hohe Pultwand gehören zur Fassade
+    const prism = (mat, pts, len, uv) => { const sh = new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(z, y))); const g = new THREE.ExtrudeGeometry(sh, { depth: len, bevelEnabled: false }); g.rotateY(Math.PI / 2); g.translate(-len / 2, 0, 0); put(mat, g, uv); };
+    const slope = Math.tan((el.roof === 'pult' ? 12 : 38) * Math.PI / 180);
+    if (el.roof === 'sattel') prism(wallM, [[-D / 2, 0], [D / 2, 0], [D / 2, H], [0, H + D / 2 * slope], [-D / 2, H]], W, true);
+    else if (el.roof === 'pult') prism(wallM, [[-D / 2, 0], [D / 2, 0], [D / 2, H], [-D / 2, H + D * slope]], W, true);
+    else box(wallM, W, H + 0.6, D, 0, (H + 0.6) / 2, 0, true);
+    // Dachflächen als geneigte Platten (mit Überstand)
+    const plate = (z0, y0, z1, y1) => { const dz = z1 - z0, dy = y1 - y0, L = Math.hypot(dz, dy), g = new THREE.BoxGeometry(W + 2 * o, 0.16, L + 0.02); g.rotateX(Math.atan2(-dy, dz)); g.translate(0, (y0 + y1) / 2 + 0.08, (z0 + z1) / 2); put(roofM, g, true); };
+    if (el.roof === 'sattel') { const hR = H + D / 2 * slope, ze = D / 2 + o, ye = H - o * slope; plate(-ze, ye, 0, hR); plate(ze, ye, 0, hR); }
+    else if (el.roof === 'pult') plate(D / 2 + o, H - o * slope, -D / 2 - o, H + (D + o) * slope);
+    else box(flatM, W - 0.5, 0.05, D - 0.5, 0, H + 0.03, 0);
+    // Fenster je Seite und Geschoss (vorne = +z), Haustür in der Mitte vorne
+    const sides = [[W, 0, D / 2, 0], [W, 0, -D / 2, Math.PI], [D, W / 2, 0, Math.PI / 2], [D, -W / 2, 0, -Math.PI / 2]];
+    for (const [len, sx, sz, ang] of sides) {
+      const n = Math.floor((len - 0.8) / 2.6); if (n < 1) continue;
+      const sp = len / n, nx = Math.sin(ang), nz = Math.cos(ang), ux = Math.cos(ang), uz = -Math.sin(ang);
+      for (let f = 0; f < el.n; f++) for (let k = 0; k < n; k++) {
+        const t = -len / 2 + (k + 0.5) * sp, front = ang === 0 && f === 0 && k === Math.floor((n - 1) / 2);
+        const wy = f * el.sh + (front ? 1.1 : f === 0 ? 0.6 + 0.75 : 0.9 + 0.7), wh = front ? 2.2 : 1.4, ww = front ? 1.1 : 1.2;
+        const cx = sx + ux * t + nx * 0.02, cz = sz + uz * t + nz * 0.02;
+        const fr = new THREE.BoxGeometry(ww + 0.12, wh + 0.12, 0.04); fr.rotateY(ang); fr.translate(cx, wy, cz); put(frameM, fr);
+        const gl = new THREE.BoxGeometry(ww, wh, 0.05); gl.rotateY(ang); gl.translate(cx + nx * 0.01, wy, cz + nz * 0.01); put(front ? doorM : night && R() < 0.4 ? litM : glassM, gl);
+      }
+    }
+  }
+  solid.flush(group, true);
 }
 function distToPolyline(p, pts) { let d = Infinity; for (let i = 0; i < pts.length - 1; i++) d = Math.min(d, distToSeg(p, pts[i], pts[i + 1])); return d; }
 const strHash = str => { let h = 2166136261; for (const c of String(str)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
@@ -5858,6 +5960,7 @@ function buildGarden(env, leafMats) {
       continue;
     }
     if (el.type === 'shed') continue; // Gartenhäuser baut buildSheds() mit der Erdgeschoss-Ebene
+    if (el.type === 'nb') continue; // Nachbarhäuser baut buildNeighbors()
     // Rechteck-Elemente im lokalen System (Mitte, Drehung), dann in die Welt
     const c = Math.cos(el.rot), sn = Math.sin(el.rot), hw = el.w / 2, hd = el.d / 2;
     const toW = (lx, lz) => [el.x + lx * c - lz * sn, el.y + lx * sn + lz * c];
@@ -7348,7 +7451,8 @@ function renderHouse() {
     </div>
     <div class="field" style="margin-bottom:0"><button class="btn small" data-act="movehouse">Haus auf dem Grundstück verschieben</button></div>
     <div data-move="env"><h3>Umgebung <span class="thin">&amp; Garten</span></h3>
-    <div class="field"><label>Lage</label>${seg('env', [['garden', 'Dorf mit Garten'], ['city', 'Großstadt']], W.env)}</div>
+    <div class="field"><label>Lage</label>${seg('env', [['garden', 'Dorf'], ['city', 'Großstadt'], ['empty', 'Freie Fläche']], W.env)}</div>
+    <div class="field"><label>Nachbarhäuser</label><p class="sub" style="margin:0 0 8px">${(n => n ? tr('{a} selbst gesetzt', { a: n }) : W.env === 'empty' ? tr('Freie Fläche: außer deinem Grundstück steht hier nichts. Setze Nachbarhäuser, wo sie wirklich stehen.') : tr('Lage, Größe, Stockwerke und Dach selbst festlegen.'))(state.garden.filter(g => g.type === 'nb').length)}</p><button class="btn small" data-act="nb">Nachbarhäuser setzen</button></div>
     ${W.plot ? `<div class="field"><label>Grundstück</label><p class="sub" style="margin:0 0 8px">${fmtA(Math.abs(polyArea(W.plot)))} · eigene Grenze</p><button class="btn small" data-act="site">Grundstück & Garten bearbeiten</button></div>`
       : `<div class="field"><div class="valrow"><span class="lbl">Gartengröße (Abstand zur Grenze)</span><b data-out="garden">${fmtM(W.garden)}</b></div><input type="range" data-range="garden" min="1" max="30" step="0.5" value="${W.garden}"><button class="btn small" data-act="site" style="margin-top:8px">Grundstück & Garten gestalten</button></div>`}
     <div class="field"><label>Gartenhaus</label>${state.garden.filter(g => g.type === 'shed').map(g => `<div class="valrow" style="margin-bottom:6px"><span class="lbl">${esc(g.name || 'Gartenhaus')} · ${fmtM(g.w)} × ${fmtM(g.d)}</span><button class="btn small" data-furnish="${g.id}">Einrichten</button><button class="btn small" data-shed="${g.id}">Gestalten</button></div>`).join('')}
@@ -7406,6 +7510,7 @@ function renderHouse() {
   const fh = box.querySelector('[data-range="fh"]');
   if (fh) bindRange(fh, v => { F().wallHeight = clamp(r3(v), 2, 5); T3.cut = null; }, () => { box.querySelector('[data-out="fh"]').textContent = fmtM(F().wallHeight); });
   box.querySelectorAll('[data-act="site"]').forEach(b => b.addEventListener('click', () => { setMode('plan'); setLayer('site'); }));
+  box.querySelector('[data-act="nb"]')?.addEventListener('click', () => { setMode('plan'); setLayer('site'); setPlanTool('nb'); fitPlan(); });
   bindAccess(box, renderHouse);
   box.querySelector('[data-act="hedge"]').addEventListener('change', e => change(() => { W.hedge = e.target.checked; W.hedgeOpt = true; }));
   box.querySelector('[data-act="movehouse"]').addEventListener('click', () => {
@@ -7757,13 +7862,14 @@ const ICONS = {
   pond: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><ellipse cx="12" cy="13" rx="9" ry="6"/><path d="M8 13c1.5-1 2.5 1 4 0s2.5 1 4 0"/></svg>',
   tree: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><circle cx="12" cy="9" r="6"/><path d="M12 15v7"/></svg>',
   template: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 12h10M13 4v16M13 9h8"/></svg>',
+  nb: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 21h18"/><path d="M5 21V8l5-4 5 4v13"/><path d="M15 21V11h4v10"/><path d="M8 11h4M8 15h4"/></svg>',
   shed: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M2.5 11 12 5l9.5 6"/><path d="M5 10v10h14V10"/><path d="M9.5 20v-6h5v6"/></svg>',
   bush: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 18a4 4 0 0 1 3-6 5 5 0 0 1 10 0 4 4 0 0 1 3 6z"/></svg>',
   props: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>',
 };
 const PLAN_TOOLS = {
   house: [['select', 'Auswählen', 'V'], ['rect', 'Rechteck', 'R'], ['poly', 'Vieleck', 'P'], ['balcony', 'Balkon', 'K'], ['line', 'Leitung', 'L']],
-  site: [['select', 'Auswählen', 'V'], ['path', 'Weg', 'W'], ['raised', 'Hochbeet', 'H'], ['bed', 'Beet', 'B'], ['terrace', 'Terrasse', 'T'], ['pond', 'Teich', 'E'], ['shed', 'Gartenhaus', 'G'], ['tree', 'Baum', 'A'], ['bush', 'Strauch', 'S']],
+  site: [['select', 'Auswählen', 'V'], ['path', 'Weg', 'W'], ['raised', 'Hochbeet', 'H'], ['bed', 'Beet', 'B'], ['terrace', 'Terrasse', 'T'], ['pond', 'Teich', 'E'], ['shed', 'Gartenhaus', 'G'], ['tree', 'Baum', 'A'], ['bush', 'Strauch', 'S'], ['nb', 'Nachbarhaus', 'N']],
 };
 function renderPlanTools() {
   const t2 = PLAN_TOOLS[P.layer];
