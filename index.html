@@ -824,6 +824,21 @@ var I18N = { de: {}, en: {
 'Wohnung im Mehrfamilienhaus': 'A flat in a block',
 'Nachbarhaus': 'Neighbouring house',
 'Sichtweite': 'View distance',
+'Dorf erzeugen …': 'Generate village …',
+'Dorf erzeugen': 'Generate village',
+'Legt Straßen, Nachbarhäuser und Bäume rund um dein Grundstück an. Jedes Haus kannst du danach im Grundstücks-Plan verschieben, ändern oder löschen.': 'Lays out roads, neighbouring houses and trees around your plot. You can then move, change or delete each house in the site plan.',
+'Kleinstadt': 'Small town',
+'Stadt': 'Town',
+'Klein': 'Small',
+'Größe': 'Size',
+'Groß': 'Large',
+'Bäume in den Gärten': 'Trees in the gardens',
+'Das bisher erzeugte Dorf wird ersetzt. Selbst gesetzte Häuser bleiben.': 'The village generated before is replaced. Houses you placed yourself stay.',
+'Dorf entfernen': 'Remove village',
+'Neu erzeugen': 'Generate again',
+'Erzeugen': 'Generate',
+'{a} Häuser erzeugt. Lage: „Freie Fläche“.': '{a} houses generated. Setting: “Open land”.',
+'Dorf entfernt.': 'Village removed.',
 'Was weiter weg steht, wird nicht gezeichnet. Bei einem großen Dorf hält eine kürzere Sichtweite die Bildrate hoch.': 'Anything further away is not drawn. With a large village, a shorter view distance keeps the frame rate high.',
 'Asphalt (Straße)': 'Asphalt (road)',
 'Nachbarhäuser': 'Neighbouring houses',
@@ -2774,6 +2789,7 @@ const nameRe = (...des) => new RegExp('^(' + des.flatMap(both).map(x => x.replac
 function normGarden(g) {
   const d = g && GARDEN_TYPES[g.type]; if (!d) return null;
   const out = { id: String(g.id || uid()), type: g.type, mat: d.mats[g.mat] ? g.mat : d.mat };
+  if (g.gen === true) out.gen = true; // vom Dorf-Generator angelegt (wird beim Neu-Erzeugen ersetzt)
   if (g.type !== 'shed' && g.type !== 'nb' && isHex(g.col)) out.col = g.col;
   if (d.kind === 'line') { const pts = (g.pts || []).filter(isVec2).map(q => [+q[0], +q[1]]); if (pts.length < 2) return null; out.pts = pts; out.width = clamp(+g.width || 1.2, 0.4, 12); }
   else { if (!isFinite(g.x) || !isFinite(g.y)) return null; out.x = +g.x; out.y = +g.y; }
@@ -3836,6 +3852,7 @@ function renderSitePanels() {
       <div class="field"><label for="plot-d">Tiefe (m)</label><input type="number" id="plot-d" min="4" max="300" step="0.5" value="${r3(pb.d)}"></div></div>
       <div class="row"><span class="lbl grow">Rechteck ums Haus, Abstand</span><input type="number" id="plot-m" min="1" max="60" step="0.5" value="${state.world.garden}" style="width:70px"><button class="btn small" id="plot-auto">Anwenden</button></div>
       <label class="check" style="margin-top:8px"><input type="checkbox" id="plot-hedge" ${state.world.hedge ? 'checked' : ''}> Büsche entlang der Grenze</label>
+      <button class="btn small" data-act="gen" style="margin-top:8px">Dorf erzeugen …</button>
       <div style="margin-top:12px">${accessHTML()}</div>
       <p class="hint">Ecken ziehen zum Verformen. Doppelklick auf eine Kante fügt eine Ecke ein, auf eine Ecke löscht sie.</p>`;
     const setSize = () => {
@@ -3849,6 +3866,7 @@ function renderSitePanels() {
     $('#plot-auto').addEventListener('click', () => { const m = parseFloat(String($('#plot-m').value).replace(',', '.')); if (!(m >= 1 && m <= 60)) { toast('Abstand zwischen 1 und 60 m.', 'error'); return; } checkpoint(); state.world.garden = m; state.world.plot = autoPlot(m); gardenChanged(); fitPlan(); });
     $('#plot-hedge').addEventListener('change', e => { checkpoint(); state.world.hedge = e.target.checked; state.world.hedgeOpt = true; gardenChanged(); });
     bindAccess(ed, renderPlanPanels);
+    ed.querySelector('[data-act="gen"]')?.addEventListener('click', openVillageDialog);
     return;
   }
   const d = GARDEN_TYPES[g.type];
@@ -7513,7 +7531,7 @@ function renderHouse() {
     <div class="field" style="margin-bottom:0"><button class="btn small" data-act="movehouse">Haus auf dem Grundstück verschieben</button></div>
     <div data-move="env"><h3>Umgebung <span class="thin">&amp; Garten</span></h3>
     <div class="field"><label>Lage</label>${seg('env', [['garden', 'Dorf'], ['city', 'Großstadt'], ['empty', 'Freie Fläche']], W.env)}</div>
-    <div class="field"><label>Nachbarhäuser</label><p class="sub" style="margin:0 0 8px">${(n => n ? tr('{a} selbst gesetzt', { a: n }) : W.env === 'empty' ? tr('Freie Fläche: außer deinem Grundstück steht hier nichts. Setze Nachbarhäuser, wo sie wirklich stehen.') : tr('Lage, Größe, Stockwerke und Dach selbst festlegen.'))(state.garden.filter(g => g.type === 'nb').length)}</p><button class="btn small" data-act="nb">Nachbarhäuser setzen</button></div>
+    <div class="field"><label>Nachbarhäuser</label><p class="sub" style="margin:0 0 8px">${(n => n ? tr('{a} selbst gesetzt', { a: n }) : W.env === 'empty' ? tr('Freie Fläche: außer deinem Grundstück steht hier nichts. Setze Nachbarhäuser, wo sie wirklich stehen.') : tr('Lage, Größe, Stockwerke und Dach selbst festlegen.'))(state.garden.filter(g => g.type === 'nb').length)}</p><div class="btnrow"><button class="btn small" data-act="nb">Nachbarhäuser setzen</button><button class="btn small" data-act="gen">Dorf erzeugen …</button></div></div>
     ${W.plot ? `<div class="field"><label>Grundstück</label><p class="sub" style="margin:0 0 8px">${fmtA(Math.abs(polyArea(W.plot)))} · eigene Grenze</p><button class="btn small" data-act="site">Grundstück & Garten bearbeiten</button></div>`
       : `<div class="field"><div class="valrow"><span class="lbl">Gartengröße (Abstand zur Grenze)</span><b data-out="garden">${fmtM(W.garden)}</b></div><input type="range" data-range="garden" min="1" max="30" step="0.5" value="${W.garden}"><button class="btn small" data-act="site" style="margin-top:8px">Grundstück & Garten gestalten</button></div>`}
     <div class="field"><label>Gartenhaus</label>${state.garden.filter(g => g.type === 'shed').map(g => `<div class="valrow" style="margin-bottom:6px"><span class="lbl">${esc(g.name || 'Gartenhaus')} · ${fmtM(g.w)} × ${fmtM(g.d)}</span><button class="btn small" data-furnish="${g.id}">Einrichten</button><button class="btn small" data-shed="${g.id}">Gestalten</button></div>`).join('')}
@@ -7571,6 +7589,7 @@ function renderHouse() {
   const fh = box.querySelector('[data-range="fh"]');
   if (fh) bindRange(fh, v => { F().wallHeight = clamp(r3(v), 2, 5); T3.cut = null; }, () => { box.querySelector('[data-out="fh"]').textContent = fmtM(F().wallHeight); });
   box.querySelectorAll('[data-act="site"]').forEach(b => b.addEventListener('click', () => { setMode('plan'); setLayer('site'); }));
+  box.querySelector('[data-act="gen"]')?.addEventListener('click', openVillageDialog);
   box.querySelector('[data-act="nb"]')?.addEventListener('click', () => { setMode('plan'); setLayer('site'); setPlanTool('nb'); fitPlan(); });
   bindAccess(box, renderHouse);
   box.querySelector('[data-act="hedge"]').addEventListener('change', e => change(() => { W.hedge = e.target.checked; W.hedgeOpt = true; }));
@@ -8221,6 +8240,98 @@ function initUI() {
   renderDefaults(); renderFloorUI(); renderPlanPanels(); updateUndoButtons(); setPlanTool('select');
 }
 
+/* ---------- Dorf-Generator ----------
+   Straßenraster um das eigene Grundstück (das bleibt ein eigener Block), Häuser in Reihen entlang der Straßen,
+   die Haustür zeigt zur Straße; Bäume in den Gärten. Alles bekommt gen:true und wird beim Neu-Erzeugen ersetzt. */
+const VILLAGE_STYLES = {
+  dorf:  { name: 'Dorf', B: 56, road: 5.5, set: [4, 7], w: [8, 12], d: [8, 11], n: [1, 2], gap: [5, 10], tree: 0.75, roofs: { sattel: 0.8, pult: 0.1, flach: 0.1 }, mats: ['weiss', 'hell', 'ziegel', 'holz', 'weiss', 'hell'] },
+  klein: { name: 'Kleinstadt', B: 52, road: 7, set: [2.5, 4], w: [10, 16], d: [9, 13], n: [2, 4], gap: [2.5, 6], tree: 0.45, roofs: { sattel: 0.5, flach: 0.4, pult: 0.1 }, mats: ['weiss', 'hell', 'grau', 'ziegel', 'beton'] },
+  stadt: { name: 'Stadt', B: 72, road: 9, set: [1, 2], w: [16, 30], d: [12, 18], n: [4, 8], gap: [0.6, 2.5], tree: 0.25, roofs: { flach: 0.85, sattel: 0.15 }, mats: ['grau', 'beton', 'weiss', 'hell', 'ziegel'] },
+};
+const VILLAGE_SIZES = { s: ['Klein', 120], m: ['Mittel', 220], l: ['Groß', 360] };
+function generateVillage({ style = 'dorf', size = 'm', trees = true, seed = Date.now() } = {}) {
+  const S = VILLAGE_STYLES[style], Rad = VILLAGE_SIZES[size][1], R = mulberry32(seed >>> 0);
+  const rnd = ([a, b]) => a + (b - a) * R(), pick = w => { let t = R(); for (const [k, p] of Object.entries(w)) { if ((t -= p) <= 0) return k; } return Object.keys(w)[0]; };
+  const pb = polyBBox(plotPoly()), cx = (pb.x0 + pb.x1) / 2, cz = (pb.z0 + pb.z1) / 2, half = S.road / 2, m = half + 1.5;
+  // Rasterlinien: die beiden am Grundstück direkt daneben, weitere im Abstand B (leicht unregelmäßig, außer im Stadtraster)
+  const lines = (a0, a1, c) => {
+    const out = [a0 - m, a1 + m]; let lo = a0 - m, hi = a1 + m;
+    while (lo > c - Rad) { lo -= S.B * (style === 'stadt' ? 1 : 0.85 + R() * 0.3); out.unshift(lo); }
+    while (hi < c + Rad) { hi += S.B * (style === 'stadt' ? 1 : 0.85 + R() * 0.3); out.push(hi); }
+    return out;
+  };
+  const xs = lines(pb.x0, pb.x1, cx), zs = lines(pb.z0, pb.z1, cz);
+  const out = [], rects = [], cand = [], plotRect = { x0: pb.x0 - 2, x1: pb.x1 + 2, z0: pb.z0 - 2, z1: pb.z1 + 2 };
+  const hit = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.z0 < b.z1 && a.z1 > b.z0;
+  const used = new Set(); // Blöcke mit Bebauung → nur dort Straßen
+  for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < zs.length - 1; j++) {
+    const bx0 = xs[i] + half, bx1 = xs[i + 1] - half, bz0 = zs[j] + half, bz1 = zs[j + 1] - half;
+    if (Math.hypot((bx0 + bx1) / 2 - cx, (bz0 + bz1) / 2 - cz) > Rad) continue;
+    const own = bx0 < pb.x1 && bx1 > pb.x0 && bz0 < pb.z1 && bz1 > pb.z0; used.add(i + '|' + j); if (own) continue;
+    const bw = bx1 - bx0, bd = bz1 - bz0;
+    // Reihe entlang einer Blockkante: t läuft entlang der Kante, die Haustür zeigt zur Straße
+    const row = (len, place) => { let t = rnd([0.5, 3]); while (true) { const w = rnd(S.w), d = rnd(S.d), st = rnd(S.set); if (t + w > len - 0.5) break; place(t + w / 2, w, d, st); t += w + rnd(S.gap); } };
+    const zone = Math.min(bd / 2, S.d[1] + S.set[1] + 2);
+    const add = (x, z, w, d, rot, st) => {
+      const g = { type: 'nb', gen: true, x: r3(x), y: r3(z), w: r3(w), d: r3(d), rot, n: Math.round(rnd([S.n[0], S.n[1] + 0.99]) - 0.49), roof: pick(S.roofs), mat: S.mats[Math.floor(R() * S.mats.length)] };
+      if (style === 'dorf' && R() < 0.15) g.rmat = 'anthrazit';
+      const rc = rectCorners({ ...g, x, y: z }), bb = { x0: Math.min(...rc.map(q => q[0])), x1: Math.max(...rc.map(q => q[0])), z0: Math.min(...rc.map(q => q[1])), z1: Math.max(...rc.map(q => q[1])) };
+      if (hit(bb, plotRect) || rects.some(r => hit(bb, r))) return;
+      rects.push({ x0: bb.x0 - 0.3, x1: bb.x1 + 0.3, z0: bb.z0 - 0.3, z1: bb.z1 + 0.3 }); out.push(g);
+      // Baum im Garten hinter dem Haus (vorne = Straße)
+      if (trees && R() < S.tree) { const back = st + d + 3 + R() * 3, lx = (R() - 0.5) * w; const [tx, tz] = itemToWorld({ x, y: z, rot }, lx, d / 2 - back + st); if (Math.min(tx - bx0, bx1 - tx, tz - bz0, bz1 - tz) > 2.5) cand.push({ type: 'tree', gen: true, x: r3(tx), y: r3(tz), mat: R() < 0.25 ? 'nadel' : R() < 0.5 ? 'obst' : 'laub', size: r3(0.8 + R() * 0.6) }); }
+    };
+    // oben (Straße bei bz0 → Tür nach -z) und unten (Tür nach +z), dann links/rechts zwischen den Reihen
+    row(bw, (t, w, d, st) => add(bx0 + t, bz0 + st + d / 2, w, d, Math.PI, st));
+    if (bd > 2 * zone) row(bw, (t, w, d, st) => add(bx0 + t, bz1 - st - d / 2, w, d, 0, st));
+    const mid = bd - 2 * zone;
+    if (mid > S.w[0] + 1) {
+      row(mid, (t, w, d, st) => add(bx0 + st + d / 2, bz0 + zone + t, w, d, Math.PI / 2, st));
+      if (bw > 2 * (S.d[1] + S.set[1]) + 2) row(mid, (t, w, d, st) => add(bx1 - st - d / 2, bz0 + zone + t, w, d, -Math.PI / 2, st));
+    }
+  }
+  // Bäume erst jetzt prüfen, wenn alle Häuser stehen: Krone braucht 1,5 m Abstand zu jedem Haus
+  for (const t of cand) if (!rects.some(r => t.x > r.x0 - 1.5 && t.x < r.x1 + 1.5 && t.y > r.z0 - 1.5 && t.y < r.z1 + 1.5)) out.push(t);
+  // Straßen: jede Rasterlinie so weit, wie an ihr bebaute Blöcke liegen
+  for (let i = 0; i < xs.length; i++) {
+    const js = [...used].map(k => k.split('|').map(Number)).filter(([a]) => a === i || a === i - 1).map(([, b]) => b);
+    if (js.length) out.push({ type: 'path', gen: true, mat: 'asphalt', width: S.road, pts: [[r3(xs[i]), r3(zs[Math.min(...js)] - half)], [r3(xs[i]), r3(zs[Math.max(...js) + 1] + half)]] });
+  }
+  for (let j = 0; j < zs.length; j++) {
+    const is = [...used].map(k => k.split('|').map(Number)).filter(([, b]) => b === j || b === j - 1).map(([a]) => a);
+    if (is.length) out.push({ type: 'path', gen: true, mat: 'asphalt', width: S.road, pts: [[r3(xs[Math.min(...is)] - half), r3(zs[j])], [r3(xs[Math.max(...is) + 1] + half), r3(zs[j])]] });
+  }
+  return out;
+}
+function openVillageDialog() {
+  let dlg = $('#gen-dlg');
+  if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'gen-dlg'; dlg.className = 'savedlg'; document.body.append(dlg); dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); }); }
+  const o = dlg._o || (dlg._o = { style: 'dorf', size: 'm', trees: true });
+  const has = state.garden.some(g => g.gen);
+  const seg = (k, opts) => `<div class="seg" data-k="${k}">${opts.map(([v, n]) => `<button type="button" data-v="${v}" class="${o[k] === v ? 'active' : ''}">${esc(tr(n))}</button>`).join('')}</div>`;
+  dlg.innerHTML = `<h3>${tr('Dorf erzeugen')}</h3>
+    <p class="sub">${tr('Legt Straßen, Nachbarhäuser und Bäume rund um dein Grundstück an. Jedes Haus kannst du danach im Grundstücks-Plan verschieben, ändern oder löschen.')}</p>
+    <div class="field" style="margin-top:12px"><label>${tr('Art')}</label>${seg('style', Object.entries(VILLAGE_STYLES).map(([k, v]) => [k, v.name]))}</div>
+    <div class="field"><label>${tr('Größe')}</label>${seg('size', Object.entries(VILLAGE_SIZES).map(([k, v]) => [k, v[0]]))}</div>
+    <label class="check"><input type="checkbox" data-k="trees" ${o.trees ? 'checked' : ''}> ${tr('Bäume in den Gärten')}</label>
+    ${has ? `<p class="hint" style="margin-top:8px">${tr('Das bisher erzeugte Dorf wird ersetzt. Selbst gesetzte Häuser bleiben.')}</p>` : ''}
+    <div class="btnrow" style="justify-content:flex-end;margin-top:14px">${has ? `<button class="btn small danger" data-g="del">${tr('Dorf entfernen')}</button>` : ''}<button class="btn small" data-g="close">${tr('Abbrechen')}</button><button class="btn small primary" data-g="go">${tr(has ? 'Neu erzeugen' : 'Erzeugen')}</button></div>`;
+  dlg.querySelectorAll('.seg[data-k] button').forEach(b => b.addEventListener('click', () => { o[b.parentElement.dataset.k] = b.dataset.v; openVillageDialog(); }));
+  dlg.querySelector('[data-k="trees"]').addEventListener('change', e => { o.trees = e.target.checked; });
+  const apply = list => {
+    checkpoint(); ensurePlot();
+    state.garden = state.garden.filter(g => !g.gen).concat(list.map(g => normGarden({ id: uid(), ...g })).filter(Boolean));
+    if (list.length && state.world.env !== 'empty') state.world.env = 'empty'; // die automatische Kulisse würde sich mit dem Dorf überschneiden
+    dlg.close(); scheduleSave(); T3.envKey = '';
+    if (mode === '3d') { build3D(); renderHouse(); } else { if (P.layer === 'site') fitPlan(); gardenChanged(false); }
+    const n = list.filter(g => g.type === 'nb').length;
+    toast(list.length ? tr('{a} Häuser erzeugt. Lage: „Freie Fläche“.', { a: n }) : tr('Dorf entfernt.'));
+  };
+  dlg.querySelector('[data-g="go"]').addEventListener('click', () => apply(generateVillage({ ...o, seed: Math.floor(Math.random() * 2 ** 31) })));
+  dlg.querySelector('[data-g="del"]')?.addEventListener('click', () => apply([]));
+  dlg.querySelector('[data-g="close"]').addEventListener('click', () => dlg.close());
+  if (!dlg.open) dlg.showModal();
+}
 // Strg/Cmd+S: Der Browser würde die Seite speichern – stattdessen erklären, dass automatisch gesichert wird, und Datei oder Blaupause anbieten
 function openSaveDialog() {
   let dlg = $('#save-dlg');
