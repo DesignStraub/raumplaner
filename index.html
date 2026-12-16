@@ -823,6 +823,9 @@ var I18N = { de: {}, en: {
 'Eigenes Haus': 'A house',
 'Wohnung im Mehrfamilienhaus': 'A flat in a block',
 'Nachbarhaus': 'Neighbouring house',
+'Sichtweite': 'View distance',
+'Was weiter weg steht, wird nicht gezeichnet. Bei einem großen Dorf hält eine kürzere Sichtweite die Bildrate hoch.': 'Anything further away is not drawn. With a large village, a shorter view distance keeps the frame rate high.',
+'Asphalt (Straße)': 'Asphalt (road)',
 'Nachbarhäuser': 'Neighbouring houses',
 'Nachbarhäuser setzen': 'Place neighbouring houses',
 '{a} Geschosse': '{a} storeys',
@@ -1605,6 +1608,10 @@ html.theme-switch *{transition:none!important}
       <div class="seg" id="gfx-seg" role="radiogroup" aria-label="Grafikqualität"><button type="button" data-v="auto" role="radio">Auto</button><button type="button" data-v="low" role="radio">Niedrig</button><button type="button" data-v="mid" role="radio">Mittel</button><button type="button" data-v="high" role="radio">Hoch</button></div>
     </div>
     <p class="hint" id="gfx-desc" aria-live="polite"></p>
+    <div class="field" style="margin-top:10px"><label>Sichtweite</label>
+      <div class="seg" id="view-seg" role="radiogroup" aria-label="Sichtweite"><button type="button" data-v="auto" role="radio">Auto</button><button type="button" data-v="150" role="radio">150 m</button><button type="button" data-v="300" role="radio">300 m</button><button type="button" data-v="600" role="radio">600 m</button></div>
+    </div>
+    <p class="hint" id="view-desc">Was weiter weg steht, wird nicht gezeichnet. Bei einem großen Dorf hält eine kürzere Sichtweite die Bildrate hoch.</p>
     <label class="check" style="margin-top:10px"><input type="checkbox" id="gfx-fps"> Bildrate in der 3D-Ansicht anzeigen</label>
     <div class="btnrow" style="justify-content:flex-end;margin-top:16px"><button class="btn small primary" value="ok">Fertig</button></div>
   </form>
@@ -1771,10 +1778,12 @@ const GFX = (() => {
   const mode = ['auto', ...GFX_ORDER].includes(st.mode) ? st.mode : 'auto';
   const dev = gfxDevice(), autoLevel = GFX_ORDER.includes(st.auto) && GFX_ORDER.indexOf(st.auto) <= GFX_ORDER.indexOf(dev) ? st.auto : dev;
   const forced = new URLSearchParams(location.search).has('lite');
-  return { mode: forced ? 'low' : mode, auto: autoLevel, level: forced ? 'low' : mode === 'auto' ? autoLevel : mode, showFps: !!st.fps, fps: 0, upgraded: false };
+  return { mode: forced ? 'low' : mode, auto: autoLevel, level: forced ? 'low' : mode === 'auto' ? autoLevel : mode, showFps: !!st.fps, fps: 0, upgraded: false, view: ['auto', '150', '300', '600'].includes(st.view) ? st.view : 'auto' };
 })();
 const Q = () => GFX_LEVELS[GFX.level];
-function saveGfx() { try { localStorage.setItem('rp-gfx', JSON.stringify({ mode: GFX.mode, auto: GFX.auto, fps: GFX.showFps })); } catch {} }
+function saveGfx() { try { localStorage.setItem('rp-gfx', JSON.stringify({ mode: GFX.mode, auto: GFX.auto, fps: GFX.showFps, view: GFX.view })); } catch {} }
+// Sichtweite in Metern: weiter entfernte Nachbarhäuser werden nicht gezeichnet, Nebel und Kamerareichweite enden dort
+const viewDist = () => GFX.view !== 'auto' ? +GFX.view : { low: 150, mid: 300, high: 450 }[GFX.level];
 const dot2 = (a, b) => a[0] * b[0] + a[1] * b[1];
 const neg2 = a => [-a[0], -a[1]];
 const unit2 = a => { const l = Math.hypot(a[0], a[1]) || 1; return [a[0] / l, a[1] / l]; };
@@ -2735,7 +2744,7 @@ function normLine(l) {
   return { id: String(l.id || uid()), kind: l.kind, pts, h: clamp(isFinite(+l.h) ? +l.h : LINE_KINDS[l.kind].h, 0, 5) };
 }
 const GARDEN_TYPES = {
-  path:    { name: 'Weg', kind: 'line', mats: { kies: 'Kies', pflaster: 'Pflaster', platten: 'Steinplatten', holz: 'Holzsteg', rindenmulch: 'Rindenmulch' }, mat: 'pflaster' },
+  path:    { name: 'Weg', kind: 'line', mats: { kies: 'Kies', pflaster: 'Pflaster', platten: 'Steinplatten', holz: 'Holzsteg', rindenmulch: 'Rindenmulch', asphalt: 'Asphalt (Straße)' }, mat: 'pflaster' },
   raised:  { name: 'Hochbeet', kind: 'rect', mats: { holz: 'Holz', stein: 'Naturstein', corten: 'Cortenstahl' }, mat: 'holz', w: 2, d: 1, h: 0.7 },
   bed:     { name: 'Beet', kind: 'rect', mats: { blumen: 'Blumen', gemuese: 'Gemüse', stauden: 'Stauden' }, mat: 'blumen', w: 3, d: 1.2, h: 0.08 },
   terrace: { name: 'Terrasse', kind: 'rect', mats: { platten: 'Steinplatten', holz: 'Holzdielen', kies: 'Kies' }, mat: 'holz', w: 4, d: 3, h: 0.12 },
@@ -2766,7 +2775,7 @@ function normGarden(g) {
   const d = g && GARDEN_TYPES[g.type]; if (!d) return null;
   const out = { id: String(g.id || uid()), type: g.type, mat: d.mats[g.mat] ? g.mat : d.mat };
   if (g.type !== 'shed' && g.type !== 'nb' && isHex(g.col)) out.col = g.col;
-  if (d.kind === 'line') { const pts = (g.pts || []).filter(isVec2).map(q => [+q[0], +q[1]]); if (pts.length < 2) return null; out.pts = pts; out.width = clamp(+g.width || 1.2, 0.4, 5); }
+  if (d.kind === 'line') { const pts = (g.pts || []).filter(isVec2).map(q => [+q[0], +q[1]]); if (pts.length < 2) return null; out.pts = pts; out.width = clamp(+g.width || 1.2, 0.4, 12); }
   else { if (!isFinite(g.x) || !isFinite(g.y)) return null; out.x = +g.x; out.y = +g.y; }
   if (d.kind === 'rect') { out.w = clamp(+g.w || d.w, 0.3, 40); out.d = clamp(+g.d || d.d, 0.3, 40); out.rot = +g.rot || 0; out.h = clamp(isFinite(+g.h) ? +g.h : d.h, 0, 1.5); }
   if (g.type === 'shed') {
@@ -3077,14 +3086,14 @@ function fitPlan() {
   if (P.layer === 'site') { const b = polyBBox(plotPoly()); x0 = Math.min(x0, b.x0); y0 = Math.min(y0, b.z0); x1 = Math.max(x1, b.x1); y1 = Math.max(y1, b.z1);
     for (const g of state.garden) if (g.type === 'nb') for (const q of rectCorners(g)) { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); } }
   const padTop = isMobile() ? 50 : 40, padBottom = isMobile() ? 100 : 40, pad = isMobile() ? 30 : 60;
-  P.scale = clamp(Math.min((w - 2 * pad) / Math.max(1, x1 - x0), (h - padTop - padBottom) / Math.max(1, y1 - y0)), 8, 200);
+  P.scale = clamp(Math.min((w - 2 * pad) / Math.max(1, x1 - x0), (h - padTop - padBottom) / Math.max(1, y1 - y0)), P.layer === 'site' ? 1 : 8, 200);
   P.ox = w / 2 - (x0 + x1) / 2 * P.scale;
   P.oy = padTop + (h - padTop - padBottom) / 2 - (y0 + y1) / 2 * P.scale;
   P.fitted = true;
   drawPlan();
 }
 function zoomAt(sx, sy, f) {
-  const [wx, wy] = S2W(sx, sy); P.scale = clamp(P.scale * f, 8, 300);
+  const [wx, wy] = S2W(sx, sy); P.scale = clamp(P.scale * f, P.layer === 'site' ? 1 : 8, 300);
   P.ox = sx - wx * P.scale; P.oy = sy - wy * P.scale; requestPlanDraw();
 }
 let planQueued = false;
@@ -3189,7 +3198,7 @@ function drawPlan() {
     for (let i = Math.floor(wy0 / step); i * step <= wy1; i++) { const Y = Math.round(P.oy + i * step * P.scale) + 0.5; ctx.moveTo(0, Y); ctx.lineTo(w, Y); }
     ctx.stroke();
   };
-  grid(0.5, '#f0f0f3'); grid(1, '#e5e5ea'); grid(5, '#d1d1d6');
+  grid(0.5, '#f0f0f3'); grid(1, '#e5e5ea'); grid(5, '#d1d1d6'); grid(50, '#c4c4ca');
 
   const path = pts => { ctx.beginPath(); pts.forEach((p, i) => { const [x, y] = W2S(p[0], p[1]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.closePath(); };
   if (P.layer === 'site') { drawSite(path); drawOverlays(w, h); return; }
@@ -3358,7 +3367,7 @@ const isDraftTool = () => P.tool === 'poly' || P.tool === 'path' || P.tool === '
 const groundFloor = () => state.floors.find(f => !f.cellar) || state.floors[0];
 const gardenById = id => state.garden.find(g => g.id === id);
 const lineById = id => F().lines.find(l => l.id === id);
-const PATH_COLS = { kies: '#cfc8bb', pflaster: '#a9a39c', platten: '#d2ccc1', holz: '#b38b62', rindenmulch: '#7d5c45' };
+const PATH_COLS = { kies: '#cfc8bb', pflaster: '#a9a39c', platten: '#d2ccc1', holz: '#b38b62', rindenmulch: '#7d5c45', asphalt: '#5a5d61' };
 const TERR_COLS = { platten: '#d6d0c5', holz: '#c39a6d', kies: '#cfc8bb' };
 function rectCorners(g, grow = 0) { const c = Math.cos(g.rot), s = Math.sin(g.rot), hw = g.w / 2 + grow, hd = g.d / 2 + grow; return [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([lx, lz]) => [g.x + lx * c - lz * s, g.y + lx * s + lz * c]); }
 function toLocal(g, x, y) { const c = Math.cos(g.rot), s = Math.sin(g.rot), dx = x - g.x, dy = y - g.y; return [dx * c + dy * s, -dx * s + dy * c]; }
@@ -3789,6 +3798,7 @@ function drawNeighbor2D(g, path) {
   if (g.roof === 'sattel') { ctx.moveTo(...P2(-g.w / 2, 0)); ctx.lineTo(...P2(g.w / 2, 0)); }
   else if (g.roof === 'flach') { path(rectCorners({ ...g, w: g.w - 0.6, d: g.d - 0.6 })); }
   ctx.stroke();
+  if (Math.min(g.w, g.d) * P.scale < 60) return; // weit herausgezoomt (ganzes Dorf): ohne Beschriftung
   const [x, y] = W2S(g.x, g.y); ctx.font = '600 12px system-ui, -apple-system, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillStyle = '#1d1d1f'; ctx.fillText(g.name || tr('Nachbarhaus'), x, y - 8); ctx.font = '11px system-ui, -apple-system, sans-serif'; ctx.fillStyle = '#3a3a3c';
   ctx.fillText(tr('{a} Geschosse', { a: g.n }), x, y + 8);
@@ -3844,7 +3854,7 @@ function renderSitePanels() {
   const d = GARDEN_TYPES[g.type];
   const num = (id, lbl, v, min, max, step) => `<div class="field"><label for="${id}">${lbl}</label><input type="number" id="${id}" min="${min}" max="${max}" step="${step}" value="${r3(v)}"></div>`;
   let fields = '';
-  if (d.kind === 'line') fields = `<div class="grid2">${num('g-width', 'Breite (m)', g.width, 0.4, 5, 0.1)}<div class="field"><label>Länge</label><div class="kv" style="margin:6px 0 0"><b>${fmtM(polyLen(g.pts))}</b></div></div></div>`;
+  if (d.kind === 'line') fields = `<div class="grid2">${num('g-width', 'Breite (m)', g.width, 0.4, 12, 0.1)}<div class="field"><label>Länge</label><div class="kv" style="margin:6px 0 0"><b>${fmtM(polyLen(g.pts))}</b></div></div></div>`;
   if (d.kind === 'rect') fields = `<div class="grid2">${num('g-w', 'Breite (m)', g.w, 0.3, 40, 0.1)}${num('g-d', 'Tiefe (m)', g.d, 0.3, 40, 0.1)}${g.type !== 'pond' ? num('g-h', 'Höhe (m)', g.h, 0, 1.5, 0.05) : ''}${num('g-rot', 'Drehung (°)', Math.round(g.rot * 180 / Math.PI), -180, 180, 5)}</div>`;
   if (d.kind === 'point') fields = num('g-size', 'Größe (Faktor)', g.size, 0.4, 3, 0.1);
   const opts = (o, v) => Object.entries(o).map(([k, n]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${esc(Array.isArray(n) ? n[0] : n)}</option>`).join('');
@@ -4027,7 +4037,7 @@ cv.addEventListener('pointermove', e => {
     if (P.pointers.size < 2) return;
     const [p1, p2] = [...P.pointers.values()];
     const d = Math.hypot(p1[0] - p2[0], p1[1] - p2[1]), m = [(p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2];
-    const ns = clamp(a.scale0 * d / a.d0, 8, 300);
+    const ns = clamp(a.scale0 * d / a.d0, P.layer === 'site' ? 1 : 8, 300);
     const wmx = (a.m0[0] - a.ox0) / a.scale0, wmy = (a.m0[1] - a.oy0) / a.scale0;
     P.scale = ns; P.ox = m[0] - wmx * ns; P.oy = m[1] - wmy * ns; requestPlanDraw(); return;
   }
@@ -4639,7 +4649,7 @@ function init3D() {
   const sun = new THREE.DirectionalLight(0xfff1dc, 2.5);
   sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.02;
   scene.add(sun); scene.add(sun.target);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), getMaterial('env', { tex: 'grass', color: ENV_TEX.grass.color }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), getMaterial('env', { tex: 'grass', color: ENV_TEX.grass.color }));
   ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; ground.receiveShadow = true; ground.userData = { kind: 'ground' };
   scene.add(ground);
   const env = new THREE.Group(); scene.add(env);
@@ -4709,7 +4719,28 @@ function applyGfx(rebuild = true) {
 }
 function setGfxMode(m) {
   const prev = GFX.level; GFX.mode = m; GFX.level = m === 'auto' ? GFX.auto : m; saveGfx();
-  if (GFX.level !== prev) applyGfx(); renderGfxUI();
+  if (GFX.level !== prev) applyGfx(); renderGfxUI(); applyViewDist();
+}
+// Nebel und Kamerareichweite an die Sichtweite anpassen (die Umgebung legt ihren eigenen Nebel fest, die Sichtweite kürzt ihn höchstens)
+function applyViewDist() {
+  if (!T3.scene) return;
+  const V = viewDist(), f = T3.scene.fog, env = T3.envFog || [f.near, f.far];
+  f.far = Math.min(env[1], V); f.near = Math.min(env[0], V * 0.55);
+  T3.camera.far = V + 150; T3.camera.updateProjectionMatrix();
+  T3.cullK = ''; T3.dirty = true;
+}
+// Pro Bild: Zellen mit Nachbarhäusern jenseits der Sichtweite ausblenden; Schatten werfen nur die nahen
+function cullCells() {
+  const cells = [...(T3.nbCells || []), ...(T3.gardenCells || [])]; if (!cells.length) return;
+  const c = T3.camera.position, V = viewDist(), key = `${Math.round(c.x / 4)}|${Math.round(c.z / 4)}|${V}`;
+  if (key === T3.cullK) return; T3.cullK = key;
+  const { cx, cz, size } = allBBox(), sh = size * 0.85 + 40;
+  for (const g of cells) {
+    const u = g.userData, d = Math.hypot(u.cx - c.x, u.cz - c.z) - u.r, vis = d < V;
+    if (g.visible !== vis) { g.visible = vis; T3.renderer.shadowMap.needsUpdate = true; }
+    const cast = Math.abs(u.cx - cx) - u.r < sh && Math.abs(u.cz - cz) - u.r < sh;
+    g.children.forEach(m => { if (m.castShadow !== cast) m.castShadow = cast; });
+  }
 }
 function resize3D() {
   if (!T3.renderer) return;
@@ -5835,17 +5866,24 @@ function buildEnvironment() {
     T3.scene.fog.near = size * 1.6 + 25 + m; T3.scene.fog.far = size * 6 + 200 + m * 2;
   }
   // Die nächsten Lampen bekommen echte Lichter (feste Anzahl → kein Shader-Neubau)
+  T3.envFog = [T3.scene.fog.near, T3.scene.fog.far]; applyViewDist();
   lights.sort((a, b) => Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz));
   T3.lamps.forEach((l, i) => { const p = lights[i]; if (p) l.position.copy(p); l.intensity = night && p ? (i < 2 ? 30 : 42) : 0; l.visible = l.intensity > 0; }); // aus = unsichtbar: tagsüber rechnet kein Shader diese Lichter mit
   applyTimeOfDay();
 }
 // Nachbarhäuser: Baukörper mit Fensterreihen je Geschoss, Haustür vorne, Sattel-, Pult- oder Flachdach
 function buildNeighbors(env) {
+  T3.nbCells = []; T3.cullK = ''; // (Gartenzellen legt buildGarden() an)
   const list = state.garden.filter(g => g.type === 'nb'); if (!list.length) return;
-  const night = state.world.night, solid = makeBatch(), group = new THREE.Group(); group.userData = { kind: 'neighbors' }; env.add(group);
+  const night = state.world.night, CELL = 80, cells = new Map(); // große Zellen: wenige Zeichenaufrufe, trotzdem fein genug zum Ausblenden
+  for (const el of list) { const k = `${Math.floor(el.x / CELL)}|${Math.floor(el.y / CELL)}`; if (!cells.has(k)) cells.set(k, []); cells.get(k).push(el); }
   const glassM = plainMat(night ? '#1c2530' : '#3d4d5b', { roughness: 0.12, metalness: 0.35 }), litM = plainMat('#ffd9a0', { emissive: '#ffb860', emissiveIntensity: 0.9, roughness: 0.4 });
   const frameM = plainMat(nightCol('#f1efe9'), { roughness: 0.6 }), doorM = plainMat(nightCol('#4a3a2e'), { roughness: 0.7 }), flatM = plainMat(nightCol('#5c5f64'), { roughness: 1 });
-  for (const el of list) {
+  for (const part of cells.values()) {
+  const solid = makeBatch(), group = new THREE.Group(); env.add(group);
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const el of part) {
+    for (const q of rectCorners(el)) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); }
     const R = mulberry32(strHash(el.id)), [wt, wc0] = NB_WALL[el.mat], wallM = getMaterial('wall', { tex: wt, color: nightCol(el.wcol || wc0) });
     const roofM = getMaterial('roof', { tex: SHED_ROOF[el.rmat][1], color: nightCol(el.rcol || SHED_ROOF[el.rmat][2]) });
     const W = el.w, D = el.d, H = el.n * el.sh, o = 0.35;
@@ -5871,23 +5909,28 @@ function buildNeighbors(env) {
         const t = -len / 2 + (k + 0.5) * sp, front = ang === 0 && f === 0 && k === Math.floor((n - 1) / 2);
         const wy = f * el.sh + (front ? 1.1 : f === 0 ? 0.6 + 0.75 : 0.9 + 0.7), wh = front ? 2.2 : 1.4, ww = front ? 1.1 : 1.2;
         const cx = sx + ux * t + nx * 0.02, cz = sz + uz * t + nz * 0.02;
-        const fr = new THREE.BoxGeometry(ww + 0.12, wh + 0.12, 0.04); fr.rotateY(ang); fr.translate(cx, wy, cz); put(frameM, fr);
-        const gl = new THREE.BoxGeometry(ww, wh, 0.05); gl.rotateY(ang); gl.translate(cx + nx * 0.01, wy, cz + nz * 0.01); put(front ? doorM : night && R() < 0.4 ? litM : glassM, gl);
+        // flache Flächen statt Quader: zwei Dreiecke je Fläche, bei einem ganzen Dorf zählt das
+        const fr = new THREE.PlaneGeometry(ww + 0.12, wh + 0.12); fr.rotateY(ang); fr.translate(cx, wy, cz); put(frameM, fr);
+        const gl = new THREE.PlaneGeometry(ww, wh); gl.rotateY(ang); gl.translate(cx + nx * 0.012, wy, cz + nz * 0.012); put(front ? doorM : night && R() < 0.4 ? litM : glassM, gl);
       }
     }
   }
   solid.flush(group, true);
+  group.userData = { kind: 'neighbors', cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, r: Math.hypot(x1 - x0, z1 - z0) / 2 };
+  T3.nbCells.push(group);
+  }
 }
 function distToPolyline(p, pts) { let d = Infinity; for (let i = 0; i < pts.length - 1; i++) d = Math.min(d, distToSeg(p, pts[i], pts[i + 1])); return d; }
 const strHash = str => { let h = 2166136261; for (const c of String(str)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 // Materialien für Gartenelemente (Texturen in Metern, daher worldUV)
-const GARDEN_COL = { kies: '#a8a195', pflaster: '#8d8781', platten: '#bcb6ab', holz: '#8c6a48', rindenmulch: '#5e4130', stein: '#9d978b', corten: '#8b4a2b', brett: '#9a6b41', erde: '#3d2b1f', leaf: '#528d5b' };
+const GARDEN_COL = { asphalt: '#45484c', kies: '#a8a195', pflaster: '#8d8781', platten: '#bcb6ab', holz: '#8c6a48', rindenmulch: '#5e4130', stein: '#9d978b', corten: '#8b4a2b', brett: '#9a6b41', erde: '#3d2b1f', leaf: '#528d5b' };
 // Welche Farbe ein Gartenelement trägt: Wegbelag, Terrassenbelag, Einfassung (Beet, Hochbeet, Teichrand) oder Laub
 const gardenColKey = g => g.type === 'path' || g.type === 'terrace' ? g.mat : g.type === 'raised' ? (g.mat === 'holz' ? 'brett' : g.mat) : g.type === 'tree' || g.type === 'bush' ? 'leaf' : 'stein';
 function gardenMat(key, own) {
   const n = state.world.night, c = col => n ? shadeHex(col, -0.55) : col, k = own || GARDEN_COL[key];
   switch (key) {
     case 'kies': return getMaterial('roof', { tex: 'kies', color: c(k) });
+    case 'asphalt': return plainMat(c(k), { roughness: 0.95 });
     case 'pflaster': return getMaterial('wall', { tex: 'ziegel', color: c(k) });
     case 'platten': return getMaterial('floor', { tex: 'fliesen', color: c(k) });
     case 'holz': return getMaterial('floor', { tex: 'parkett', color: c(k) });
@@ -5931,7 +5974,18 @@ function ribbonGeo(pts, w, y0, y1) {
 }
 function buildGarden(env, leafMats) {
   const parent = new THREE.Group(); env.add(parent); T3.gardenGroup = parent;
-  const solid = makeBatch(), flatB = makeBatch(), night = state.world.night;
+  const night = state.world.night, home = { solid: makeBatch(), flatB: makeBatch() };
+  let solid = home.solid, flatB = home.flatB;
+  // Was weit außerhalb des Grundstücks liegt (Dorf: Bäume, Straßen), kommt in eigene Zellen, die die Sichtweite ausblendet
+  const pb = polyBBox(plotPoly()), far = new Map(), CELL = 80;
+  const cellOf = el => {
+    const q = el.pts ? el.pts : [[el.x, el.y]], xs = q.map(p => p[0]), zs = q.map(p => p[1]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+    if (x1 > pb.x0 - 20 && x0 < pb.x1 + 20 && z1 > pb.z0 - 20 && z0 < pb.z1 + 20) return home;
+    const k = `${Math.floor((x0 + x1) / 2 / CELL)}|${Math.floor((z0 + z1) / 2 / CELL)}|${el.pts ? 'l' : 'p'}`;
+    let c = far.get(k); if (!c) far.set(k, c = { solid: makeBatch(), flatB: makeBatch(), x0, x1, z0, z1 });
+    c.x0 = Math.min(c.x0, x0); c.x1 = Math.max(c.x1, x1); c.z0 = Math.min(c.z0, z0); c.z1 = Math.max(c.z1, z1); return c;
+  };
   const put = (batch, mat, g, swap) => { worldUV(g); if (swap) { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i), uv.getX(i)); } return batch.add(mat, g); };
   const leaf = i => leafMats[i % leafMats.length];
   const flowerCols = ['#e8508a', '#f4c430', '#a05ad6', '#ffffff', '#ff7a45', '#5a8dee'].map(x => night ? shadeHex(x, -0.5) : x);
@@ -5939,6 +5993,7 @@ function buildGarden(env, leafMats) {
   const ico = (r, x, y, z, sy = 1) => { const g = r > 0.1 ? leafGeo(lk++, r > 0.6 ? 3 : 2).clone() : new THREE.IcosahedronGeometry(1, 1); g.scale(r, r * sy, r); g.rotateY(lk * 1.7); g.translate(x, y, z); return g; };
   for (const el of state.garden) {
     const R = mulberry32(strHash(el.id));
+    if (el.type !== 'shed' && el.type !== 'nb') ({ solid, flatB } = cellOf(el));
     if (el.type === 'path') {
       const g = ribbonGeo(el.pts, el.width, -0.012, 0.032); if (g) put(flatB, gardenMat(el.mat, el.col), g);
       continue;
@@ -5989,7 +6044,13 @@ function buildGarden(env, leafMats) {
       plants(soilTop, raised ? (el.mat === 'corten' ? 'stauden' : 'gemuese') : el.mat);
     }
   }
-  solid.flush(parent, true); flatB.flush(parent, false);
+  home.solid.flush(parent, true); home.flatB.flush(parent, false);
+  T3.gardenCells = [];
+  for (const c of far.values()) {
+    const g = new THREE.Group(); parent.add(g); c.solid.flush(g, true); c.flatB.flush(g, false);
+    g.userData = { cx: (c.x0 + c.x1) / 2, cz: (c.z0 + c.z1) / 2, r: Math.hypot(c.x1 - c.x0, c.z1 - c.z0) / 2 + 6 };
+    T3.gardenCells.push(g);
+  }
 }
 // Gartenhaus: Baukörper, Dach (Sattel/Pult/Flach), Tür, Fenster, Vordach – im lokalen System gebaut, dann gedreht/verschoben
 function shedLayout(el) { // Tür und Fenster je Seite: [{ side, t (Mitte entlang der Seite), kind }]
@@ -8221,6 +8282,7 @@ function renderGfxUI() {
   seg.querySelectorAll('button').forEach(b => { const on = b.dataset.v === GFX.mode; b.classList.toggle('active', on); b.setAttribute('aria-checked', on); });
   $('#gfx-desc').textContent = GFX.mode === 'auto' ? `Passt sich an: startet passend zum Gerät und senkt die Stufe, wenn es länger ruckelt. Gerade: ${Q().name}.` : Q().desc;
   $('#gfx-fps').checked = GFX.showFps;
+  $('#view-seg')?.querySelectorAll('button').forEach(b => { const on = b.dataset.v === GFX.view; b.classList.toggle('active', on); b.setAttribute('aria-checked', on); });
   let el = $('#fps');
   if (GFX.showFps && !el) { el = document.createElement('div'); el.id = 'fps'; el.className = 'fps'; $('#three-host').append(el); }
   if (el) { el.hidden = !GFX.showFps; el.textContent = GFX.fps ? `${Math.round(GFX.fps)} fps · ${Q().name}` : Q().name; }
@@ -8572,6 +8634,7 @@ function setupSettings() {
   $('#btn-settings').addEventListener('click', open);
   $('#m-settings').addEventListener('click', () => { $('#menu-pop').hidden = true; $('#btn-menu').setAttribute('aria-expanded', 'false'); open(); });
   $('#gfx-seg').querySelectorAll('button').forEach(b => b.addEventListener('click', () => setGfxMode(b.dataset.v)));
+  $('#view-seg').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { GFX.view = b.dataset.v; saveGfx(); renderGfxUI(); applyViewDist(); }));
   $('#gfx-fps').addEventListener('change', e => { GFX.showFps = e.target.checked; saveGfx(); renderGfxUI(); });
   $('#m-help').addEventListener('click', () => { $('#menu-pop').hidden = true; $('#btn-menu').setAttribute('aria-expanded', 'false'); openHelp(); });
   $('#m-guide').addEventListener('click', () => { $('#menu-pop').hidden = true; $('#btn-menu').setAttribute('aria-expanded', 'false'); openGuide(); });
@@ -8626,7 +8689,7 @@ function loop(now) {
   T3.lights.room.intensity = T3.walk.active ? (state.world.night ? 9 : 6) : 0;
   // Leerlauf: im Sparmodus nur neu zeichnen, wenn sich etwas tut (Stadt-Animationen mit 30 Bildern/s)
   T3.accDt = (T3.accDt || 0) + dt;
-  fitDepth();
+  fitDepth(); cullCells();
   // Kamera bewegt? (auch wenn sie per Skript gesetzt wurde, z. B. beim Video-Rendern)
   const c = T3.camera, ck = camKey(c), camMoved = ck !== T3.camK; T3.camK = ck;
   const busy = T3.fly || T3.walk.active || T3.drag || T3.fovAnim || T3.dirty || camMoved || now - (T3.lastInput || 0) < 1200;
