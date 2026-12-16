@@ -819,6 +819,23 @@ var I18N = { de: {}, en: {
 'Farbe Fassade': 'Facade colour',
 'Farbe Dach': 'Roof colour',
 'Farbe Geländer': 'Railing colour',
+'Was planst du?': 'What are you planning?',
+'Eigenes Haus': 'A house',
+'Wohnung im Mehrfamilienhaus': 'A flat in a block',
+'Stockwerke im Haus (über der Erde)': 'Storeys in the building (above ground)',
+'Deine Wohnung liegt im': 'Your flat is on the',
+'{a}. Obergeschoss': 'Floor {a}',
+'Die anderen Stockwerke bekommen deinen Umriss und werden nur von außen gezeigt. „Ganzes Haus“ zeigt das ganze Gebäude.': 'The other storeys take your outline and are only shown from outside. “Whole house” shows the entire building.',
+'Speichern': 'Save',
+'Speichern als Datei oder Blaupause': 'Save as a file or blueprint',
+'Mittlere Maustaste': 'Middle mouse button',
+'Ansicht drehen (Umschalt = verschieben)': 'Rotate the view (Shift = pan)',
+'Rechte Maustaste': 'Right mouse button',
+'Deine Planung wird bei jeder Änderung automatisch in diesem Browser gespeichert. Zum Sichern, Weitergeben oder für ein anderes Gerät:': 'Your plan is saved automatically in this browser with every change. To back it up, share it or use another device:',
+'Projekt als Datei': 'Project as a file',
+'Später wieder öffnen oder weitergeben': 'Open again later or share it',
+'Blaupause als Bild': 'Blueprint as an image',
+'Grundriss mit Maßen zum Ausdrucken': 'Floor plan with dimensions to print',
 'Farbe Boden': 'Floor colour',
 'Farbe Laub': 'Foliage colour',
 'Farbe Belag': 'Surface colour',
@@ -1422,6 +1439,12 @@ html[data-theme="dark"]{color-scheme:dark;
 .stage:has(#draftbar:not([hidden])) .guide,.stage:has(#walk-overlay:not([hidden])) .guide,.cine .guide,body.vclean .guide,body.booting .guide{display:none!important}
 .ctxbar{position:absolute;left:0;top:0;z-index:7;display:flex;gap:2px;align-items:center;padding:4px;border-radius:14px;background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);box-shadow:var(--shadow);transform:translate(-50%,-100%);white-space:nowrap;transition:opacity .15s}
 .ctxbar[hidden]{display:none}
+.savedlg{border:0;border-radius:18px;padding:22px;max-width:420px;width:calc(100% - 32px);background:var(--panel, #fff);color:var(--text);box-shadow:0 30px 80px rgba(0,0,0,.35)}
+.savedlg::backdrop{background:rgba(0,0,0,.35)}
+.savedlg h3{margin:0 0 6px}
+.savedlg .savebtns{display:grid;gap:8px;margin-top:14px}
+.savedlg .savebtns .btn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:12px 14px;height:auto;text-align:left}
+.savedlg .savebtns .btn span{font-size:12px;font-weight:400;opacity:.75}
 .rsz-h{position:absolute;left:0;top:0;z-index:6;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#fff;border:2.5px solid #0071e3;box-shadow:0 1px 6px rgba(0,0,0,.35);touch-action:none;transition:transform .12s}
 .rsz-h:hover,.rsz-h.on{transform:scale(1.3)}
 .rsz-h[data-k="h"]{border-radius:4px}
@@ -1541,11 +1564,11 @@ html.theme-switch *{transition:none!important}
     <p class="help-h">In drei Schritten</p>
     <div class="keys"><kbd>1</kbd><span><b>Grundriss</b>: Räume als Rechteck aufziehen oder eine Vorlage wählen.</span><kbd>2</kbd><span><b>3D</b>: Türen, Fenster und Möbel setzen, Böden und Wände gestalten.</span><kbd>3</kbd><span><b>Begehen</b>: durchs Haus laufen und als Blaupause exportieren.</span></div>
     <p class="help-h">Überall</p>
-    <div class="keys"><kbd>Strg/⌘ Z</kbd><span>Rückgängig (Umschalt = wiederholen)</span><kbd>Entf</kbd><span>Auswahl löschen</span><kbd>Esc</kbd><span>Abbrechen / Auswahl aufheben</span><kbd>?</kbd><span>Diese Hilfe</span></div>
+    <div class="keys"><kbd>Strg/⌘ Z</kbd><span>Rückgängig (Umschalt = wiederholen)</span><kbd>Strg/⌘ S</kbd><span>Speichern als Datei oder Blaupause</span><kbd>Entf</kbd><span>Auswahl löschen</span><kbd>Esc</kbd><span>Abbrechen / Auswahl aufheben</span><kbd>?</kbd><span>Diese Hilfe</span></div>
     <p class="help-h">Grundriss</p>
     <div class="keys"><kbd>V</kbd><span>Auswählen</span><kbd>R</kbd><span>Rechteck-Raum</span><kbd>P</kbd><span>Vieleck-Raum (Enter = fertig)</span><kbd>Leertaste + Ziehen</kbd><span>Ansicht verschieben</span></div>
     <p class="help-h">3D</p>
-    <div class="keys"><kbd>T</kbd><span>Tür setzen</span><kbd>F</kbd><span>Fenster setzen</span><kbd>M</kbd><span>Möbel-Katalog</span><kbd>R</kbd><span>Möbelstück drehen</span><kbd>B</kbd><span>Begehen (W A S D, Maus zum Umsehen)</span></div>
+    <div class="keys"><kbd>T</kbd><span>Tür setzen</span><kbd>F</kbd><span>Fenster setzen</span><kbd>M</kbd><span>Möbel-Katalog</span><kbd>R</kbd><span>Möbelstück drehen</span><kbd>B</kbd><span>Begehen (W A S D, Maus zum Umsehen)</span><kbd>Mittlere Maustaste</kbd><span>Ansicht drehen (Umschalt = verschieben)</span><kbd>Rechte Maustaste</kbd><span>Ansicht verschieben</span></div>
     <p class="hint">Am Handy: mit einem Finger drehen, mit zwei Fingern zoomen und verschieben. Antippen wählt aus.</p>
     <div class="btnrow" style="justify-content:flex-end;margin-top:14px"><button class="btn small primary" value="ok">Alles klar</button></div>
   </form>
@@ -2584,12 +2607,14 @@ const TEMPLATES = {
 };
 function newFloor(name, wallHeight = 2.6) { return { id: 'f' + uid(), name, wallHeight, rooms: [], openings: [], items: [], sides: [], wallNames: [], openWalls: [], exterior: null, roof: false, cellar: false, lines: [], balconies: [] }; }
 const ROOF_TYPES = { sattel: 'Satteldach', walm: 'Walmdach', pult: 'Pultdach', flach: 'Flachdach' };
-function defaultWorld() { return { env: 'garden', garden: 5, plot: null, hedge: false, access: { on: true, side: 's', pos: 0.5 }, night: false, facade: null, roof: { type: 'sattel', pitch: 38, knee: 1.0, turn: false, over: 0.45, attic: false, spec: { tex: 'ziegel', color: ROOF_TEX.ziegel.color } } }; }
+function defaultWorld() { return { building: { on: false, storeys: 5, level: 2 }, env: 'garden', garden: 5, plot: null, hedge: false, access: { on: true, side: 's', pos: 0.5 }, night: false, facade: null, roof: { type: 'sattel', pitch: 38, knee: 1.0, turn: false, over: 0.45, attic: false, spec: { tex: 'ziegel', color: ROOF_TEX.ziegel.color } } }; }
 function normWorld(w) {
   const d = defaultWorld(); if (!w || typeof w !== 'object') return d;
   const r = w.roof || {};
   const plot = Array.isArray(w.plot) ? cleanPolygon(w.plot.filter(isVec2).map(q => [+q[0], +q[1]])) : null;
-  return { env: w.env === 'city' ? 'city' : 'garden', garden: clamp(isFinite(+w.garden) && w.garden !== null ? +w.garden : d.garden, 1, 30), night: !!w.night,
+  const bd = w.building || {}, storeys = clamp(Math.round(+bd.storeys || 5), 1, 30);
+  return { building: { on: !!bd.on, storeys, level: clamp(Math.round(isFinite(+bd.level) && bd.level !== null ? +bd.level : 2), -1, storeys - 1) },
+    env: w.env === 'city' ? 'city' : 'garden', garden: clamp(isFinite(+w.garden) && w.garden !== null ? +w.garden : d.garden, 1, 30), night: !!w.night,
     plot: plot && plot.length >= 3 && isSimple(plot) ? plot : null, hedge: w.hedge === true && w.hedgeOpt === true, hedgeOpt: true,
     access: { on: w.access?.on !== false, side: ['s', 'n', 'e', 'w'].includes(w.access?.side) ? w.access.side : 's', pos: clamp(isFinite(+w.access?.pos) && w.access?.pos !== null ? +w.access.pos : 0.5, 0, 1) },
     facade: normSpec('wall', w.facade, null),
@@ -2787,7 +2812,12 @@ function updateUndoButtons() { $('#btn-undo').disabled = !undoStack.length; $('#
 
 const F = () => state.floors.find(f => f.id === state.activeFloor) || state.floors[0];
 const floorIdx = () => Math.max(0, state.floors.indexOf(F()));
-function floorBase(idx) { let b = 0; for (let i = 0; i < idx; i++) b += state.floors[i].wallHeight + SLAB; for (const f of state.floors) { if (!f.cellar) break; b -= f.wallHeight + SLAB; } return b; }
+// Wohnung im Mehrfamilienhaus: die Planung liegt im gewählten Stockwerk (Keller = eins unter der Erde)
+const aptOn = () => !!state.world.building?.on;
+const aptStep = () => groundFloor().wallHeight + SLAB;
+const aptLift = () => aptOn() ? state.world.building.level * aptStep() : 0;
+const storeyName = l => l < 0 ? tr('Keller') : l === 0 ? tr('Erdgeschoss') : tr('{a}. Obergeschoss', { a: l });
+function floorBase(idx) { let b = aptLift(); for (let i = 0; i < idx; i++) b += state.floors[i].wallHeight + SLAB; for (const f of state.floors) { if (!f.cellar) break; b -= f.wallHeight + SLAB; } return b; }
 const hasCellar = () => !!state.floors[0]?.cellar;
 const cellarFloors = () => { const out = []; for (const f of state.floors) { if (!f.cellar) break; out.push(f); } return out; };
 const topCellar = () => cellarFloors().at(-1) || null; // der Keller direkt unter dem Erdgeschoss (dorthin führt der Gang zum Gartenhaus)
@@ -2810,6 +2840,7 @@ function earthRect() {
 }
 // Löcher im Gelände: über Kellerräumen, die vom Haus oder einem Gartenhaus überdeckt sind (ein Gang unter dem Garten bleibt unter der Erde)
 function cellarHoles() {
+  if (aptOn() && state.world.building.level < 0) return T3.whole || T3.walk?.active ? [] : cellarRects(groundFloor().rooms);
   const crs = cellarFloors().flatMap(f => f.rooms); if (!crs.length) return [];
   if (cellarView()) { const e = earthRect(); return [{ cx: (e.x0 + e.x1) / 2, cz: (e.z0 + e.z1) / 2, hx: (e.x1 - e.x0) / 2, hz: (e.z1 - e.z0) / 2, a: 0 }]; }
   const gf = groundFloor();
@@ -4536,6 +4567,10 @@ function init3D() {
   stars.visible = false; stars.raycast = () => {}; scene.add(stars); T3.stars = stars;
   const camera = new THREE.PerspectiveCamera(50, 1, 0.05, 900);
   const controls = new OrbitControls(camera, renderer.domElement);
+  // Maus: links ziehen dreht (auf freier Fläche), mittlere Taste dreht ebenfalls (wie in CAD/Blender, mit Umschalt verschieben), rechts verschiebt, Rad zoomt
+  controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN };
+  renderer.domElement.addEventListener('auxclick', e => { if (e.button === 1) e.preventDefault(); });
+  renderer.domElement.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); }); // kein Autoscroll-Symbol
   controls.enableDamping = true; controls.dampingFactor = 0.08; controls.maxPolarAngle = Math.PI * 0.495; controls.minDistance = 1; controls.maxDistance = 150;
   const hemi = new THREE.HemisphereLight(0xd6e0ee, 0x3a4636, 1.7); scene.add(hemi);
   const fill = new THREE.DirectionalLight(0xffe2bf, 0); fill.position.set(-30, 25, -20); scene.add(fill); // nachts: warmes Licht aufs Haus
@@ -4690,7 +4725,7 @@ function build3D({ fit = false } = {}) {
   const ai = floorIdx(), last = (T3.whole || T3.walk.active) ? state.floors.length - 1 : ai;
   T3.unplaced = [];
   for (let i = 0; i <= last; i++) buildFloor(state.floors[i], i, i === ai);
-  buildRoof(); buildOpenRoofs(ai, last); buildSheds();
+  buildRoof(); buildOpenRoofs(ai, last); buildSheds(); buildApartmentHouse();
   if (ghostBelow()) ghostFloorsBelow(ai);
   updateHoles(); buildEnvironment(); applyTimeOfDay();
   if (T3.gardenGroup) T3.gardenGroup.visible = !cellarView(); // unter der Erde: Garten ausblenden, man sieht das Erdreich
@@ -4700,6 +4735,48 @@ function build3D({ fit = false } = {}) {
   applyHighlight(); renderProps(); renderRooms3d(); updateSun();
   if (fit || !T3.fitted) { fitCamera(T3.introDone ? 'fly' : 'intro'); T3.fitted = true; }
   T3.dirty = true;
+}
+// Mehrfamilienhaus um die Wohnung: die übrigen Stockwerke mit demselben Umriss, nur von außen (Fassade, Fenster, Decken, Flachdach)
+function buildApartmentHouse() {
+  if (!aptOn()) return;
+  const B = state.world.building, gf = groundFloor(); if (!gf?.rooms.length) return;
+  const step = aptStep(), H = gf.wallHeight, T = state.wallThickness, night = state.world.night;
+  const own = state.floors.filter(f => !f.cellar).length, occ = new Set(Array.from({ length: own }, (_, i) => B.level + i));
+  const top = Math.max(B.storeys, B.level + own), showAbove = T3.whole || T3.walk.active;
+  const walls = computeWalls(gf.rooms).filter(w => !w.L !== !w.R);
+  const g = new THREE.Group(); g.userData = { kind: 'building' }; T3.world.add(g);
+  const batch = makeBatch(), wallM = getMaterial('wall', exteriorSpec(gf)), slabM = plainMat(nightCol('#d9d6cf'), { roughness: 0.9 });
+  const glassM = plainMat(night ? '#1c2530' : '#3a4a58', { roughness: 0.12, metalness: 0.35 }), litM = plainMat('#ffd9a0', { emissive: '#ffb860', emissiveIntensity: 0.9, roughness: 0.4 });
+  const frameM = plainMat(nightCol('#efeee9'), { roughness: 0.6 }), R = mulberry32(77);
+  const seg = (w, y0, h, depth, off, len = w.len + T, mat = wallM, lx = 0) => {
+    const ang = -Math.atan2(w.u[1], w.u[0]), out = w.L ? neg2(w.nL) : w.nL, mx = (w.a[0] + w.b[0]) / 2 + w.u[0] * lx + out[0] * off, mz = (w.a[1] + w.b[1]) / 2 + w.u[1] * lx + out[1] * off;
+    const geo = new THREE.BoxGeometry(len, h, depth); geo.rotateY(ang); geo.translate(mx, y0 + h / 2, mz); if (mat === wallM) worldUV(geo); batch.add(mat, geo);
+  };
+  for (let s = 0; s < top; s++) {
+    if (occ.has(s) || (s > B.level && !showAbove)) continue;
+    const y0 = s * step;
+    for (const w of walls) {
+      seg(w, y0, step, T, 0);
+      // Fensterreihe: gleichmäßig verteilt, nachts teils beleuchtet
+      const n = Math.floor(w.len / 2.6); if (!n) continue;
+      const sp = w.len / n, ww = Math.min(1.3, sp - 0.7); if (ww < 0.5) continue;
+      const sill = s === 0 ? 0.6 : 0.9, wh = Math.min(1.45, H - sill - 0.35);
+      for (let k = 0; k < n; k++) {
+        const lx = -w.len / 2 + (k + 0.5) * sp;
+        seg(w, y0 + sill - 0.06, wh + 0.12, 0.03, T / 2 + 0.012, ww + 0.12, frameM, lx);
+        seg(w, y0 + sill, wh, 0.02, T / 2 + 0.03, ww, night && R() < 0.45 ? litM : glassM, lx);
+      }
+    }
+    // Decke über dem Stockwerk (nicht direkt unter der Wohnung – dort liegt ihr eigener Boden)
+    if (!occ.has(s + 1)) for (const r of gf.rooms) { const sg = slabGeometry(r.points); sg.translate(0, y0 + H + SLAB, 0); batch.add(slabM, sg); }
+  }
+  // Flachdach mit Attika über dem obersten Stockwerk (ist es die Wohnung selbst, bekommt sie hier ihr Dach)
+  if (showAbove) {
+    const y = top * step;
+    if (occ.has(top - 1)) for (const r of gf.rooms) { const sg = slabGeometry(r.points); sg.translate(0, y, 0); batch.add(slabM, sg); }
+    for (const w of walls) seg(w, y - 0.01, 0.55, T, 0);
+  }
+  batch.flush(g, true);
 }
 // Beim Bearbeiten einer oberen Ebene erscheinen die Ebenen darunter nur durchscheinend (Vorlage, verdeckt nichts)
 const ghostBelow = () => T3.ghost !== false && !T3.whole && !T3.walk.active && floorIdx() > 0;
@@ -4819,7 +4896,7 @@ function roofFrame() {
   return frameFor(rf, { idx, base: floorBase(idx), H: rf.wallHeight });
 }
 // Dachspeicher (Spitzboden): Steildach direkt auf der obersten normalen Ebene, darunter ein ungenutzter Dachraum
-const atticOn = () => { const R = state.world.roof, top = state.floors[state.floors.length - 1]; return !roofFloor() && R.attic && R.type !== 'flach' && !!top && !top.cellar && top.rooms.length > 0; };
+const atticOn = () => { if (aptOn()) return false; const R = state.world.roof, top = state.floors[state.floors.length - 1]; return !roofFloor() && R.attic && R.type !== 'flach' && !!top && !top.cellar && top.rooms.length > 0; };
 function atticFrame() {
   if (!atticOn()) return null;
   const idx = state.floors.length - 1, top = state.floors[idx];
@@ -5290,7 +5367,7 @@ function buildItem(it, parent, active, idx = floorIdx()) {
 }
 
 /* ---------- Dach ---------- */
-const roofFloor = () => { const f = state.floors[state.floors.length - 1]; return f && f.roof && f.rooms.length ? f : null; };
+const roofFloor = () => { if (aptOn()) return null; const f = state.floors[state.floors.length - 1]; return f && f.roof && f.rooms.length ? f : null; };
 const roofShown = () => (!!roofFloor() || atticOn()) && (T3.whole || T3.walk.active);
 const exteriorSpec = floor => floor.exterior || state.world.facade || state.defaults.wall;
 // Sammelt Dreiecke (Vielecke werden als Fächer zerlegt, entartete Dreiecke übersprungen)
@@ -6326,7 +6403,7 @@ function applyTimeOfDay() {
 function cameraPose() {
   const bb = allBBox(), k = Math.max(1, 0.9 / T3.camera.aspect), V = (x, y, z) => new THREE.Vector3(x, y, z);
   if (T3.whole) {
-    const H = floorBase(state.floors.length) + (roofFloor() || atticOn() ? 3 : 0);
+    const H = aptOn() ? Math.max(floorBase(state.floors.length), state.world.building.storeys * aptStep()) : floorBase(state.floors.length) + (roofFloor() || atticOn() ? 3 : 0);
     return { pos: V(bb.cx + bb.size * 0.75 * k, H * 0.5 + (bb.size * 0.45 + H * 0.4 + 2) * k, bb.cz + (bb.size * 1.25 + H * 0.6) * k), target: V(bb.cx, H * 0.4, bb.cz) };
   }
   const base = floorBase(floorIdx());
@@ -7245,7 +7322,12 @@ function renderHouse() {
   const box = $('#house-box'); if (!box) return;
   const W = state.world, R = W.roof, rf = roofFloor(), topF = state.floors[state.floors.length - 1], attic = atticOn();
   const seg = (k, opts, cur) => `<div class="seg" data-seg="${k}">${opts.map(([v, n]) => `<button data-v="${v}" class="${cur === v ? 'active' : ''}">${esc(n)}</button>`).join('')}</div>`;
+  const B = W.building, ownN = state.floors.filter(f => !f.cellar).length;
   box.innerHTML = `<h3>Haus</h3>
+    <div class="field"><label>Was planst du?</label>${seg('bld', [['house', 'Eigenes Haus'], ['apt', 'Wohnung im Mehrfamilienhaus']], B.on ? 'apt' : 'house')}</div>
+    ${B.on ? `<div class="field"><div class="valrow"><span class="lbl">Stockwerke im Haus (über der Erde)</span><b data-out="storeys">${B.storeys}</b></div><input type="range" data-range="storeys" min="1" max="30" step="1" value="${B.storeys}"></div>
+    <div class="field"><label for="apt-level">Deine Wohnung liegt im</label><select id="apt-level">${Array.from({ length: B.storeys + 1 }, (_, i) => i - 1).filter(l => l + ownN <= Math.max(B.storeys, 1) || l === B.level).map(l => `<option value="${l}" ${l === B.level ? 'selected' : ''}>${esc(storeyName(l))}</option>`).join('')}</select></div>
+    <p class="hint" style="margin-top:-4px">Die anderen Stockwerke bekommen deinen Umriss und werden nur von außen gezeigt. „Ganzes Haus“ zeigt das ganze Gebäude.</p>` : ''}
     <div data-move="view"><div class="field"><label>Zeigen</label>${seg('view', [['floor', 'Diese Ebene'], ['whole', 'Ganzes Haus']], T3.whole ? 'whole' : 'floor')}</div>
     ${!T3.whole && floorIdx() > 0 ? `<div class="field"><label>Ebenen darunter</label>${seg('ghost', [['on', 'Durchscheinend'], ['off', 'Normal']], T3.ghost === false ? 'off' : 'on')}</div>` : ''}
     <div class="field"><label>Tageszeit</label>${seg('time', [['day', 'Tag'], ['night', 'Nacht']], W.night ? 'night' : 'day')}</div></div>
@@ -7289,6 +7371,7 @@ function renderHouse() {
       R.type = v;
     });
     if (k === 'env' && W.env !== v) change(() => { W.env = v; });
+    if (k === 'bld' && B.on !== (v === 'apt')) change(() => { B.on = v === 'apt'; if (B.on && !W.aptEnvSet) { W.env = 'city'; W.aptEnvSet = true; } if (B.on && !T3.whole) T3.fitted = false; });
     if (k === 'time' && W.night !== (v === 'night')) cineDip(() => change(() => { W.night = v === 'night'; }), { push: false });
   }));
   box.querySelector('[data-slot="facade"]').append(texPicker('wall', W.facade || state.defaults.wall, spec => change(() => {
@@ -7338,6 +7421,9 @@ function renderHouse() {
     checkpoint(); const g = normGarden({ id: uid(), type: 'shed', ...spot }); state.garden.push(g); scheduleSave(); build3D(); renderHouse();
     toast('Gartenhaus steht im Garten. Unter „Gestalten“ Dach, Fassade, Tür und Fenster wählen.');
   });
+  const st = box.querySelector('[data-range="storeys"]');
+  if (st) bindRange(st, v => { W.building.storeys = clamp(Math.round(v), 1, 30); W.building.level = Math.min(W.building.level, W.building.storeys - 1); }, () => { box.querySelector('[data-out="storeys"]').textContent = W.building.storeys; });
+  box.querySelector('#apt-level')?.addEventListener('change', e => change(() => { W.building.level = +e.target.value; T3.fitted = false; }));
   if (box.querySelector('[data-range="garden"]')) bindRange(box.querySelector('[data-range="garden"]'), v => { W.garden = clamp(v, 1, 30); }, () => { box.querySelector('[data-out="garden"]').textContent = fmtM(W.garden); });
   box.querySelector('[data-act="turn"]')?.addEventListener('click', () => change(() => { R.turn = !R.turn; }));
   box.querySelector('[data-act="noroof"]')?.addEventListener('click', () => { change(() => { topF.roof = false; R.attic = false; }); if (T3.sel?.kind === 'roof') setSel(null); toast('Dach entfernt.'); });
@@ -7958,6 +8044,7 @@ function initUI() {
     const mod = e.metaKey || e.ctrlKey;
     if (mod && !typing && e.key.toLowerCase() === 'z') { e.preventDefault(); if (T3.walk.active) return; e.shiftKey ? redo() : undo(); return; }
     if (mod && !typing && e.key.toLowerCase() === 'y') { e.preventDefault(); if (!T3.walk.active) redo(); return; }
+    if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); openSaveDialog(); return; }
     if (typing || mod) return;
     if (e.key === '?' && !T3.walk.active) { e.preventDefault(); openHelp(); return; }
     if (mode === 'plan') planKey(e); else key3d(e, true);
@@ -7967,6 +8054,28 @@ function initUI() {
   renderDefaults(); renderFloorUI(); renderPlanPanels(); updateUndoButtons(); setPlanTool('select');
 }
 
+// Strg/Cmd+S: Der Browser würde die Seite speichern – stattdessen erklären, dass automatisch gesichert wird, und Datei oder Blaupause anbieten
+function openSaveDialog() {
+  let dlg = $('#save-dlg');
+  if (!dlg) {
+    dlg = document.createElement('dialog'); dlg.id = 'save-dlg'; dlg.className = 'savedlg';
+    document.body.append(dlg);
+    dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+  }
+  dlg.innerHTML = `<h3>${tr('Speichern')}</h3>
+    <p class="sub">${tr('Deine Planung wird bei jeder Änderung automatisch in diesem Browser gespeichert. Zum Sichern, Weitergeben oder für ein anderes Gerät:')}</p>
+    <div class="savebtns">
+      <button class="btn primary" data-s="export"><b>${tr('Projekt als Datei')}</b><span>${tr('Später wieder öffnen oder weitergeben')}</span></button>
+      <button class="btn" data-s="blueprint"><b>${tr('Blaupause als Bild')}</b><span>${tr('Grundriss mit Maßen zum Ausdrucken')}</span></button>
+    </div>
+    <div class="btnrow" style="justify-content:flex-end;margin-top:12px"><button class="btn small" data-s="close">${tr('Abbrechen')}</button></div>`;
+  dlg.querySelectorAll('[data-s]').forEach(b => b.addEventListener('click', () => {
+    const k = b.dataset.s; dlg.close();
+    if (k === 'export') $('#m-export').click(); else if (k === 'blueprint') $('#m-blueprint').click();
+  }));
+  if (!dlg.open) dlg.showModal();
+  dlg.querySelector('[data-s="export"]').focus();
+}
 /* ---------- Render-Schleife ---------- */
 // Raum-Labels, die sich überlagern, ausblenden (größere Räume haben Vorrang)
 function declutterLabels() {
