@@ -3993,6 +3993,9 @@ function cancelAction() {
 }
 cv.addEventListener('pointerdown', e => {
   try { cv.setPointerCapture(e.pointerId); } catch { /* Zeiger schon weg */ }
+  // Neuer erster Kontakt (Maus oder erster Finger): alte Zeiger, deren Loslassen nie ankam, vergessen –
+  // sonst gilt jeder Klick als Zwei-Finger-Geste und Ecken lassen sich nicht mehr ziehen
+  if (e.isPrimary || e.pointerType === 'mouse') { for (const id of [...P.pointers.keys()]) if (id !== e.pointerId) P.pointers.delete(id); if (P.action?.type === 'pinch') P.action = null; }
   const [sx, sy] = evPos(e);
   P.pointers.set(e.pointerId, [sx, sy]);
   P.hitR = e.pointerType === 'touch' ? 20 : 9;
@@ -4270,6 +4273,7 @@ function doubleAction(sx, sy) {
 }
 cv.addEventListener('pointerup', e => endPointer(e, false));
 cv.addEventListener('pointercancel', e => endPointer(e, true));
+cv.addEventListener('lostpointercapture', e => { if (P.pointers.has(e.pointerId)) endPointer(e, true); }); // Loslassen ging verloren (z. B. Fenster wechselte)
 cv.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch' && !P.action) { P.cursor = null; requestPlanDraw(); } });
 cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('wheel', e => { e.preventDefault(); const [sx, sy] = evPos(e); zoomAt(sx, sy, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
