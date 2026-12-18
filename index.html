@@ -3085,10 +3085,14 @@ const P = { layer: 'house', gsel: null, bsel: null, balsel: null, lsel: null, li
 const rooms = () => F().rooms;
 const W2S = (x, y) => [P.ox + x * P.scale, P.oy + y * P.scale];
 const S2W = (sx, sy) => [(sx - P.ox) / P.scale, (sy - P.oy) / P.scale];
-function evPos(e) { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+// Mausposition in Plan-Pixeln. Läuft gerade eine Einblend-Animation (transform: scale), ist das Rechteck auf dem Bildschirm
+// größer als die Zeichenfläche – deshalb auf die echte Layout-Größe (clientWidth) zurückrechnen
+function evPos(e) { const r = cv.getBoundingClientRect(), kx = r.width ? cv.clientWidth / r.width : 1, ky = r.height ? cv.clientHeight / r.height : 1; return [(e.clientX - r.left) * kx, (e.clientY - r.top) * ky]; }
 
 function resizePlan() {
-  const r = cv.getBoundingClientRect(); if (!r.width || !r.height) return;
+  // Layout-Größe statt Bildschirm-Rechteck: beim Start blendet die Oberfläche vergrößert ein (scale 1.08) – mit dem Rechteck
+  // wäre die Zeichenfläche dauerhaft 8 % zu groß, der Plan erschiene versetzt zur Maus und Ecken ließen sich nicht greifen
+  const r = { width: cv.clientWidth, height: cv.clientHeight }; if (!r.width || !r.height) return;
   const dpr = window.devicePixelRatio || 1;
   cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
