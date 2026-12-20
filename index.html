@@ -2592,7 +2592,7 @@ function furnMat(key, color) {
     case 'main3': return plainMat(shadeHex(color, -0.18), { roughness: 0.75 });
     case 'leg': return plainMat('#3b2f27', { roughness: 0.55 });
     case 'wood': return plainMat('#b08458', { roughness: 0.6 });
-    case 'chrome': return plainMat('#dfe3e8', { roughness: 0.12, metalness: 1 });
+    case 'chrome': return plainMat('#dfe3e8', { roughness: 0.22, metalness: 1 });
     case 'steel': return plainMat('#8c9298', { roughness: 0.35, metalness: 0.8 });
     case 'dark2': return plainMat('#4a4d53', { roughness: 0.5 });
     case 'burner': return plainMat('#6a6d73', { roughness: 0.4, metalness: 0.4 });
@@ -4654,7 +4654,7 @@ function init3D() {
     stops.forEach(([t, c]) => gr.addColorStop(t, c)); sg.fillStyle = gr; sg.fillRect(0, 0, 2, 256);
     const t = new THREE.CanvasTexture(sky); t.colorSpace = THREE.SRGBColorSpace; return t;
   };
-  T3.skyDay = skyTex([[0, '#0d1220'], [0.55, '#1f2a3a'], [1, '#3a4656']]);
+  T3.skyDay = skyTex([[0, '#3f6797'], [0.5, '#86a7c8'], [0.85, '#cdd6dc'], [1, '#e4ddd0']]); // Nachmittag: tiefes Blau oben, warmer Dunst am Horizont
   T3.skyNight = skyTex([[0, '#010207'], [0.6, '#060b18'], [1, '#121a2c']]);
   T3.skyNightCity = skyTex([[0, '#03040a'], [0.55, '#10142a'], [1, '#3a2e3a']]); // Lichtglocke über der Stadt
   scene.background = T3.skyDay;
@@ -4692,7 +4692,7 @@ function init3D() {
   STAIR_MATS = { white: new THREE.MeshStandardMaterial({ color: '#f2f1ee', roughness: 0.7 }), rail: new THREE.MeshStandardMaterial({ color: '#3a3d42', roughness: 0.4, metalness: 0.6 }) };
   FRAME_MAT = new THREE.MeshStandardMaterial({ color: '#f4f4f2', roughness: 0.6 });
   LEAF_MAT = new THREE.MeshStandardMaterial({ color: '#a8774a', roughness: 0.7 });
-  HANDLE_MAT = new THREE.MeshStandardMaterial({ color: '#9aa0a6', roughness: 0.3, metalness: 0.7 });
+  HANDLE_MAT = new THREE.MeshStandardMaterial({ color: '#9aa0a6', roughness: 0.45, metalness: 0.7 }); // nicht zu glatt: winzige Glanzpunkte flimmern beim Drehen
   LEAF_PANEL_MAT = new THREE.MeshStandardMaterial({ color: '#99693f', roughness: 0.75 });
   SILL_OUT_MAT = new THREE.MeshStandardMaterial({ color: '#9ea3a8', roughness: 0.4, metalness: 0.5 });
   SILL_IN_MAT = new THREE.MeshStandardMaterial({ color: '#efede8', roughness: 0.35 });
@@ -6575,7 +6575,7 @@ function updateEnvMap() {
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   sc.add(new THREE.Mesh(new THREE.SphereGeometry(10, 48, 24), new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide })));
   const glow = (col, x0, y0, z0, r) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 8), new THREE.MeshBasicMaterial({ color: col })); m.position.set(x0, y0, z0); sc.add(m); };
-  if (!n) glow(new THREE.Color(14, 12.5, 10), 5.2, 6.5, 3.8, 0.55); // Sonne (passend zur Sonnenrichtung)
+  if (!n) glow(new THREE.Color(5, 4.3, 3.4), -7.2, 5.4, 4.2, 0.8); // Sonne (passend zur Sonnenrichtung)
   else { const R = mulberry32(9); for (let i = 0; i < (city ? 26 : 6); i++) { const a = R() * 6.28; glow(new THREE.Color(2.2, 1.5, 0.8).multiplyScalar(city ? 1 : 0.5), Math.cos(a) * 9, 0.2 + R() * 1.6, Math.sin(a) * 9, 0.25 + R() * 0.3); } }
   const rt = T3.pmrem.fromScene(sc, 0.02);
   T3.envRT?.dispose(); T3.envRT = rt; T3.scene.environment = rt.texture;
@@ -6584,10 +6584,10 @@ function updateEnvMap() {
 function applyTimeOfDay() {
   const n = state.world.night, city = state.world.env === 'city', L = T3.lights;
   T3.scene.background = n ? (city ? T3.skyNightCity : T3.skyNight) : T3.skyDay;
-  T3.scene.fog.color.set(n ? (city ? '#151826' : '#0a1020') : '#2c3746');
-  L.hemi.color.set(n ? '#7f92c2' : '#d6e0ee'); L.hemi.groundColor.set(n ? '#1f261f' : '#3a4636'); L.hemi.intensity = n ? 0.85 : 0.75; // nachts heller Mond, damit man alles erkennt
+  T3.scene.fog.color.set(n ? (city ? '#151826' : '#0a1020') : '#c9d2d9');
+  L.hemi.color.set(n ? '#7f92c2' : '#c4d6ee'); L.hemi.groundColor.set(n ? '#1f261f' : '#4d5640'); L.hemi.intensity = n ? 0.85 : 0.6; // nachts heller Mond, damit man alles erkennt
   updateEnvMap();
-  T3.sun.color.set(n ? '#b8c6ff' : '#fff1dc'); T3.sun.intensity = n ? 0.85 : 2.5;
+  T3.sun.color.set(n ? '#b8c6ff' : '#ffe2bd'); T3.sun.intensity = n ? 0.85 : 3.1; // warme Nachmittagssonne
   L.fill.intensity = n ? 0.9 : 0; L.fill.visible = n;
   T3.stars.visible = n; T3.stars.material.opacity = city ? 0.35 : 0.85;
   GLASS_MAT.emissive.set(n ? '#ffcf87' : '#000000'); GLASS_MAT.emissiveIntensity = n ? 0.7 : 0;
@@ -6683,8 +6683,8 @@ function introFly(pos, target) {
 }
 function updateSun() {
   const { cx, cz, size } = allBBox(), s = T3.sun, top = floorBase(state.floors.length);
-  s.position.set(cx + size * 0.6, top + size * 1.2 + 6, cz + size * 0.45); s.target.position.set(cx, 0, cz);
-  const e = size * 0.85 + 3 + top * 0.3, c = s.shadow.camera;
+  s.position.set(cx - size * 0.95, top + size * 0.85 + 6, cz + size * 0.55); s.target.position.set(cx, 0, cz);
+  const e = size * 1.05 + 4 + top * 0.6, c = s.shadow.camera; // flachere Sonne = längere Schatten: Ausschnitt etwas größer
   c.left = -e; c.right = e; c.top = e; c.bottom = -e; c.near = 0.5; c.far = size * 4 + top * 2 + 40; c.updateProjectionMatrix();
 }
 
