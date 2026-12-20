@@ -837,6 +837,8 @@ var I18N = { de: {}, en: {
 'Bäume in den Gärten': 'Trees in the gardens',
 'Das bisher erzeugte Dorf wird ersetzt. Selbst gesetzte Häuser bleiben.': 'The village generated before is replaced. Houses you placed yourself stay.',
 'Dorf entfernen': 'Remove village',
+'{a} Häuser · {b} Bäume': '{a} houses · {b} trees',
+'Gebäude {a}': 'Building {a}',
 'Neu erzeugen': 'Generate again',
 'Erzeugen': 'Generate',
 '{a} Häuser erzeugt. Lage: „Freie Fläche“.': '{a} houses generated. Setting: “Open land”.',
@@ -1291,6 +1293,10 @@ body.fl-dragging,body.fl-dragging *{cursor:grabbing !important;user-select:none;
 .toolgrid.five{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
 .toolgrid.four{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
 .toolgrid.four .tool{padding:8px 2px 7px;font-size:11px;gap:3px}
+.item.genrow{cursor:pointer;font-weight:600}
+.item.genrow .chev{display:inline-block;width:14px;transition:transform .2s;color:var(--muted)}
+.item.genrow.open .chev{transform:rotate(90deg)}
+.item.sub{padding-left:26px}
 #guide.bye{opacity:0;transform:translateY(-6px);transition:opacity .35s ease,transform .35s ease}
 .toolgrid.five .tool{padding:8px 2px 7px;font-size:10.5px;gap:3px}
 .toolgrid.five .tool svg{width:19px;height:19px}
@@ -3109,13 +3115,19 @@ function fitPlan() {
   const all = state.floors.flatMap(f => f.rooms);
   if (all.length) { x0 = y0 = Infinity; x1 = y1 = -Infinity; for (const r of all) for (const p of r.points) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); } }
   if (P.layer === 'site') { const b = polyBBox(plotPoly()); x0 = Math.min(x0, b.x0); y0 = Math.min(y0, b.z0); x1 = Math.max(x1, b.x1); y1 = Math.max(y1, b.z1);
-    for (const g of state.garden) if (g.type === 'nb') for (const q of rectCorners(g)) { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); } }
+    for (const g of state.garden) if (g.type === 'nb' && !g.gen) for (const q of rectCorners(g)) { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); } }
   const padTop = isMobile() ? 50 : 40, padBottom = isMobile() ? 100 : 40, pad = isMobile() ? 30 : 60;
   P.scale = clamp(Math.min((w - 2 * pad) / Math.max(1, x1 - x0), (h - padTop - padBottom) / Math.max(1, y1 - y0)), P.layer === 'site' ? 1 : 8, 200);
   P.ox = w / 2 - (x0 + x1) / 2 * P.scale;
   P.oy = padTop + (h - padTop - padBottom) / 2 - (y0 + y1) / 2 * P.scale;
   P.fitted = true;
   drawPlan();
+}
+function focusPlanOn(x0, y0, x1, y1, pad = 6) {
+  const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return;
+  x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
+  P.scale = clamp(Math.min(w / Math.max(1, x1 - x0), h / Math.max(1, y1 - y0)), P.layer === 'site' ? 1 : 8, 200);
+  P.ox = w / 2 - (x0 + x1) / 2 * P.scale; P.oy = h / 2 - (y0 + y1) / 2 * P.scale; requestPlanDraw();
 }
 function zoomAt(sx, sy, f) {
   const [wx, wy] = S2W(sx, sy); P.scale = clamp(P.scale * f, P.layer === 'site' ? 1 : 8, 300);
@@ -3833,13 +3845,31 @@ function renderSitePanels() {
   const list = $('#room-list'), ed = $('#room-editor'), plot = plotPoly(), pb = polyBBox(plot), area = Math.abs(polyArea(plot));
   $('#rooms-title').innerHTML = 'Garten <span class="thin">Elemente</span>';
   list.innerHTML = '';
-  state.garden.forEach(g => {
-    const d = GARDEN_TYPES[g.type], it = document.createElement('div'); it.className = 'item' + (g.id === P.gsel ? ' active' : '');
+  // Oben das eigene Haus (anklicken = auswählen und hinzoomen), dann eigene Elemente; ein erzeugtes Dorf als eine eingeklappte Zeile
+  const blds = buildings();
+  blds.forEach((b, i) => {
+    const it = document.createElement('div'); it.className = 'item' + (P.bsel && b.ids.has(P.bsel) ? ' active' : '');
+    it.innerHTML = `<span class="name"><b>${blds.length > 1 ? tr('Gebäude {a}', { a: i + 1 }) : tr('Haus')}</b></span><span class="meta">${fmtM(b.bb.w)} × ${fmtM(b.bb.d)}</span>`;
+    it.addEventListener('click', () => { P.bsel = b.nodes[0].r.id; P.gsel = null; focusPlanOn(b.bb.x0, b.bb.z0, b.bb.x1, b.bb.z1); renderPlanPanels(); });
+    list.append(it);
+  });
+  const row = g => {
+    const d = GARDEN_TYPES[g.type], it = document.createElement('div'); it.className = 'item' + (g.id === P.gsel ? ' active' : '') + (g.gen ? ' sub' : '');
     const meta = d.kind === 'line' ? fmtM(polyLen(g.pts)) : d.kind === 'rect' ? `${fmtM(g.w)} × ${fmtM(g.d)}` : d.mats[g.mat];
     it.innerHTML = `<span class="name">${esc((g.type === 'shed' || g.type === 'nb') && g.name ? g.name : d.name)} <span class="thin">${esc(d.mats[g.mat])}</span></span><span class="meta">${meta}</span>`;
-    it.addEventListener('click', () => { P.gsel = g.id; renderPlanPanels(); requestPlanDraw(); }); list.append(it);
-  });
-  if (!state.garden.length) list.innerHTML = '<p class="hint">Noch nichts angelegt. Zeichne links Wege, Beete, eine Terrasse oder ein Gartenhaus, oder setze Bäume.</p>';
+    it.addEventListener('click', () => { P.gsel = g.id; P.bsel = null; renderPlanPanels(); requestPlanDraw(); }); list.append(it);
+  };
+  state.garden.filter(g => !g.gen).forEach(row);
+  const gen = state.garden.filter(g => g.gen);
+  if (gen.length) {
+    const nH = gen.filter(g => g.type === 'nb').length, nT = gen.length - nH;
+    const it = document.createElement('div'); it.className = 'item genrow' + (P.genOpen ? ' open' : ''); it.setAttribute('role', 'button'); it.setAttribute('aria-expanded', !!P.genOpen);
+    it.innerHTML = `<span class="name"><span class="chev">›</span>${tr('Dorf')}</span><span class="meta">${tr('{a} Häuser · {b} Bäume', { a: nH, b: nT })}</span>`;
+    it.addEventListener('click', () => { P.genOpen = !P.genOpen; renderPlanPanels(); }); list.append(it);
+    if (P.genOpen) gen.forEach(row);
+    else { const s2 = gen.find(g => g.id === P.gsel); if (s2) row(s2); } // ausgewähltes Dorfhaus trotzdem zeigen
+  }
+  if (!state.garden.length && !blds.length) list.innerHTML = '<p class="hint">Noch nichts angelegt. Zeichne links Wege, Beete, eine Terrasse oder ein Gartenhaus, oder setze Bäume.</p>';
   const houseOut = groundFloor().rooms.some(r => r.points.some(q => !pointInPoly(q, plot) && !onBoundary(q, plot)));
   $('#total-area').innerHTML = `Grundstück ${fmtA(area)} · ${fmtM(pb.w)} × ${fmtM(pb.d)}` + (houseOut ? '<br><b style="color:var(--danger)">Das Haus ragt über die Grundstücksgrenze.</b>' : '');
   const g = P.gsel ? gardenById(P.gsel) : null, bld = !g && P.bsel ? buildingOf(P.bsel) : null;
