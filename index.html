@@ -4884,8 +4884,8 @@ function buildApartmentHouse() {
       const sill = s === 0 ? 0.6 : 0.9, wh = Math.min(1.45, H - sill - 0.35);
       for (let k = 0; k < n; k++) {
         const lx = -w.len / 2 + (k + 0.5) * sp;
-        seg(w, y0 + sill - 0.06, wh + 0.12, 0.03, T / 2 + 0.012, ww + 0.12, frameM, lx);
-        seg(w, y0 + sill, wh, 0.02, T / 2 + 0.03, ww, night && R() < 0.45 ? litM : glassM, lx);
+        seg(w, y0 + sill - 0.06, wh + 0.12, 0.03, T / 2 + 0.035, ww + 0.12, frameM, lx); // Abstand zur Fassade: sonst Z-Flimmern aus der Ferne
+        seg(w, y0 + sill, wh, 0.02, T / 2 + 0.07, ww, night && R() < 0.45 ? litM : glassM, lx);
       }
     }
     // Decke über dem Stockwerk (nicht direkt unter der Wohnung – dort liegt ihr eigener Boden)
@@ -5939,10 +5939,10 @@ function buildNeighbors(env) {
       for (let f = 0; f < el.n; f++) for (let k = 0; k < n; k++) {
         const t = -len / 2 + (k + 0.5) * sp, front = ang === 0 && f === 0 && k === Math.floor((n - 1) / 2);
         const wy = f * el.sh + (front ? 1.1 : f === 0 ? 0.6 + 0.75 : 0.9 + 0.7), wh = front ? 2.2 : 1.4, ww = front ? 1.1 : 1.2;
-        const cx = sx + ux * t + nx * 0.02, cz = sz + uz * t + nz * 0.02;
+        const cx = sx + ux * t + nx * 0.05, cz = sz + uz * t + nz * 0.05; // genug Abstand zur Wand, sonst flimmert es aus der Ferne
         // flache Flächen statt Quader: zwei Dreiecke je Fläche, bei einem ganzen Dorf zählt das
         const fr = new THREE.PlaneGeometry(ww + 0.12, wh + 0.12); fr.rotateY(ang); fr.translate(cx, wy, cz); put(frameM, fr);
-        const gl = new THREE.PlaneGeometry(ww, wh); gl.rotateY(ang); gl.translate(cx + nx * 0.012, wy, cz + nz * 0.012); put(front ? doorM : night && R() < 0.4 ? litM : glassM, gl);
+        const gl = new THREE.PlaneGeometry(ww, wh); gl.rotateY(ang); gl.translate(cx + nx * 0.03, wy, cz + nz * 0.03); put(front ? doorM : night && R() < 0.4 ? litM : glassM, gl);
       }
     }
   }
