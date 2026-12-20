@@ -583,6 +583,20 @@ var I18N = { de: {}, en: {
 '{a} (Dachgeschoss) – ziehen, um die Reihenfolge zu ändern': '{a:t} (attic storey) – drag to change the order',
 '{a} (Keller, unter der Erde) – ziehen, um die Reihenfolge zu ändern': '{a:t} (basement, below ground) – drag to change the order',
 '+ Ebene': '+ Level',
+'+ Dach': '+ Roof',
+'+ Obergeschoss': '+ Upper floor',
+'+ Keller': '+ Basement',
+'⌂ Dach': '⌂ Roof',
+'Dach aufsetzen': 'Add roof',
+'Stockwerke': 'Storeys',
+'Dach mit einem Klick aufsetzen (Satteldach, änderbar)': 'Add a roof with one click (gable roof, changeable)',
+'Neues Stockwerk oben drauf': 'New storey on top',
+'Keller unter das Haus': 'Basement below the house',
+'Dach einstellen: Form, Neigung, Farbe': 'Roof settings: shape, pitch, colour',
+'„{a}“ als Dachgeschoss ausbauen': 'Convert “{a}” into an attic storey',
+'Satteldach aufgesetzt – Form, Neigung und Farbe stellst du in 3D unter „Haus“ ein.': 'Gable roof added – set shape, pitch and colour in 3D under “House”.',
+'Satteldach aufgesetzt – Form, Neigung und Farbe stellst du hier ein.': 'Gable roof added – set shape, pitch and colour here.',
+'Die oberste Ebene hat noch keine Räume – zeichne zuerst einen Raum.': 'The top level has no rooms yet – draw a room first.',
 'Grundstück & Garten gestalten': 'Design plot & garden',
 '„{a}“ angelegt – Grundriss von „{b}“ übernommen. Für den Weg nach oben eine Treppe aus dem Möbel-Katalog setzen.': '“{a:t}” created – floor plan copied from “{b:t}”. Add a staircase from the furniture catalog to get upstairs.',
 '„{a}“ angelegt – zeichne die Räume. Für den Weg nach oben eine Treppe aus dem Möbel-Katalog setzen.': '“{a:t}” created – draw the rooms. Add a staircase from the furniture catalog to get upstairs.',
@@ -692,7 +706,7 @@ var I18N = { de: {}, en: {
 'Raumhöhe im Dachgeschoss (Decke)': 'Attic storey ceiling height',
 'First drehen': 'Rotate ridge',
 'Hohe Seite wechseln': 'Switch high side',
-'Noch kein Dach. Wähle, ob die oberste Ebene ein bewohntes Dachgeschoss wird – oder ob nur ein Dachspeicher (Spitzboden) obendrauf kommt.': 'No roof yet. Choose whether the top level becomes a habitable attic storey – or just gets a loft (attic space) on top.',
+'Noch kein Dach. „Dach aufsetzen“ setzt ein Satteldach obendrauf – Form, Neigung und Farbe änderst du danach hier. Soll unter dem Dach gewohnt werden, baue die oberste Ebene als Dachgeschoss aus.': 'No roof yet. “Add roof” puts a gable roof on top – change shape, pitch and colour here afterwards. To live under the roof, convert the top level into an attic storey.',
 '„{a}“ wird Dachgeschoss': '“{a:t}” becomes attic storey',
 'Dachspeicher obendrauf': 'Loft on top',
 'Die oberste Ebene hat noch keine Räume.': 'The top level has no rooms yet.',
@@ -1277,6 +1291,7 @@ canvas#plan{position:absolute;inset:0;width:100%;height:100%;display:block;touch
 .floorbar button:hover{background:rgba(0,0,0,.05)}
 .floorbar button.active{background:var(--accent);color:var(--on-accent)}
 .floorbar button.add{color:var(--accent);text-align:center;font-weight:600}
+.floorbar button.roofb{color:var(--accent);font-weight:600}
 .floorbar button.fl[data-move]{touch-action:none}
 .floorbar button.fl.dragging{background:var(--fill,rgba(0,0,0,.06));color:var(--text);box-shadow:0 4px 12px rgba(0,0,0,.18);position:relative;z-index:2}
 body.fl-dragging,body.fl-dragging *{cursor:grabbing !important;user-select:none;-webkit-user-select:none}
@@ -1663,7 +1678,7 @@ html.theme-switch *{transition:none!important}
         <h3>Ebenen</h3>
         <div class="list" id="floor-list"></div>
         <p class="hint" id="floor-list-hint" style="margin-top:4px">Reihenfolge ändern: Ebene ziehen – hier oder in der Ebenen-Leiste am Grundriss.</p>
-        <div class="btnrow"><button class="btn small" id="floor-add" title="Neue Ebene oben drauf oder als Keller darunter">+ Neue Ebene …</button></div>
+        <div class="btnrow"><button class="btn small" id="floor-add" title="Neues Stockwerk oben drauf">+ Obergeschoss</button><button class="btn small" id="floor-add-cel" title="Keller unter das Haus">+ Keller</button><button class="btn small" id="floor-add-roof" title="Dach mit einem Klick aufsetzen (Satteldach, änderbar)">+ Dach</button></div>
         <h3 style="margin-top:18px">Ausgewählte Ebene <span class="thin" id="floor-cur"></span></h3>
         <div class="field"><label for="floor-name">Name</label><input type="text" id="floor-name"></div>
         <div class="field"><label for="floor-kind">Art</label><select id="floor-kind"><option value="normal">Normales Stockwerk</option><option value="roof">Dachgeschoss (Dach obendrauf)</option><option value="cellar">Keller (unter der Erde)</option></select><p class="hint" id="floor-kind-hint" style="margin-top:2px"></p></div>
@@ -4437,6 +4452,9 @@ function renderFloorUI() {
       wb.addEventListener('click', () => setWhole(!T3.whole));
       bar.append(wb);
     }
+    const mk = (cls, txt, title, fn) => { const b = document.createElement('button'); b.className = cls; b.textContent = txt; b.title = title; b.addEventListener('click', fn); bar.append(b); return b; };
+    if (!aptOn()) { if (hasRoof()) mk('roofb', '⌂ Dach', 'Dach einstellen: Form, Neigung, Farbe', openRoofSettings); else mk('add', '+ Dach', 'Dach mit einem Klick aufsetzen (Satteldach, änderbar)', quickRoof); }
+    mk('add', '+ Obergeschoss', 'Neues Stockwerk oben drauf', () => chooseNewFloor('top'));
     [...state.floors].reverse().forEach(fl => {
       const b = document.createElement('button'); b.textContent = (fl.roof ? '⌂ ' : fl.cellar ? '▾ ' : '') + fl.name;
       const movable = many && (fl.cellar ? nC > 1 : nU > 1);
@@ -4449,13 +4467,26 @@ function renderFloorUI() {
       bar.append(b);
     });
     bindFloorDrag(bar, '.fl', '.fl[data-move]');
-    const add = document.createElement('button'); add.className = 'add'; add.textContent = '+ Ebene'; add.title = 'Neue Ebene oben drauf oder als Keller darunter';
-    add.addEventListener('click', () => chooseNewFloor());
-    bar.append(add);
+    mk('add', '+ Keller', 'Keller unter das Haus', () => chooseNewFloor('cellar'));
     if (!in3d) { const sb = document.createElement('button'); sb.className = 'site' + (P.layer === 'site' ? ' active' : ''); sb.textContent = 'Grundstück'; sb.title = 'Grundstück & Garten gestalten'; sb.addEventListener('click', () => setLayer('site')); bar.append(sb); }
   }
   if (P.layer !== 'site') $('#rooms-title').innerHTML = `Räume <span class="thin">${esc(f.name)}</span>`;
   $('#rooms3d-title').innerHTML = `Räume <span class="thin">${esc(f.name)}</span>`;
+}
+const hasRoof = () => !!roofFloor() || atticOn();
+// Dach mit einem Klick: Satteldach als Dachspeicher auf die oberste Ebene (Form, Neigung, Deckung danach unter „Haus“)
+function quickRoof() {
+  const R = state.world.roof, top = state.floors[state.floors.length - 1];
+  if (!top || top.cellar || !top.rooms.length) { toast('Die oberste Ebene hat noch keine Räume – zeichne zuerst einen Raum.', 'error'); return; }
+  checkpoint(); R.attic = true; if (R.type === 'flach') R.type = 'sattel';
+  if (R.spec.tex === 'kies' || R.spec.tex === 'gruen') R.spec = { tex: 'ziegel', color: ROOF_TEX.ziegel.color };
+  scheduleSave(); renderFloorUI(); renderPlanPanels(); requestPlanDraw();
+  if (mode === '3d') { if (!T3.whole) setWhole(true); else { build3D(); renderHouse(); } showHouseBox(); toast('Satteldach aufgesetzt – Form, Neigung und Farbe stellst du hier ein.'); }
+  else toast('Satteldach aufgesetzt – Form, Neigung und Farbe stellst du in 3D unter „Haus“ ein.');
+}
+function openRoofSettings() {
+  if (mode !== '3d') setMode('3d');
+  if (mode === '3d') { if (!T3.whole) setWhole(true); showHouseBox(); requestAnimationFrame(() => $('#house-box [data-roofsec]')?.scrollIntoView({ block: 'start', behavior: 'smooth' })); }
 }
 function floorDefaultName(i) { i -= cellarFloors().length; return i === 0 ? tr('Erdgeschoss') : tr('{n}. Obergeschoss', { n: i }); }
 // Neuer Keller ganz unten: übernimmt den Grundriss der untersten Ebene (beim ersten Keller: Erdgeschoss)
@@ -7576,8 +7607,8 @@ function renderHouse() {
     ${!T3.whole && floorIdx() > 0 ? `<div class="field"><label>Ebenen darunter</label>${seg('ghost', [['on', 'Durchscheinend'], ['off', 'Normal']], T3.ghost === false ? 'off' : 'on')}</div>` : ''}
     <div class="field"><label>Tageszeit</label>${seg('time', [['day', 'Tag'], ['night', 'Nacht']], W.night ? 'night' : 'day')}</div></div>
     ${F().roof && R.type !== 'flach' ? '' : `<div class="field"><div class="valrow"><span class="lbl">Raumhöhe „${esc(F().name)}“</span><b data-out="fh">${fmtM(F().wallHeight)}</b></div><input type="range" data-range="fh" min="2" max="5" step="0.05" value="${F().wallHeight}"></div>`}
-    <div class="field"><label>Fassade (alle Außenwände)</label><div data-slot="facade"></div></div>
-    <div class="field"><label>Dach</label>
+    <div class="field"><label>Stockwerke</label><div class="btnrow"><button class="btn small" data-act="addup">+ Obergeschoss</button><button class="btn small" data-act="addcel">+ Keller</button></div></div>
+    <div class="field" data-roofsec><label>Dach</label>
       ${rf || attic ? `<p class="sub" style="margin:0 0 8px">${rf ? `Sitzt auf „${esc(rf.name)}“ (Dachgeschoss)` : `Dachspeicher über „${esc(topF.name)}“ (ungenutzter Spitzboden)`}</p>
         ${seg('roof', Object.entries(ROOF_TYPES).filter(([k]) => rf || k !== 'flach'), R.type)}
         ${R.type !== 'flach' ? `<div class="valrow" style="margin-top:10px"><span class="lbl">Neigung (wie spitz)</span><b data-out="pitch">${R.pitch}°</b></div><input type="range" data-range="pitch" min="5" max="65" step="1" value="${R.pitch}">
@@ -7587,9 +7618,10 @@ function renderHouse() {
         <p class="sub" data-out="roofinfo" style="margin:6px 0 0"></p>` : ''}
         <div data-slot="roof" style="margin-top:8px"></div>
         <div class="btnrow" style="margin-top:8px">${R.type === 'sattel' ? '<button class="btn small" data-act="turn">First drehen</button>' : R.type === 'pult' ? '<button class="btn small" data-act="turn">Hohe Seite wechseln</button>' : ''}<button class="btn small danger" data-act="noroof">Dach entfernen</button></div>`
-      : `<p class="hint" style="margin:0 0 8px">Noch kein Dach. Wähle, ob die oberste Ebene ein bewohntes Dachgeschoss wird – oder ob nur ein Dachspeicher (Spitzboden) obendrauf kommt.</p>
-        ${topF.rooms.length && !topF.cellar ? `<div class="btnrow"><button class="btn small primary" data-act="roof">„${esc(topF.name)}“ wird Dachgeschoss</button><button class="btn small" data-act="attic">Dachspeicher obendrauf</button></div>` : '<p class="hint" style="margin:0">Die oberste Ebene hat noch keine Räume.</p>'}`}
+      : `<p class="hint" style="margin:0 0 8px">Noch kein Dach. „Dach aufsetzen“ setzt ein Satteldach obendrauf – Form, Neigung und Farbe änderst du danach hier. Soll unter dem Dach gewohnt werden, baue die oberste Ebene als Dachgeschoss aus.</p>
+        ${topF.rooms.length && !topF.cellar ? `<div class="btnrow"><button class="btn small primary" data-act="attic">Dach aufsetzen</button><button class="btn small" data-act="roof">${tr('„{a}“ als Dachgeschoss ausbauen', { a: esc(topF.name) })}</button></div>` : '<p class="hint" style="margin:0">Die oberste Ebene hat noch keine Räume.</p>'}`}
     </div>
+    <div class="field"><label>Fassade (alle Außenwände)</label><div data-slot="facade"></div></div>
     <div class="field" style="margin-bottom:0"><button class="btn small" data-act="movehouse">Haus auf dem Grundstück verschieben</button></div>
     <div data-move="env"><h3>Umgebung <span class="thin">&amp; Garten</span></h3>
     <div class="field"><label>Lage</label>${seg('env', [['garden', 'Dorf'], ['city', 'Großstadt'], ['empty', 'Freie Fläche']], W.env)}</div>
@@ -7672,6 +7704,8 @@ function renderHouse() {
   if (st) bindRange(st, v => { W.building.storeys = clamp(Math.round(v), 1, 30); W.building.level = Math.min(W.building.level, W.building.storeys - 1); }, () => { box.querySelector('[data-out="storeys"]').textContent = W.building.storeys; });
   box.querySelector('#apt-level')?.addEventListener('change', e => change(() => { W.building.level = +e.target.value; T3.fitted = false; }));
   if (box.querySelector('[data-range="garden"]')) bindRange(box.querySelector('[data-range="garden"]'), v => { W.garden = clamp(v, 1, 30); }, () => { box.querySelector('[data-out="garden"]').textContent = fmtM(W.garden); });
+  box.querySelector('[data-act="addup"]')?.addEventListener('click', () => chooseNewFloor('top'));
+  box.querySelector('[data-act="addcel"]')?.addEventListener('click', () => chooseNewFloor('cellar'));
   box.querySelector('[data-act="turn"]')?.addEventListener('click', () => change(() => { R.turn = !R.turn; }));
   box.querySelector('[data-act="noroof"]')?.addEventListener('click', () => { change(() => { topF.roof = false; R.attic = false; }); if (T3.sel?.kind === 'roof') setSel(null); toast('Dach entfernt.'); });
   box.querySelector('[data-act="attic"]')?.addEventListener('click', () => {
@@ -8168,7 +8202,9 @@ function initUI() {
   $('#grid-size').addEventListener('change', e => { P.grid = parseFloat(e.target.value) || 0; });
   bindText($('#project-name'), v => { state.name = v; });
   bindText($('#floor-name'), v => { F().name = v; }, () => { renderFloorUI(); $('#floor-name').focus(); updateStatus(); });
-  $('#floor-add').addEventListener('click', () => chooseNewFloor());
+  $('#floor-add').addEventListener('click', () => chooseNewFloor('top'));
+  $('#floor-add-cel').addEventListener('click', () => chooseNewFloor('cellar'));
+  $('#floor-add-roof').addEventListener('click', () => hasRoof() ? openRoofSettings() : quickRoof());
   $('#floor-del').addEventListener('click', deleteFloor);
   $('#floor-kind').addEventListener('change', e => {
     const f = F(), v = e.target.value, i = state.floors.indexOf(f), top = i === state.floors.length - 1;
