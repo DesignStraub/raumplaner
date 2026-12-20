@@ -5921,7 +5921,7 @@ function buildNeighbors(env) {
     const put = (mat, g, uv = false) => { g.rotateY(-el.rot); g.translate(el.x, 0, el.y); if (uv) worldUV(g); solid.add(mat, g); };
     const box = (mat, sx, sy, sz, x, y, z, uv = false) => put(mat, new THREE.BoxGeometry(sx, sy, sz).translate(x, y, z), uv);
     // Wandkörper als Prisma (Querschnitt in z/y, entlang x): Giebel bzw. hohe Pultwand gehören zur Fassade
-    const prism = (mat, pts, len, uv) => { const sh = new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(z, y))); const g = new THREE.ExtrudeGeometry(sh, { depth: len, bevelEnabled: false }); g.rotateY(Math.PI / 2); g.translate(-len / 2, 0, 0); put(mat, g, uv); };
+    const prism = (mat, pts, len, uv) => { const sh = new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(-z, y))); /* -z: die Drehung um 90° spiegelt z, sonst steht die hohe Pultwand auf der falschen Seite */ const g = new THREE.ExtrudeGeometry(sh, { depth: len, bevelEnabled: false }); g.rotateY(Math.PI / 2); g.translate(-len / 2, 0, 0); put(mat, g, uv); };
     const slope = Math.tan((el.roof === 'pult' ? 12 : 38) * Math.PI / 180);
     if (el.roof === 'sattel') prism(wallM, [[-D / 2, 0], [D / 2, 0], [D / 2, H], [0, H + D / 2 * slope], [-D / 2, H]], W, true);
     else if (el.roof === 'pult') prism(wallM, [[-D / 2, 0], [D / 2, 0], [D / 2, H], [-D / 2, H + D * slope]], W, true);
