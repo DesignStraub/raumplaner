@@ -583,6 +583,7 @@ var I18N = { de: {}, en: {
 '{a} (Dachgeschoss) – ziehen, um die Reihenfolge zu ändern': '{a:t} (attic storey) – drag to change the order',
 '{a} (Keller, unter der Erde) – ziehen, um die Reihenfolge zu ändern': '{a:t} (basement, below ground) – drag to change the order',
 '+ Ebene': '+ Level',
+'Wohnung': 'Apartment',
 '+ Dach': '+ Roof',
 '+ Obergeschoss': '+ Upper floor',
 '+ Keller': '+ Basement',
@@ -593,7 +594,7 @@ var I18N = { de: {}, en: {
 'Neues Stockwerk oben drauf': 'New storey on top',
 'Keller unter das Haus': 'Basement below the house',
 'Dach einstellen: Form, Neigung, Farbe': 'Roof settings: shape, pitch, colour',
-'„{a}“ als Dachgeschoss ausbauen': 'Convert “{a}” into an attic storey',
+'Als Dachgeschoss ausbauen': 'Convert to attic storey',
 'Satteldach aufgesetzt – Form, Neigung und Farbe stellst du in 3D unter „Haus“ ein.': 'Gable roof added – set shape, pitch and colour in 3D under “House”.',
 'Satteldach aufgesetzt – Form, Neigung und Farbe stellst du hier ein.': 'Gable roof added – set shape, pitch and colour here.',
 'Die oberste Ebene hat noch keine Räume – zeichne zuerst einen Raum.': 'The top level has no rooms yet – draw a room first.',
@@ -824,8 +825,7 @@ var I18N = { de: {}, en: {
 'Zum Verschieben das Möbelstück in der Ansicht ziehen, an den Punkten an den Kanten zieht man es breiter, tiefer oder höher. Taste R dreht um 90°.': 'Drag the piece in the view to move it; drag the dots on its edges to make it wider, deeper or taller. The R key rotates it by 90°.',
 'Nur {a} cm möglich – „{b}“ ist im Weg.': 'Only {a} cm possible – “{b}” is in the way.',
 'Decke': 'Ceiling',
-'Im Projekt': 'In this project',
-'Eigene Farbe …': 'Custom colour …',
+'Farbe wählen': 'Choose colour',
 'Creme': 'Cream', 'Sand': 'Sand', 'Greige': 'Greige', 'Grau': 'Grey',
 'Eiche hell': 'Light oak', 'Nussbaum': 'Walnut', 'Salbei': 'Sage', 'Tannengrün': 'Fir green', 'Taubenblau': 'Dove blue', 'Nachtblau': 'Midnight blue', 'Terrakotta': 'Terracotta', 'Senf': 'Mustard', 'Beere': 'Berry',
 'Rahmenfarbe': 'Frame colour',
@@ -836,7 +836,6 @@ var I18N = { de: {}, en: {
 'Farbe Geländer': 'Railing colour',
 'Was planst du?': 'What are you planning?',
 'Eigenes Haus': 'A house',
-'Wohnung im Mehrfamilienhaus': 'A flat in a block',
 'Nachbarhaus': 'Neighbouring house',
 'Sichtweite': 'View distance',
 '{a} eingebaut – auf {b} verschmälert, damit es in die Lücke passt.': '{a} fitted – narrowed to {b} so it fits the gap.',
@@ -1088,6 +1087,7 @@ header{flex:none;height:52px;display:flex;align-items:center;gap:10px;padding:0 
 .tabs button.active{background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04);font-weight:600}
 .tabs button:disabled{opacity:.4;cursor:not-allowed}
 .spacer{flex:1}
+@media (min-width:1100px){.tabs{position:absolute;left:50%;transform:translateX(-50%)}}
 .btn{font:inherit;display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;background:var(--fill-2);color:var(--text);padding:7px 14px;border-radius:980px;cursor:pointer;white-space:nowrap;font-weight:500;transition:background .15s,opacity .15s}
 .btn:hover{background:#dedee3}
 .btn:active{opacity:.7}
@@ -1142,28 +1142,23 @@ section.group{background:var(--card);border-radius:var(--radius);padding:14px;ma
 .field{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
 .field>label,.lbl{font-size:12px;color:var(--muted)}
 .toolgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-.toolgrid.four{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.toolgrid.four .tool{padding:8px 2px 7px;font-size:10.5px}
 .tool{font:inherit;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border:0;border-radius:10px;background:var(--fill);cursor:pointer;font-size:12px;font-weight:500;color:var(--text);transition:background .15s,color .15s}
 .tool:hover{background:var(--fill-2)}
 .tool svg{width:20px;height:20px}
 .tool.active{background:var(--accent);color:var(--on-accent)}
 .texpick{display:flex;gap:8px;align-items:center}
 .texwrap .cpick{margin-top:8px}
-.cpick{display:flex;flex-direction:column;gap:7px;margin-top:2px}
-.cp-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.cpick .sw{width:22px;height:22px;flex:none;border-radius:50%;border:0;padding:0;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(0,0,0,.16);transition:transform .1s}
-.cpick .sw:hover{transform:scale(1.12)}
-.cpick .sw.on{outline:2px solid #0071e3;outline-offset:2px}
-.cpick .sw.def{position:relative}
-.cpick .sw.def::after{content:'';position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.35)}
-.cp-lbl{font-size:11px;color:var(--muted);margin-right:2px}
-.cp-own{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;cursor:pointer;color:var(--text)}
-.cp-own input{width:24px;height:24px;padding:0;border:0;background:none;cursor:pointer}
+.cpick{display:flex;align-items:center;gap:8px;margin-top:2px}
+.cp-own{display:flex;flex:1;min-width:0;align-items:center;gap:9px;font-size:13px;cursor:pointer;color:var(--text);background:var(--fill);border-radius:10px;padding:5px 10px 5px 6px;min-height:36px}
+.cp-own:focus-within{box-shadow:0 0 0 3px var(--focus)}
+.cp-own input{width:26px;height:26px;padding:0;border:0;background:none;cursor:pointer}
+.cp-own span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cpick code{font-size:11px;color:var(--muted)}
-[data-theme="dark"] .cpick .sw{box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
+.cp-reset{flex:none}.cp-reset[hidden]{display:none}
 .texpick select{flex:1}
 .texpick canvas{width:34px;height:34px;border-radius:8px;flex:none;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.15)}
 .hint{font-size:12px;color:var(--muted);margin:8px 0 0;line-height:1.45}
+.hint+.field,.hint+.grid2,.hint+.btnrow,.hint+.btn{margin-top:12px}
 .list{display:flex;flex-direction:column}
 .list .item{display:flex;align-items:center;gap:10px;padding:8px 8px;border-radius:8px;cursor:pointer}
 .list .item+.item{box-shadow:0 -.5px 0 var(--sep)}
@@ -1188,7 +1183,7 @@ section.group{background:var(--card);border-radius:var(--radius);padding:14px;ma
 .kv span{color:var(--muted)}
 .kv b{font-weight:500}
 .seg{display:flex;background:rgba(118,118,128,.12);border-radius:9px;padding:2px}
-.seg button{font:inherit;flex:1;border:0;background:transparent;padding:5px 6px;border-radius:7px;cursor:pointer;font-size:12.5px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.seg button{font:inherit;flex:1 1 auto;min-width:0;border:0;background:transparent;padding:5px 6px;border-radius:7px;cursor:pointer;font-size:12.5px;line-height:1.25;color:var(--text);font-weight:500}
 .seg button.active{background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04);font-weight:600}
 .favs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.fav{display:inline-flex}.fav .btn{border-radius:8px 0 0 8px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fav .fav-x{border-radius:0 8px 8px 0;margin-left:-1px;padding-left:8px;padding-right:8px}
 .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
@@ -1231,17 +1226,19 @@ canvas#plan{position:absolute;inset:0;width:100%;height:100%;display:block;touch
 #toast.show{opacity:1;transform:translateX(-50%)}
 #toast.error{background:rgba(255,59,48,.92)}
 .mobilebar{display:none}
-@media (min-width: 821px){.drawpop,.selchip{display:none !important}}
+@media (min-width: 1001px), (min-width: 821px) and (min-height: 501px){.drawpop,.selchip{display:none !important}}
 .backdrop{display:none}
 
 /* ---------- Handy / schmale Bildschirme ---------- */
-@media (max-width: 820px){
+@media (max-width: 820px), (max-width: 1000px) and (max-height: 500px){
   header{height:50px;gap:4px;padding:0 6px 0 10px}
   .brand span{display:none}
   #project-name{width:auto;flex:1;min-width:50px;max-width:170px;padding:7px 6px}
   .spacer{display:none}
   .tabs button{padding:5px 11px}
+  .tabs{margin-right:auto}
   @media (max-width: 480px){ #btn-settings,#btn-theme{display:none} }
+  @media (max-width: 360px){ #btn-full{display:none} header{gap:2px} #project-name{min-width:30px} }
   .fps{top:auto;bottom:calc(84px + env(safe-area-inset-bottom))}
   .tab-long{display:none}
   input[type=text],input[type=number],select{font-size:16px}
@@ -1290,8 +1287,10 @@ canvas#plan{position:absolute;inset:0;width:100%;height:100%;display:block;touch
 .floorbar button{font:inherit;font-size:12.5px;font-weight:500;border:0;background:none;padding:6px 10px;border-radius:8px;cursor:pointer;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)}
 .floorbar button:hover{background:rgba(0,0,0,.05)}
 .floorbar button.active{background:var(--accent);color:var(--on-accent)}
-.floorbar button.add{color:var(--accent);text-align:center;font-weight:600}
-.floorbar button.roofb{color:var(--accent);font-weight:600}
+.floorbar button.add{color:var(--muted);font-weight:500}
+.floorbar button.add:hover{color:var(--text)}
+.floorbar .fb-toggle{display:none}
+.floorbar button.roofb{color:var(--text)}
 .floorbar button.fl[data-move]{touch-action:none}
 .floorbar button.fl.dragging{background:var(--fill,rgba(0,0,0,.06));color:var(--text);box-shadow:0 4px 12px rgba(0,0,0,.18);position:relative;z-index:2}
 body.fl-dragging,body.fl-dragging *{cursor:grabbing !important;user-select:none;-webkit-user-select:none}
@@ -1305,6 +1304,7 @@ body.fl-dragging,body.fl-dragging *{cursor:grabbing !important;user-select:none;
 .warnbox .item{padding:5px 0 !important}
 .warnbox .item .name{white-space:normal}
 .btnrow{display:flex;gap:6px;flex-wrap:wrap}
+.btnrow .btn{max-width:100%}
 .toolgrid.five{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
 .toolgrid.four{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
 .toolgrid.four .tool{padding:8px 2px 7px;font-size:11px;gap:3px}
@@ -1333,8 +1333,15 @@ aside [data-tab].tab-off{display:none !important}
 aside .tab-in{animation:tabIn .22s ease}
 @keyframes tabIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 #view-3d .statusbar{max-width:calc(100% - 200px)}
-@media (max-width: 820px){
-  .floorbar{top:52px;right:8px;max-width:120px}
+@media (max-width: 820px), (max-width: 1000px) and (max-height: 500px){
+  .floorbar{top:46px;right:8px;max-width:min(210px,calc(100% - 16px));max-height:calc(100% - 130px);overflow-y:auto;z-index:7}
+  .floorbar .fb-title{display:none}
+  .floorbar .fb-toggle{display:flex;align-items:center;justify-content:space-between;gap:9px;font-weight:600;min-height:36px;flex:none}
+  .floorbar .fb-toggle span{overflow:hidden;text-overflow:ellipsis}
+  .floorbar .fb-toggle i{flex:none;width:7px;height:7px;margin-top:-4px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(45deg);opacity:.6}
+  .floorbar.open .fb-toggle i{transform:rotate(225deg);margin-top:4px}
+  .floorbar:not(.open)>button:not(.fb-toggle){display:none}
+  .floorbar.open>button{min-height:40px;padding:8px 12px;font-size:14px;flex:none}
   #view-3d .statusbar{max-width:none}
 }
 /* ---------- Typografie: Kontrast aus fetten und dünnen Schnitten ---------- */
@@ -1511,6 +1518,7 @@ html[data-theme="dark"]{color-scheme:dark;
 .rsz-h{position:absolute;left:0;top:0;z-index:6;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#fff;border:2.5px solid #0071e3;box-shadow:0 1px 6px rgba(0,0,0,.35);touch-action:none;transition:transform .12s}
 .rsz-h:hover,.rsz-h.on{transform:scale(1.3)}
 .rsz-h[data-k="h"]{border-radius:4px}
+@media (pointer:coarse){.btn.small{min-height:36px}.ctxbar button{width:40px;height:40px}.list .item{min-height:44px}.item .x{width:36px;height:36px}}
 @media (pointer:coarse){.rsz-h{width:22px;height:22px;margin:-11px 0 0 -11px}}
 .ctxbar b{padding:0 6px 0 9px;font-size:12.5px;font-weight:700;max-width:150px;overflow:hidden;text-overflow:ellipsis}
 .ctxbar button{border:0;background:none;color:var(--text);width:34px;height:34px;border-radius:10px;display:grid;place-items:center;cursor:pointer;flex:none}
@@ -1523,10 +1531,10 @@ html[data-theme="dark"]{color-scheme:dark;
 .keys{display:grid;grid-template-columns:minmax(0,120px) 1fr;gap:6px 12px;font-size:13px;align-items:center;margin:8px 0 14px}
 .keys kbd{font:600 11.5px/1 var(--font-ui);background:var(--fill-2);border-radius:6px;padding:4px 7px;box-shadow:inset 0 -1px 0 rgba(0,0,0,.15);white-space:nowrap;justify-self:start}
 .help-h{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:14px 0 0}
-@media (max-width: 820px){
+@media (max-width: 820px), (max-width: 1000px) and (max-height: 500px){
   .guide{top:46px;left:8px;width:min(268px,calc(100% - 140px))}
   .guide.min{max-width:calc(100% - 140px)}
-  .statusbar{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .statusbar{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:fit-content;max-width:calc(100% - 16px)!important;margin:0 auto}
   .guide .gh b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .guide:not(.min){width:calc(100% - 16px);z-index:8}
   body:has(#view-3d:not([hidden]) .ctxbar.dock:not([hidden])) #toast{bottom:calc(140px + env(safe-area-inset-bottom))}
@@ -1803,7 +1811,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtM = v => dec(v, 2) + ' m';
 const fmtA = v => dec(v, 1) + ' m²';
-const isMobile = () => window.matchMedia('(max-width: 820px)').matches;
+const isMobile = () => window.matchMedia('(max-width: 820px), (max-width: 1000px) and (max-height: 500px)').matches;
 // Sparmodus nur für Handys (Touch + kleiner Bildschirm): keine Nachbearbeitung, kleinere Schatten, weniger Geometrie,
 // gedrosselte Bildrate im Leerlauf. Tablets und Rechner bekommen volle Qualität. Kantenglättung bleibt überall an.
 // Grafikqualität: drei Stufen und „Auto“ (startet passend zum Gerät, senkt die Stufe, wenn es länger ruckelt)
@@ -3122,7 +3130,11 @@ function resizePlan() {
   const dpr = window.devicePixelRatio || 1;
   cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  if (!P.fitted) fitPlan(); else drawPlan();
+  // Fenster geändert: Bildmitte bleibt Bildmitte; bei stark anderer Breite (Handy gedreht) neu einpassen
+  const o = P.view; P.view = { w: r.width, h: r.height };
+  if (!P.fitted || (o && !P.action && Math.abs(r.width - o.w) > o.w * 0.3)) { fitPlan(); return; }
+  if (o && !P.action) { P.ox += (r.width - o.w) / 2; P.oy += (r.height - o.h) / 2; }
+  drawPlan();
 }
 function fitPlan() {
   const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return;
@@ -4358,34 +4370,22 @@ window.addEventListener('keyup', e => { if (e.key === ' ') { P.spaceDown = false
 
 /* ---------- Panels ---------- */
 /* ---------- Farben: ein Farbwähler für alles (Möbel, Wände, Böden, Dach, Türen, Fenster, Gartenhaus) ----------
-   Damit es stimmig bleibt: oben abgestimmte Hausfarben (Neutraltöne, Hölzer, gedeckte Akzente), darunter die Farben,
-   die im Projekt schon vorkommen (so passt Neues zum Bestehenden), dann eine ganz eigene Farbe. Der Punkt mit Kern = Standard. */
-const HOUSE_COLORS = [['#f4f2ee', 'Weiß'], ['#e8e0d2', 'Creme'], ['#d3c6b0', 'Sand'], ['#b7afa3', 'Greige'], ['#8e9196', 'Grau'], ['#4a4d52', 'Anthrazit'], ['#202124', 'Schwarz'],
-  ['#c9a273', 'Eiche hell'], ['#8a5d3b', 'Nussbaum'], ['#9aa68a', 'Salbei'], ['#5f7f6a', 'Tannengrün'], ['#7290a8', 'Taubenblau'], ['#2f4a63', 'Nachtblau'], ['#b8664b', 'Terrakotta'], ['#d8b15c', 'Senf'], ['#8c5a6e', 'Beere']];
-function projectColors(skip) {
-  const n = new Map(), no = new Set([...HOUSE_COLORS.map(c => c[0]), ...skip]);
-  for (const m of snapshot().matchAll(/"(#[0-9a-fA-F]{6})"/g)) { const c = m[1].toLowerCase(); if (!no.has(c)) n.set(c, (n.get(c) || 0) + 1); }
-  return [...n.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(e => e[0]);
-}
+   Bewusst schlicht: ein Feld öffnet den Farbwähler des Geräts, „Standard“ erscheint nur, wenn die Farbe abweicht. */
 function colorField(value, def, onChange) {
   const wrap = document.createElement('div'); wrap.className = 'cpick';
   const D = () => String(typeof def === 'function' ? def() : def).toLowerCase();
   let cur = (isHex(value) ? value : D()).toLowerCase();
-  const sw = (c, t, cls = '') => `<button type="button" class="sw ${cls}${c === cur ? ' on' : ''}" data-c="${c}" style="background:${c}" title="${esc(t)}" aria-label="${esc(t)}"></button>`;
-  const render = () => {
-    const d = D(), proj = projectColors([d, cur]);
-    wrap.innerHTML = `<div class="cp-row">${sw(d, tr('Standard'), 'def')}${HOUSE_COLORS.filter(c => c[0] !== d).map(([c, t]) => sw(c, tr(t))).join('')}</div>`
-      + (proj.length || !HOUSE_COLORS.some(c => c[0] === cur) && cur !== d ? `<div class="cp-row"><span class="cp-lbl">${tr('Im Projekt')}</span>${[...new Set([...(HOUSE_COLORS.some(c => c[0] === cur) || cur === d ? [] : [cur]), ...proj])].map(c => sw(c, c)).join('')}</div>` : '')
-      + `<div class="cp-row"><label class="cp-own"><input type="color" value="${cur}"><span>${tr('Eigene Farbe …')}</span></label><code>${cur}</code></div>`;
-    wrap.querySelectorAll('[data-c]').forEach(b => b.addEventListener('click', () => pick(b.dataset.c)));
-    const inp = wrap.querySelector('input');
-    inp.addEventListener('input', () => { wrap.querySelector('code').textContent = inp.value; });
-    inp.addEventListener('change', () => pick(inp.value));
-  };
-  const pick = c => { c = c.toLowerCase(); if (c === cur) return; cur = c; render(); onChange?.(c); };
-  wrap.setValue = v => { cur = (isHex(v) ? v : D()).toLowerCase(); render(); };
+  wrap.innerHTML = `<label class="cp-own"><input type="color"><span>${tr('Farbe wählen')}</span><code></code></label><button type="button" class="btn small cp-reset">${tr('Standard')}</button>`;
+  const inp = wrap.querySelector('input'), code = wrap.querySelector('code'), reset = wrap.querySelector('.cp-reset');
+  // nur Werte ändern, nie das Feld ersetzen: sonst schließt sich der offene Farbwähler
+  const show = () => { if (inp.value !== cur) inp.value = cur; code.textContent = cur; reset.hidden = cur === D(); };
+  const pick = c => { c = c.toLowerCase(); if (c === cur) return; cur = c; show(); onChange?.(c); };
+  inp.addEventListener('input', () => { code.textContent = inp.value; });
+  inp.addEventListener('change', () => pick(inp.value));
+  reset.addEventListener('click', () => pick(D()));
+  wrap.setValue = v => { cur = (isHex(v) ? v : D()).toLowerCase(); show(); };
   wrap.getValue = () => cur;
-  render(); return wrap;
+  show(); return wrap;
 }
 function texPicker(kind, spec, onChange) {
   const wrap = document.createElement('div'); wrap.className = 'texpick';
@@ -4417,6 +4417,11 @@ function renderDefaults() {
   const df = $('#def-floor'); df.innerHTML = '';
   df.append(texPicker('floor', state.defaults.floor, spec => { checkpoint(); state.defaults.floor = spec; scheduleSave(); }));
 }
+// Aufgeklappte Ebenen-Liste schließt sich nach der Wahl und beim Tippen daneben
+document.addEventListener('click', e => {
+  if (e.target.closest?.('.fb-toggle')) return;
+  document.querySelectorAll('.floorbar.open').forEach(b => { b.classList.remove('open'); b.querySelector('.fb-toggle')?.setAttribute('aria-expanded', 'false'); });
+});
 function renderFloorUI() {
   const f = F();
   // Liste im Panel
@@ -4445,8 +4450,11 @@ function renderFloorUI() {
     : 'Dachgeschoss geht nur ganz oben, Keller nur direkt über den anderen Kellern bzw. ganz unten – zieh die Ebene in der Liste dorthin.';
   // Schwebende Umschalter
   for (const id of ['#floorbar-plan', '#floorbar-3d']) {
-    const bar = $(id); bar.innerHTML = '<div class="fb-title">Ebenen</div>';
-    const in3d = id === '#floorbar-3d';
+    const bar = $(id), in3d = id === '#floorbar-3d';
+    // Kleine Bildschirme: eingeklappt, zeigt nur die aktuelle Ebene (sonst verdeckt die Liste den Plan)
+    const now = in3d && T3.whole ? tr('Ganzes Haus') : !in3d && P.layer === 'site' ? tr('Grundstück') : f.name;
+    bar.innerHTML = `<div class="fb-title">Ebenen</div><button class="fb-toggle" aria-expanded="${bar.classList.contains('open')}" aria-label="${esc(tr('Ebenen') + ': ' + now)}"><span>${esc(now)}</span><i aria-hidden="true"></i></button>`;
+    bar.querySelector('.fb-toggle').addEventListener('click', e => { e.currentTarget.setAttribute('aria-expanded', bar.classList.toggle('open')); });
     if (in3d) {
       const wb = document.createElement('button'); wb.className = 'whole' + (T3.whole ? ' active' : ''); wb.textContent = 'Ganzes Haus'; wb.title = 'Alle Ebenen mit Dach von außen ansehen';
       wb.addEventListener('click', () => setWhole(!T3.whole));
@@ -4817,14 +4825,14 @@ function setGfxMode(m) {
 function applyViewDist() {
   if (!T3.scene) return;
   const V = viewDist(), f = T3.scene.fog, env = T3.envFog || [f.near, f.far];
-  f.far = Math.min(env[1], V); f.near = Math.min(env[0], V * 0.55);
+  f.far = Math.min(env[1], V); f.near = Math.min(env[0], V * 0.55); T3.fogBase = [f.near, f.far, V]; T3.fogX = 0;
   T3.camera.far = V + 150; T3.camera.updateProjectionMatrix();
   T3.cullK = ''; T3.dirty = true;
 }
 // Pro Bild: Zellen mit Nachbarhäusern jenseits der Sichtweite ausblenden; Schatten werfen nur die nahen
 function cullCells() {
   const cells = [...(T3.nbCells || []), ...(T3.gardenCells || [])]; if (!cells.length) return;
-  const c = T3.camera.position, V = viewDist(), key = `${Math.round(c.x / 4)}|${Math.round(c.z / 4)}|${V}`;
+  const c = T3.camera.position, V = viewDist() + (T3.fogX || 0), key = `${Math.round(c.x / 4)}|${Math.round(c.z / 4)}|${V}`;
   if (key === T3.cullK) return; T3.cullK = key;
   const { cx, cz, size } = allBBox(), sh = size * 0.85 + 40;
   for (const g of cells) {
@@ -4839,7 +4847,9 @@ function resize3D() {
   const host = $('#three-host'), w = host.clientWidth, h = host.clientHeight; if (!w || !h) return;
   T3.renderer.setSize(w, h); T3.labels.setSize(w, h);
   T3.composer?.setPixelRatio(T3.renderer.getPixelRatio()); T3.composer?.setSize(w, h);
+  const turned = T3.viewW && (T3.viewW > T3.viewH) !== (w > h); T3.viewW = w; T3.viewH = h;
   T3.camera.aspect = w / h; T3.camera.updateProjectionMatrix(); T3.dirty = true;
+  if (turned && T3.fitted && mode === '3d' && !T3.walk.active && !T3.fly && !T3.drag) fitCamera(); // Gerät gedreht: Haus wieder ganz zeigen
 }
 function disposeTree(obj) { obj.traverse(o => { if (o.isMesh && o.geometry) o.geometry.dispose(); }); }
 function clearWorld() {
@@ -7599,7 +7609,7 @@ function renderHouse() {
   const seg = (k, opts, cur) => `<div class="seg" data-seg="${k}">${opts.map(([v, n]) => `<button data-v="${v}" class="${cur === v ? 'active' : ''}">${esc(n)}</button>`).join('')}</div>`;
   const B = W.building, ownN = state.floors.filter(f => !f.cellar).length;
   box.innerHTML = `<h3>Haus</h3>
-    <div class="field"><label>Was planst du?</label>${seg('bld', [['house', 'Eigenes Haus'], ['apt', 'Wohnung im Mehrfamilienhaus']], B.on ? 'apt' : 'house')}</div>
+    <div class="field"><label>Was planst du?</label>${seg('bld', [['house', 'Eigenes Haus'], ['apt', 'Wohnung']], B.on ? 'apt' : 'house')}</div>
     ${B.on ? `<div class="field"><div class="valrow"><span class="lbl">Stockwerke im Haus (über der Erde)</span><b data-out="storeys">${B.storeys}</b></div><input type="range" data-range="storeys" min="1" max="30" step="1" value="${B.storeys}"></div>
     <div class="field"><label for="apt-level">Deine Wohnung liegt im</label><select id="apt-level">${Array.from({ length: B.storeys + 1 }, (_, i) => i - 1).filter(l => l + ownN <= Math.max(B.storeys, 1) || l === B.level).map(l => `<option value="${l}" ${l === B.level ? 'selected' : ''}>${esc(storeyName(l))}</option>`).join('')}</select></div>
     <p class="hint" style="margin-top:-4px">Die anderen Stockwerke bekommen deinen Umriss und werden nur von außen gezeigt. „Ganzes Haus“ zeigt das ganze Gebäude.</p>` : ''}
@@ -7619,7 +7629,7 @@ function renderHouse() {
         <div data-slot="roof" style="margin-top:8px"></div>
         <div class="btnrow" style="margin-top:8px">${R.type === 'sattel' ? '<button class="btn small" data-act="turn">First drehen</button>' : R.type === 'pult' ? '<button class="btn small" data-act="turn">Hohe Seite wechseln</button>' : ''}<button class="btn small danger" data-act="noroof">Dach entfernen</button></div>`
       : `<p class="hint" style="margin:0 0 8px">Noch kein Dach. „Dach aufsetzen“ setzt ein Satteldach obendrauf – Form, Neigung und Farbe änderst du danach hier. Soll unter dem Dach gewohnt werden, baue die oberste Ebene als Dachgeschoss aus.</p>
-        ${topF.rooms.length && !topF.cellar ? `<div class="btnrow"><button class="btn small primary" data-act="attic">Dach aufsetzen</button><button class="btn small" data-act="roof">${tr('„{a}“ als Dachgeschoss ausbauen', { a: esc(topF.name) })}</button></div>` : '<p class="hint" style="margin:0">Die oberste Ebene hat noch keine Räume.</p>'}`}
+        ${topF.rooms.length && !topF.cellar ? `<div class="btnrow"><button class="btn small primary" data-act="attic">Dach aufsetzen</button><button class="btn small" data-act="roof">Als Dachgeschoss ausbauen</button></div>` : '<p class="hint" style="margin:0">Die oberste Ebene hat noch keine Räume.</p>'}`}
     </div>
     <div class="field"><label>Fassade (alle Außenwände)</label><div data-slot="facade"></div></div>
     <div class="field" style="margin-bottom:0"><button class="btn small" data-act="movehouse">Haus auf dem Grundstück verschieben</button></div>
@@ -8049,7 +8059,7 @@ const PLAN_TOOLS = {
 };
 function renderPlanTools() {
   const t2 = PLAN_TOOLS[P.layer];
-  $('#tools2d').className = 'toolgrid' + (t2.length > 6 ? ' four' : '');
+  $('#tools2d').className = 'toolgrid';
   $('#tools2d').innerHTML = t2.map(([k, n, key]) => `<button class="tool" data-tool2d="${k}" title="${n} (${key})">${ICONS[k]}${n}</button>`).join('');
   document.querySelectorAll('#tools2d [data-tool2d]').forEach(b => { b.classList.toggle('active', b.dataset.tool2d === P.tool); b.addEventListener('click', () => setPlanTool(b.dataset.tool2d)); });
   renderMobilePlanBar();
@@ -8321,7 +8331,7 @@ function initUI() {
   $('#walk-jump').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); T3.walk.jump = true; });
   $('#backdrop').addEventListener('click', closeSheets);
   document.querySelectorAll('[data-close-sheet]').forEach(b => b.addEventListener('click', closeSheets));
-  window.matchMedia('(max-width: 820px)').addEventListener('change', () => { closeSheets(); updateStatus(); if (mode === '3d') syncTools3d(); requestPlanDraw(); });
+  window.matchMedia('(max-width: 820px), (max-width: 1000px) and (max-height: 500px)').addEventListener('change', () => { closeSheets(); updateStatus(); if (mode === '3d') syncTools3d(); requestPlanDraw(); });
   window.addEventListener('keydown', e => {
     const tag = (e.target.tagName || '').toLowerCase();
     const typing = tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable;
@@ -8888,6 +8898,9 @@ const camKey = c => { const p = c.position, q = c.quaternion; return `${p.x.toFi
 // dass dicht aufeinanderliegende Flächen nicht flimmern – ohne den teuren logarithmischen Tiefenpuffer.
 function fitDepth() {
   const c = T3.camera, d = T3.walk.active ? 0 : c.position.distanceTo(T3.controls.target);
+  // Von weit oben (Einflug, herausgezoomt) rückt der Dunst mit nach hinten: das eigene Haus bleibt immer klar
+  const x = Math.round(Math.max(0, d - 30) / 4) * 4, B = T3.fogBase;
+  if (B && x !== T3.fogX) { T3.fogX = x; T3.scene.fog.near = B[0] + x; T3.scene.fog.far = B[1] + x; c.far = B[2] + 150 + x; c.updateProjectionMatrix(); }
   const near = clamp(d / 60, 0.05, 1.5);
   if (Math.abs(near - c.near) > c.near * 0.08) { c.near = near; c.updateProjectionMatrix(); }
 }
