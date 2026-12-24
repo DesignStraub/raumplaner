@@ -955,6 +955,37 @@ var I18N = { de: {}, en: {
 'Nachbarhaus': 'Neighbouring house',
 'Sichtweite': 'View distance',
 '{a} eingebaut – auf {b} verschmälert, damit es in die Lücke passt.': '{a} fitted – narrowed to {b} so it fits the gap.',
+'Haus aus Bildern…': 'House from pictures…',
+'Haus aus Bildern': 'House from pictures',
+'Grundriss, Skizze oder Raumfotos aus einer Anzeige. Die Bilder werden nur auf diesem Rechner gelesen.': 'Floor plan, sketch or room photos from a listing. The pictures are read only on this computer.',
+'Bilder auswählen': 'Choose pictures',
+'oder hierher ziehen oder einfügen (Strg/Cmd + V)': 'or drag them here or paste (Ctrl/Cmd + V)',
+'Wohnfläche in m² (falls im Plan keine Flächen stehen)': 'Living area in m² (if the plan shows no areas)',
+'Räume gleich einrichten': 'Furnish the rooms too',
+'Haus bauen': 'Build house',
+'wartet …': 'waiting …',
+'wird gelesen …': 'reading …',
+'Keine geschlossenen Räume erkannt. Hilfreich: gerade fotografieren, Wände kräftig nachziehen.': 'No closed rooms found. It helps to photograph straight on and draw the walls boldly.',
+'Kein Grundriss erkannt. Für Raumfotos muss Ollama laufen.': 'No floor plan found. Room photos need Ollama to be running.',
+'Kein Grundriss erkannt. Für Raumfotos fehlt in Ollama ein Bildmodell.': 'No floor plan found. Room photos need a vision model in Ollama.',
+'Außenansicht – daraus lassen sich keine Räume ablesen.': 'Exterior view – no rooms can be read from it.',
+'Weder Grundriss noch Raumfoto erkannt.': 'Neither a floor plan nor a room photo.',
+'Maßstab aus der Wohnfläche': 'Scale from the living area',
+'Maßstab geschätzt (übliche Türbreite)': 'Scale estimated (usual door width)',
+'Maßstab nur grob geschätzt': 'Scale is only a rough guess',
+'Maßstab aus den m²-Angaben': 'Scale from the m² labels',
+'ca. {a} × {b} m (geschätzt)': 'approx. {a} × {b} m (estimated)',
+'{a} Räume, {b} Türen, {c} Fenster': '{a} rooms, {b} doors, {c} windows',
+'Fläche weicht ab: {a}': 'Area differs: {a}',
+'offen verbundene Räume zusammengefasst': 'open-plan rooms combined',
+'Daraus ließ sich kein Haus bauen: {a}': 'Could not build a house from this: {a}',
+'Haus gebaut. {a} Raumfotos passten zu keinem Raum im Plan. Rückgängig ist möglich.': 'House built. {a} room photos matched no room in the plan. You can undo this.',
+'Haus gebaut. Bitte Maße prüfen – Rückgängig ist möglich.': 'House built. Please check the measurements – you can undo this.',
+'„{a}“ ist kein Bild.': '“{a}” is not a picture.',
+'Höchstens 20 Bilder auf einmal.': 'At most 20 pictures at a time.',
+'Das Bildmodell hat keine lesbare Antwort gegeben.': 'The vision model gave no readable answer.',
+'Bild nicht lesbar': 'Picture could not be read',
+'Der Import-Dienst antwortet nicht. Läuft er noch?': 'The import service is not responding. Is it still running?',
 'Dorf erzeugen …': 'Generate village …',
 'Dorf erzeugen': 'Generate village',
 'Legt Straßen, Nachbarhäuser und Bäume rund um dein Grundstück an. Jedes Haus kannst du danach im Grundstücks-Plan verschieben, ändern oder löschen.': 'Lays out roads, neighbouring houses and trees around your plot. You can then move, change or delete each house in the site plan.',
@@ -1638,6 +1669,15 @@ html[data-theme="dark"]{color-scheme:dark;
 .savedlg{border:0;border-radius:18px;padding:22px;max-width:420px;width:calc(100% - 32px);background:var(--panel, #fff);color:var(--text);box-shadow:0 30px 80px rgba(0,0,0,.35)}
 .savedlg::backdrop{background:rgba(0,0,0,.35)}
 .savedlg h3{margin:0 0 6px}
+#pic-dlg{max-width:560px}
+.picdrop{display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;padding:22px 14px;margin-top:12px;border:1.5px dashed var(--muted);border-radius:14px;background:var(--fill);color:var(--text);font:inherit;text-align:center;cursor:pointer}
+.picdrop:hover,.picdrop.over{background:var(--fill-2)}.picdrop span{font-size:12px;color:var(--muted)}
+.piclist{display:grid;gap:6px;margin-top:10px;max-height:min(46vh,420px);overflow:auto}
+.picrow{display:flex;align-items:center;gap:12px;padding:8px;border-radius:12px;background:var(--fill)}
+.picrow>img,.picrow>svg{width:84px;height:64px;flex:none;border-radius:8px;object-fit:cover;background:var(--fill-2)}
+.picrow .pt{flex:1;min-width:0;font-size:13px}.picrow .pt b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.picrow .pt span{display:block;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.picrow .x{width:32px;height:32px;flex:none;border:0;border-radius:8px;background:none;color:var(--muted);font-size:18px;cursor:pointer}.picrow .x:hover{background:var(--fill-2)}
+.picmap polygon{fill:var(--fill);stroke:var(--text)}.picmap line.t{stroke:#ff9f0a}.picmap line.f{stroke:#0a84ff}
 .savedlg .savebtns{display:grid;gap:8px;margin-top:14px}
 .savedlg .savebtns .btn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:12px 14px;height:auto;text-align:left}
 .savedlg .savebtns .btn span{font-size:12px;font-weight:400;opacity:.75}
@@ -1714,6 +1754,7 @@ html.theme-switch *{transition:none!important}
       <button id="m-blueprint" role="menuitem" tabindex="-1">Blaupause exportieren (Bild)…</button>
       <button id="m-shop" role="menuitem" tabindex="-1">Einkaufsliste…</button>
       <button id="m-import" role="menuitem" tabindex="-1">Projekt öffnen (Datei)…</button>
+      <button id="m-pics" role="menuitem" tabindex="-1" hidden>Haus aus Bildern…</button>
       <button id="m-settings" role="menuitem" tabindex="-1">Einstellungen…</button>
       <button id="m-lang" role="menuitem" tabindex="-1" translate="no"></button>
       <button id="m-guide" role="menuitem" tabindex="-1">Erste Schritte</button>
@@ -8847,6 +8888,7 @@ function initUI() {
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     toast('Projekt als Datei gespeichert.');
   });
+  $('#m-pics').addEventListener('click', () => { pop.hidden = true; openPicDialog(); }); probePicImport();
   $('#m-import').addEventListener('click', () => { pop.hidden = true; $('#file-import').click(); });
   $('#file-import').addEventListener('change', async e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
@@ -8978,6 +9020,160 @@ function openVillageDialog() {
   dlg.querySelector('[data-g="del"]')?.addEventListener('click', () => apply([]));
   dlg.querySelector('[data-g="close"]').addEventListener('click', () => dlg.close());
   if (!dlg.open) dlg.showModal();
+}
+/* ---------- Haus aus Bildern (lokaler Dienst, siehe import-api/) ---------- */
+const PIC = { on: false, status: null, list: [], area: '', run: 0 };
+// Nur auf dem eigenen Rechner nachsehen: Auf der öffentlichen Seite gibt es den Dienst nicht
+async function probePicImport() {
+  if (!['localhost', '127.0.0.1'].includes(location.hostname)) return;
+  try { const r = await fetch('/api/status'); if (!r.ok) return; const j = await r.json(); if (j.dienst === 'raumplaner-import') { PIC.on = true; PIC.status = j; $('#m-pics').hidden = false; } } catch { /* kein Import-Dienst */ }
+}
+const PIC_KIND = [ // Raumname → Art, Boden, Möbel-Suche; Reihenfolge zählt (Badezimmer vor Zimmer)
+  ['wc', /\bwc\b|toilet|gäste-?wc/i, ['fliesen', '#d9d5cd']], ['bad', /\bbad|bath|dusch/i, ['fliesen', '#d9d5cd']], ['kueche', /küche|kuche|kochen|kitchen/i, ['fliesen', '#d9d5cd']],
+  ['kind', /kind|child|spiel/i, ['laminat', '#cfae84']], ['schlaf', /schlaf|bedroom|eltern/i, ['parkett', '#9a6438']], ['arbeit', /arbeit|büro|buro|office|studio/i, ['laminat', '#cfae84']],
+  ['wohn', /wohn|living|lounge/i, ['parkett', '#9a6438']], ['ess', /ess|dining/i, ['parkett', '#9a6438']], ['flur', /flur|diele|gang|hall|windfang|garderobe/i, ['fliesen', '#d9d5cd']],
+  ['neben', /abstell|hwr|hauswirt|keller|vorrat|speis|technik|heizung|storage|lager|garage/i, ['beton', '#9d9d98']], ['balkon', /balkon|balcon|terras|loggia/i, ['fliesen', '#d9d5cd']]];
+const picKinds = n => PIC_KIND.filter(k => k[1].test(n)); // offene Räume haben mehrere Arten („Wohnen/Küche“)
+const picKind = n => { const k = picKinds(n); return k.find(x => x[0] === 'wohn') || k.find(x => x[0] === 'ess') || k[0] || ['zimmer', null, ['laminat', '#cfae84']]; };
+
+// Möbel an Wände stellen: im Raum, ohne Überschneidung, Türen frei, Hohes nicht vor Fenster
+const PIC_CENTER = new Set(['couchtisch', 'esstisch', 'stuhl', 'teppich', 'buerostuhl', 'nachttisch']), PIC_TALL = new Set(['schrank', 'regal', 'kuehlschrank']);
+function picFurnish(room, wants, openings, th) {
+  const pts = room.points, out = [], boxes = [], axis = pts.map((a, i) => { const b = pts[(i + 1) % pts.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L]; let n = [-u[1], u[0]]; const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if (!pointInPoly([m[0] + n[0] * 0.05, m[1] + n[1] * 0.05], pts)) n = neg2(n); return { a, u, n, L }; }).filter(e => e.L > 0.5 && (Math.abs(e.u[0]) < 1e-3 || Math.abs(e.u[1]) < 1e-3));
+  const box = (x, y, w, d, n) => Math.abs(n[1]) > 0.5 ? [x - w / 2, y - d / 2, x + w / 2, y + d / 2] : [x - d / 2, y - w / 2, x + d / 2, y + w / 2], hits = (p, q, g = 0) => p[0] < q[2] + g && p[2] > q[0] - g && p[1] < q[3] + g && p[3] > q[1] - g;
+  const near = o => axis.some(e => Math.abs((o.x - e.a[0]) * e.n[0] + (o.y - e.a[1]) * e.n[1]) < 0.12 && (o.x - e.a[0]) * e.u[0] + (o.y - e.a[1]) * e.u[1] > -0.05 && (o.x - e.a[0]) * e.u[0] + (o.y - e.a[1]) * e.u[1] < e.L + 0.05), mine = openings.filter(near);
+  const zone = (o, r) => Math.abs(o.dir[0]) > 0.5 ? [o.x - o.width / 2, o.y - r, o.x + o.width / 2, o.y + r] : [o.x - r, o.y - o.width / 2, o.x + r, o.y + o.width / 2], doors = mine.filter(o => o.type !== 'window').map(o => zone(o, 0.85)), wins = mine.filter(o => o.type === 'window').map(o => zone(o, 0.7));
+  const inside = b => { const g = 0.02; for (const x of [b[0] + g, (b[0] + b[2]) / 2, b[2] - g]) for (const y of [b[1] + g, (b[1] + b[3]) / 2, b[3] - g]) if (!pointInPoly([x, y], pts)) return false; return axis.every(e => { const s = [b[0], b[2]].flatMap(x => [b[1], b[3]].map(y => [(x - e.a[0]) * e.u[0] + (y - e.a[1]) * e.u[1], (x - e.a[0]) * e.n[0] + (y - e.a[1]) * e.n[1]])), lo = Math.min(...s.map(q => q[0])), hi = Math.max(...s.map(q => q[0])), d0 = Math.min(...s.map(q => q[1])), d1 = Math.max(...s.map(q => q[1])); return hi < 0.02 || lo > e.L - 0.02 || d1 < 0 || d0 > th / 2 - 0.01; }); };
+  const ok = (b, type) => inside(b) && !boxes.some(q => hits(b, q, 0.02)) && !doors.some(q => hits(b, q)) && !(PIC_TALL.has(type) && wins.some(q => hits(b, q)));
+  const put = (type, x, y, n, color, solid = true) => { const d = FURN[type], it = { id: uid(), type, name: d.name, x: r3(x), y: r3(y), rot: r3(-Math.atan2(n[0], n[1])), color: color || d.color }; out.push(it); if (solid) boxes.push(box(x, y, d.w, d.d, n)); return { ...it, n, w: d.w, d: d.d }; };
+  const wall = (type, color, prefer) => { const d = FURN[type]; let best = null;
+    for (const e of axis) for (let s = th / 2 + d.w / 2 + 0.02; s <= e.L - th / 2 - d.w / 2 - 0.02 + 1e-6; s += 0.1) { const off = th / 2 + d.d / 2 + 0.02, x = e.a[0] + e.u[0] * s + e.n[0] * off, y = e.a[1] + e.u[1] * s + e.n[1] * off; if (!ok(box(x, y, d.w, d.d, e.n), type)) continue;
+      const mid = Math.abs(s - e.L / 2) / e.L, q = (prefer ? prefer(x, y, e) : 0) + (['sofa', 'bett', 'tv', 'sideboard', 'ecksofa'].includes(type) ? -mid : mid) * 0.8 + e.L * 0.03; if (!best || q > best.q) best = { q, x, y, n: e.n }; }
+    return best && put(type, best.x, best.y, best.n, color); };
+  const free = (type, x, y, n, color) => { const d = FURN[type]; return ok(box(x, y, d.w, d.d, n), type) ? put(type, x, y, n, color) : null; };
+  const big = wants.flatMap(w => Array(Math.min(w.anzahl, w.typ === 'stuhl' ? 8 : 4)).fill(w)).filter(w => FURN[w.typ]), of = t => big.filter(w => w.typ === t), main = {};
+  for (const w of big.filter(w => !PIC_CENTER.has(w.typ)).sort((a, b) => FURN[b.typ].w * FURN[b.typ].d - FURN[a.typ].w * FURN[a.typ].d)) {
+    const sofa = main.sofa || main.ecksofa, it = wall(w.typ, w.farbe, w.typ === 'tv' && sofa ? (x, y, e) => 3 * -(e.n[0] * sofa.n[0] + e.n[1] * sofa.n[1]) - Math.abs((x - sofa.x) * sofa.n[1]) - Math.abs((y - sofa.y) * sofa.n[0]) : null); if (it) main[w.typ] ||= it; }
+  const vor = (m, r, s = 0) => [m.x + m.n[0] * r - m.n[1] * s, m.y + m.n[1] * r + m.n[0] * s], sofa = main.sofa || main.ecksofa;
+  if (sofa) { const t = of('couchtisch')[0], [x, y] = vor(sofa, sofa.d / 2 + 0.75); if (t) free('couchtisch', x, y, sofa.n, t.farbe); }
+  const bett = main.bett || main.einzelbett; if (bett) of('nachttisch').slice(0, 2).forEach((w, i) => { const [x, y] = vor(bett, -bett.d / 2 + FURN.nachttisch.d / 2, (i ? 1 : -1) * (bett.w / 2 + 0.28)); free('nachttisch', x, y, bett.n, w.farbe); });
+  if (main.schreibtisch) for (const w of of('buerostuhl').slice(0, 1)) { const [x, y] = vor(main.schreibtisch, 0.75); free('buerostuhl', x, y, neg2(main.schreibtisch.n), w.farbe); }
+  const tisch = of('esstisch')[0]; let stuehle = of('stuhl');
+  if (tisch) { const x0 = Math.min(...pts.map(p => p[0])), x1 = Math.max(...pts.map(p => p[0])), y0 = Math.min(...pts.map(p => p[1])), y1 = Math.max(...pts.map(p => p[1])), c = interiorPoint(pts); let best = null;
+    for (let x = x0 + 0.5; x < x1; x += 0.15) for (let y = y0 + 0.5; y < y1; y += 0.15) for (const n of [[0, 1], [1, 0]]) { const b = box(x, y, 1.7, 2.1, n); if (!ok(b, 'esstisch')) continue; const q = -Math.hypot(x - c[0], y - c[1]) * 0.2 - (sofa ? 1 / Math.max(0.5, Math.hypot(x - sofa.x, y - sofa.y)) : 0); if (!best || q > best.q) best = { q, x, y, n }; }
+    if (best) { const t = put('esstisch', best.x, best.y, best.n, tisch.farbe); [[1, -0.4], [-1, 0.4], [1, 0.4], [-1, -0.4]].slice(0, Math.min(4, stuehle.length || 4)).forEach(([k, s]) => { const [x, y] = vor(t, k * 0.62, s); put('stuhl', x, y, k > 0 ? neg2(t.n) : t.n, stuehle[0]?.farbe, false); }); } }
+  const tep = of('teppich')[0]; if (tep) { const c = sofa ? vor(sofa, sofa.d / 2 + 0.8) : interiorPoint(pts), n = sofa ? sofa.n : [0, 1], b = box(c[0], c[1], FURN.teppich.w, FURN.teppich.d, n); if (inside(b)) put('teppich', c[0], c[1], n, tep.farbe, false); }
+  return out;
+}
+const PIC_STD = { wohn: ['sofa', 'couchtisch', 'tv', 'regal', 'pflanze'], ess: ['esstisch', 'stuhl:4', 'sideboard'], kueche: ['kueche', 'kuehlschrank'], schlaf: ['bett', 'schrank', 'nachttisch:2'], kind: ['einzelbett', 'schrank', 'schreibtisch', 'buerostuhl'], arbeit: ['schreibtisch', 'buerostuhl', 'regal'], bad: ['badewanne', 'waschbecken', 'wc'], wc: ['wc', 'waschbecken'], flur: ['kommode'] };
+
+function picOpening(o) { // Tür/Fenster aus dem Plan
+  const u = o.richtung, s = v => Math.round(v * 20) / 20, base = { id: uid(), x: o.x, y: o.y, dir: u, open: false };
+  if (o.typ === 'fenster') return { ...base, type: 'window', name: tr('Fenster'), width: clamp(s(o.breite), 0.4, 4), height: 1.35, sill: 0.9 };
+  if (o.typ === 'durchgang') return { ...base, type: 'passage', name: tr('Durchgang'), width: clamp(s(o.breite), 0.7, 3), height: 2.2, sill: 0 };
+  return { ...base, type: 'door', name: tr('Tür'), width: clamp(s(o.breite), 0.65, 1.8), height: 2.1, sill: 0 };
+}
+// Nur Fotos: Räume in zwei Reihen an einem Flur anordnen (Größen geschätzt)
+function picLayout(photos) {
+  const rs = photos.map(p => ({ p, m2: clamp(p.breite * p.tiefe, 2, 60), name: p.raum })).filter(r => r.name !== 'Flur' && r.name !== 'Balkon').sort((a, b) => b.m2 - a.m2), fl = photos.find(p => p.raum === 'Flur'), rows = [[], []], sum = r => r.reduce((s, x) => s + x.m2, 0), rooms_ = [], opens = [], s = v => Math.round(v * 20) / 20;
+  for (const r of rs) rows[sum(rows[0]) <= sum(rows[1]) ? 0 : 1].push(r);
+  const used = rows.filter(r => r.length); if (!used.length && fl) return { rooms: [{ name: 'Flur', points: [[0, 0], [clamp(fl.breite, 1, 3), 0], [clamp(fl.breite, 1, 3), clamp(fl.tiefe, 1.5, 9)], [0, clamp(fl.tiefe, 1.5, 9)]], photo: fl }], openings: [] };
+  if (rs.length === 1) { const r = rs[0], b = s(Math.max(r.p.breite, 1.5)), t = s(Math.max(r.p.tiefe, 1.5)); opens.push({ typ: 'tuer', x: s(Math.min(0.8, b / 2)), y: t, richtung: [1, 0], breite: 0.9 }); for (let i = 0; i < r.p.fenster; i++) opens.push({ typ: 'fenster', x: r3(b * (i + 1) / (r.p.fenster + 1)), y: 0, richtung: [1, 0], breite: Math.min(1.4, b / (r.p.fenster + 0.6)) }); return { rooms: [{ name: r.name, points: [[0, 0], [b, 0], [b, t], [0, t]], photo: r.p }], openings: opens }; }
+  const W = Math.max(...used.map(r => Math.max(sum(r) / 4.2, r.length * 2))), hall = 1.6; let y = 0;
+  used.forEach((row, k) => { const D = s(clamp(sum(row) / W, 2.4, 6)), y0 = k ? y + hall : 0; let x = 0, w = row.map(r => r.m2 / sum(row) * W); if (w.some(v => v < 1.6)) { w = w.map(v => Math.max(1.6, v)); const z = W / w.reduce((a, b) => a + b, 0); w = w.map(v => v * z); }
+    row.forEach((r, i) => { const x1 = i === row.length - 1 ? s(W) : s(x + w[i]), yh = k ? y0 : D, ya = k ? y0 + D : 0; rooms_.push({ name: r.name, points: [[x, y0], [x1, y0], [x1, y0 + D], [x, y0 + D]].map(q => q.map(r3)), photo: r.p });
+      opens.push({ typ: 'tuer', x: r3((x + x1) / 2), y: r3(yh), richtung: [1, 0], breite: 0.9 }); const n = Math.min(Math.max(r.p.fenster, r.name === 'Abstellraum' ? 0 : 1), Math.max(1, Math.floor((x1 - x) / 1.5))); for (let q = 0; q < n && (r.p.fenster || r.name !== 'WC'); q++) opens.push({ typ: 'fenster', x: r3(x + (x1 - x) * (q + 1) / (n + 1)), y: r3(ya), richtung: [1, 0], breite: r3(Math.min(1.4, (x1 - x) / n - 0.5)) }); x = x1; }); if (!k) y = D; });
+  rooms_.push({ name: 'Flur', points: [[0, y], [s(W), y], [s(W), r3(y + hall)], [0, r3(y + hall)]], photo: fl }); opens.push({ typ: 'tuer', x: 0, y: r3(y + hall / 2), richtung: [0, 1], breite: 1, haustuer: true });
+  return { rooms: rooms_, openings: opens };
+}
+// Mehrere Fotos desselben Raums zusammenfassen
+function picMerge(photos) {
+  const m = new Map(); for (const p of photos) { const q = m.get(p.raum); if (!q) { m.set(p.raum, { ...p, moebel: p.moebel.map(x => ({ ...x })) }); continue; }
+    q.breite = Math.max(q.breite, p.breite); q.tiefe = Math.max(q.tiefe, p.tiefe); q.fenster = Math.max(q.fenster, p.fenster); q.boden ||= p.boden; q.wandfarbe ||= p.wandfarbe;
+    for (const x of p.moebel) { const y = q.moebel.find(z => z.typ === x.typ); if (y) y.anzahl = Math.max(y.anzahl, x.anzahl); else q.moebel.push({ ...x }); } }
+  return [...m.values()];
+}
+function buildFromPics(results, furnish) {
+  const plans = results.filter(r => r.art === 'plan'), photos = picMerge(results.filter(r => r.art === 'foto')), s = defaultState(), left = new Set(photos); s.name = tr('Haus aus Bildern');
+  const src = plans.length ? plans.map((p, i) => ({ p, i })).sort((a, b) => (a.p.geschoss ?? a.i) - (b.p.geschoss ?? b.i)).map(({ p }) => ({ cellar: p.geschoss === -1, rooms: p.raeume.map(r => ({ name: r.name, points: r.punkte })), openings: p.oeffnungen, th: p.wandstaerke })) : [{ ...picLayout(photos), th: 0.15 }];
+  s.wallThickness = src[0].th; let up = 0, first = true;
+  s.floors = src.map(q => { const f = newFloor(q.cellar ? tr('Keller') : up === 0 ? tr('Erdgeschoss') : tr('{n}. Obergeschoss', { n: up })); f.cellar = q.cellar; if (!q.cellar) up++;
+    f.rooms = q.rooms.map(r => ({ id: uid(), name: tr(r.name.replace(/^Raum (\d+)$/, (_, n) => `${tr('Raum')} ${n}`)), points: r.points, floor: { tex: picKind(r.name)[2][0], color: picKind(r.name)[2][1] }, wallSpec: null, _k: picKind(r.name)[0], _n: r.name, _p: r.photo ? [r.photo] : [] }));
+    f.openings = q.openings.map(picOpening); const outer = q.openings.map((o, i) => [o, f.openings[i]]).filter(([o]) => o.typ === 'tuer' && (o.aussen || o.haustuer));
+    const isHall = ([o]) => (o.raeume || []).some(i => i != null && f.rooms[i]?._k === 'flur'), main = !q.cellar && first && (outer.find(isHall) || outer[0]); if (!q.cellar) first = false;
+    for (const e of outer) if (e === main) e[1].name = tr('Haustür'); else { e[1].glass = true; e[1].name = tr('Balkontür'); }
+    return f; });
+  const alle = s.floors.flatMap(f => f.rooms); for (const r of alle) for (const p of r._p) left.delete(p);
+  for (const p of [...left]) { const k = picKind(p.raum)[0], fits = r => picKinds(r._n).some(x => x[0] === k), r = alle.find(r => fits(r) && !r._p.length) || alle.find(fits); if (r) { r._p.push(p); left.delete(p); } }
+  for (const r of alle) for (const p of r._p.slice(0, 1)) { if (p.boden) r.floor = { tex: p.boden, color: p.bodenfarbe || FLOOR_TEX[p.boden].color }; if (p.wandfarbe) r.wallSpec = { tex: 'farbe', color: p.wandfarbe }; }
+  if (furnish) for (const f of s.floors) for (const r of f.rooms) { const seen = r._p.flatMap(p => p.moebel), covered = r._p.map(p => picKind(p.raum)[0]);
+    // was kein Foto zeigt, bekommt die übliche Einrichtung
+    const std = picKinds(r._n).filter(k => !covered.includes(k[0])).flatMap(k => PIC_STD[k[0]] || []).map(t => { const [typ, n] = t.split(':'); return { typ, anzahl: +n || 1, farbe: null }; });
+    f.items.push(...picFurnish(r, [...seen, ...std.filter(t => !seen.some(x => x.typ === t.typ))], f.openings, s.wallThickness)); }
+  for (const r of alle) { delete r._k; delete r._p; delete r._n; }
+  s.activeFloor = (s.floors.find(f => !f.cellar) || s.floors[0]).id;
+  return { state: normalizeState(s), unused: left.size };
+}
+function picSvg(p) { // kleine Vorschau des erkannten Plans
+  const all = p.raeume.flatMap(r => r.punkte), x1 = Math.max(...all.map(q => q[0])), y1 = Math.max(...all.map(q => q[1])), k = Math.max(x1, y1) / 60;
+  return `<svg class="picmap" viewBox="${-k * 2} ${-k * 2} ${x1 + k * 4} ${y1 + k * 4}" aria-hidden="true">${p.raeume.map(r => `<polygon points="${r.punkte.map(q => q.join()).join(' ')}" stroke-width="${k * 1.6}"/>`).join('')}${p.oeffnungen.map(o => `<line class="${o.typ === 'fenster' ? 'f' : 't'}" x1="${o.x - o.richtung[0] * o.breite / 2}" y1="${o.y - o.richtung[1] * o.breite / 2}" x2="${o.x + o.richtung[0] * o.breite / 2}" y2="${o.y + o.richtung[1] * o.breite / 2}" stroke-width="${k * 2.4}"/>`).join('')}</svg>`;
+}
+const PIC_WHY = { 'keine-raeume': 'Keine geschlossenen Räume erkannt. Hilfreich: gerade fotografieren, Wände kräftig nachziehen.', ollama: 'Kein Grundriss erkannt. Für Raumfotos muss Ollama laufen.', modell: 'Kein Grundriss erkannt. Für Raumfotos fehlt in Ollama ein Bildmodell.', aussenansicht: 'Außenansicht – daraus lassen sich keine Räume ablesen.', anderes: 'Weder Grundriss noch Raumfoto erkannt.' };
+const PIC_SCALE = { gesamt: 'Maßstab aus der Wohnfläche', tueren: 'Maßstab geschätzt (übliche Türbreite)', geschaetzt: 'Maßstab nur grob geschätzt' };
+function picInfo(e) {
+  if (e.state === 'wait') return tr('wartet …'); if (e.state === 'run') return tr('wird gelesen …'); if (e.state === 'error') return tr(e.error);
+  const r = e.result; if (r.art === 'nichts') return tr(PIC_WHY[r.grund] || PIC_WHY.anderes);
+  if (r.art === 'foto') { const n = r.moebel.map(m => (m.anzahl > 1 ? m.anzahl + '× ' : '') + FURN[m.typ]?.name).join(', '); return `${tr('ca. {a} × {b} m (geschätzt)', { a: fmtM(r.breite).replace(/\s*m$/, ''), b: fmtM(r.tiefe).replace(/\s*m$/, '') })}${n ? ' · ' + n : ''}`; }
+  const w = r.oeffnungen.filter(o => o.typ === 'fenster').length, off = r.hinweise.filter(h => h.art === 'flaeche'), joined = r.hinweise.filter(h => h.art === 'zusammen').length;
+  return [tr('{a} Räume, {b} Türen, {c} Fenster', { a: r.raeume.length, b: r.oeffnungen.length - w, c: w }), tr(PIC_SCALE[r.massstab] || 'Maßstab aus den m²-Angaben'), off.length ? tr('Fläche weicht ab: {a}', { a: off.map(h => h.raum).join(', ') }) : '', joined ? tr('offen verbundene Räume zusammengefasst') : ''].filter(Boolean).join(' · ');
+}
+function openPicDialog() {
+  let dlg = $('#pic-dlg');
+  if (!dlg) {
+    dlg = document.createElement('dialog'); dlg.id = 'pic-dlg'; dlg.className = 'savedlg'; document.body.append(dlg);
+    dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+    dlg.innerHTML = `<h3>${tr('Haus aus Bildern')}</h3><p class="sub">${tr('Grundriss, Skizze oder Raumfotos aus einer Anzeige. Die Bilder werden nur auf diesem Rechner gelesen.')}</p>
+      <button type="button" class="picdrop"><b>${tr('Bilder auswählen')}</b><span>${tr('oder hierher ziehen oder einfügen (Strg/Cmd + V)')}</span></button><input type="file" accept="image/*,.pdf,application/pdf" multiple hidden>
+      <div class="piclist" aria-live="polite"></div>
+      <div class="field" style="margin-top:12px"><label for="pic-area">${tr('Wohnfläche in m² (falls im Plan keine Flächen stehen)')}</label><input type="text" id="pic-area" inputmode="decimal" placeholder="85"></div>
+      <label class="check"><input type="checkbox" id="pic-furn" checked> ${tr('Räume gleich einrichten')}</label>
+      <div class="btnrow" style="justify-content:flex-end;margin-top:14px"><button class="btn small" data-g="close">${tr('Abbrechen')}</button><button class="btn small primary" data-g="go" disabled>${tr('Haus bauen')}</button></div>`;
+    const inp = dlg.querySelector('input[type=file]'), drop = dlg.querySelector('.picdrop');
+    drop.addEventListener('click', () => inp.click()); inp.addEventListener('change', () => { addPics(inp.files); inp.value = ''; });
+    dlg.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); }); dlg.addEventListener('dragleave', () => drop.classList.remove('over'));
+    dlg.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); addPics(e.dataTransfer.files); });
+    dlg.addEventListener('paste', e => { if (e.clipboardData?.files.length) { e.preventDefault(); addPics(e.clipboardData.files); } });
+    dlg.querySelector('#pic-area').addEventListener('change', e => { PIC.area = e.target.value.trim(); for (const p of PIC.list) if (p.result?.art === 'plan' && p.result.massstab !== 'm2') { p.state = 'wait'; p.result = null; } readPics(); });
+    dlg.querySelector('[data-g="close"]').addEventListener('click', () => dlg.close());
+    dlg.querySelector('[data-g="go"]').addEventListener('click', () => { const ok = PIC.list.map(p => p.result).filter(r => r && r.art !== 'nichts'); if (!ok.length) return;
+      let b; try { b = buildFromPics(ok, dlg.querySelector('#pic-furn').checked); } catch (err) { console.error(err); toast(tr('Daraus ließ sich kein Haus bauen: {a}', { a: err.message }), 'error'); return; }
+      setLayer('house'); checkpoint(); state = b.state; P.sel = null; T3.sel = null; T3.fitted = false; T3.envKey = ''; afterStateReplaced(); setMode('plan'); fitPlan(); dlg.close(); for (const p of PIC.list) URL.revokeObjectURL(p.url); PIC.list = [];
+      toast(b.unused ? tr('Haus gebaut. {a} Raumfotos passten zu keinem Raum im Plan. Rückgängig ist möglich.', { a: b.unused }) : tr('Haus gebaut. Bitte Maße prüfen – Rückgängig ist möglich.')); });
+  }
+  drawPics(); if (!dlg.open) dlg.showModal();
+}
+function addPics(files) {
+  for (const f of [...files]) { if (!/^image\/|pdf$/.test(f.type) && !/\.(heic|pdf|webp)$/i.test(f.name)) { toast(tr('„{a}“ ist kein Bild.', { a: f.name }), 'error'); continue; } if (PIC.list.length >= 20) { toast(tr('Höchstens 20 Bilder auf einmal.'), 'error'); break; } PIC.list.push({ id: uid(), file: f, name: f.name, url: URL.createObjectURL(f), state: 'wait' }); }
+  drawPics(); readPics();
+}
+async function readPics() {
+  const run = ++PIC.run; drawPics();
+  for (let p; run === PIC.run && (p = PIC.list.find(x => x.state === 'wait'));) {
+    p.state = 'run'; drawPics();
+    try { const r = await fetch('/api/import' + (PIC.area ? '?wohnflaeche=' + encodeURIComponent(PIC.area) : ''), { method: 'POST', headers: { 'content-type': /^(image\/|application\/pdf)/.test(p.file.type) ? p.file.type : 'application/octet-stream' }, body: p.file }), j = await r.json(); if (!r.ok) throw new Error(j.fehler); p.result = j; p.state = 'done'; }
+    catch (err) { p.state = 'error'; p.error = err instanceof TypeError ? 'Der Import-Dienst antwortet nicht. Läuft er noch?' : err.message; }
+    if (run !== PIC.run) { if (p.state === 'done' && p.result.art === 'plan' && p.result.massstab !== 'm2') p.state = 'wait'; }
+    drawPics();
+  }
+  if (run !== PIC.run) return;
+}
+function drawPics() {
+  const dlg = $('#pic-dlg'); if (!dlg) return; const box = dlg.querySelector('.piclist');
+  const title = p => p.result?.art === 'plan' ? tr('Grundriss') : p.result?.art === 'foto' ? tr(p.result.raum) : p.name;
+  box.innerHTML = PIC.list.map(p => `<div class="picrow" data-id="${p.id}">${p.result?.art === 'plan' ? picSvg(p.result) : `<img src="${p.url}" alt="">`}<div class="pt"><b>${esc(title(p))}</b><span>${esc(picInfo(p))}</span></div><button class="x" aria-label="${tr('Entfernen')}">×</button></div>`).join('');
+  box.querySelectorAll('.x').forEach(b => b.addEventListener('click', () => { const id = b.closest('.picrow').dataset.id; URL.revokeObjectURL(PIC.list.find(p => p.id === id)?.url); PIC.list = PIC.list.filter(p => p.id !== id); drawPics(); }));
+  const busy = PIC.list.some(p => p.state === 'wait' || p.state === 'run'), ok = PIC.list.some(p => p.result && p.result.art !== 'nichts');
+  dlg.querySelector('[data-g="go"]').disabled = busy || !ok;
 }
 // Strg/Cmd+S: Der Browser würde die Seite speichern – stattdessen erklären, dass automatisch gesichert wird, und Datei oder Blaupause anbieten
 function openSaveDialog() {
@@ -9482,7 +9678,7 @@ setupSettings(); setupBlueprint(); setupShopList();
   sp.addEventListener('pointerdown', skip); window.addEventListener('keydown', function k() { window.removeEventListener('keydown', k); if (body.classList.contains('booting')) skip(); });
   $('main').addEventListener('animationend', e => { if (e.animationName === 'appIn') finish(); });
 })();
-if (new URLSearchParams(location.search).has('debug')) window.__rp = { FURN, FURN_CATS, furnFamily, furnThumb, furnBody, THREE, T3, P, W2S, balconyRoofIssue, balconyTurnHelps, itemRoofClash, roofClashItems, balconyDoorSpot, addBalconyDoor, get state() { return state; }, set state(v) { state = normalizeState(v); afterStateReplaced(); }, build3D, roofFrame, walkSurfaces, ceilingAt, updateWalk, stopWalk, startWalk, setMode, setWhole, setActiveFloor, flyTo, fitCamera, fitPlan, renderHouse, renderFloorUI, afterStateReplaced, computeWalls, roomsFromTemplate, FURN, uid, requestPlanDraw, renderPlanPanels, setLayer, setFov, applyTimeOfDay, GFX, gfxMeter, setGfxMode, applyGfx, shedCarry, shedPlace, defaultOpening, openFavs, connectShedCellar, shedLink, relinkShedCellar, topCellar, normGarden, blueprintCanvas, setSel: s => setSel(s), groundFloor, F: () => F() };
+if (new URLSearchParams(location.search).has('debug')) window.__rp = { PIC, addPics, openPicDialog, buildFromPics, FURN, FURN_CATS, furnFamily, furnThumb, furnBody, THREE, T3, P, W2S, balconyRoofIssue, balconyTurnHelps, itemRoofClash, roofClashItems, balconyDoorSpot, addBalconyDoor, get state() { return state; }, set state(v) { state = normalizeState(v); afterStateReplaced(); }, build3D, roofFrame, walkSurfaces, ceilingAt, updateWalk, stopWalk, startWalk, setMode, setWhole, setActiveFloor, flyTo, fitCamera, fitPlan, renderHouse, renderFloorUI, afterStateReplaced, computeWalls, roomsFromTemplate, FURN, uid, requestPlanDraw, renderPlanPanels, setLayer, setFov, applyTimeOfDay, GFX, gfxMeter, setGfxMode, applyGfx, shedCarry, shedPlace, defaultOpening, openFavs, connectShedCellar, shedLink, relinkShedCellar, topCellar, normGarden, blueprintCanvas, setSel: s => setSel(s), groundFloor, F: () => F() };
 requestAnimationFrame(resizePlan);
 requestAnimationFrame(loop);
 </script>

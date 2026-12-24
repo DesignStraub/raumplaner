@@ -34,6 +34,23 @@ python3 -m http.server 8765
 
 Dann http://localhost:8765 öffnen. Es wird nur `index.html` benötigt; [three.js](https://threejs.org) wird vom CDN geladen.
 
+## Haus aus Bildern (lokaler Import)
+
+Ein kleiner Dienst für den eigenen Mac macht aus einem Grundriss, einer Handskizze oder Raumfotos (z. B. aus einer Anzeige) ein Projekt:
+
+```bash
+node import-api/server.mjs
+```
+
+Dann http://localhost:8790 öffnen und im Menü „…“ → „Haus aus Bildern…“ Bilder auswählen, hineinziehen oder einfügen. Der Eintrag erscheint nur, wenn der Dienst läuft; auf der öffentlichen Seite gibt es ihn nicht. Mehrere Grundrisse werden zu mehreren Stockwerken.
+
+- **Grundrisse und Skizzen**: Wände, Türen und Fenster werden aus dem Bild gemessen (`import-api/plan.mjs`), Raumnamen und m² liest die Texterkennung von macOS (`import-api/sehen.swift`). Aus den m² ergibt sich der Maßstab, sonst aus der eingegebenen Wohnfläche oder der üblichen Türbreite.
+- **Raumfotos** (`import-api/foto.mjs`): ein Bildmodell in [Ollama](https://ollama.com) schätzt Raumart, Größe, Boden, Wandfarbe und Möbel, z. B. nach `ollama pull gemma4:e4b`. Ein anderes Modell wählt `IMPORT_MODELL=name`.
+- **Voraussetzungen**: macOS, Node 20 oder neuer, Xcode-Befehlszeilenwerkzeuge (`xcode-select --install`). Der erste Start dauert bis zu einer Minute.
+- **Grenzen**: Nur rechtwinklige Wände; schräge und runde Wände werden begradigt oder fehlen. Offen verbundene Räume können als ein Raum ankommen. Größen aus Fotos sind Schätzungen.
+
+Der Dienst ist nur vom eigenen Rechner erreichbar und speichert keine Bilder. Direkt ansprechen: `curl -H 'content-type: image/png' --data-binary @plan.png http://localhost:8790/api/import` (optional `?wohnflaeche=85`, `?art=plan` oder `?art=foto`).
+
 ## Mitbauen
 
 Der Quellcode ist offen und steht unter der [PolyForm Noncommercial License 1.0.0](LICENSE): Privat, zum Lernen, in Schule, Forschung und gemeinnützigen Organisationen darf der Raumplaner frei genutzt, verändert und weitergegeben werden. **Kommerzielle Nutzung** (z. B. im eigenen Shop, für Kunden oder als bezahlter Dienst) braucht eine gesonderte Lizenz – einfach über ein [Issue](https://github.com/DesignStraub/raumplaner/issues) anfragen.
