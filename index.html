@@ -955,6 +955,16 @@ var I18N = { de: {}, en: {
 'Nachbarhaus': 'Neighbouring house',
 'Sichtweite': 'View distance',
 '{a} eingebaut – auf {b} verschmälert, damit es in die Lücke passt.': '{a} fitted – narrowed to {b} so it fits the gap.',
+'Grundriss oder Skizze, z. B. aus einer Anzeige. Die Bilder bleiben auf deinem Gerät. Beim ersten Mal wird die Texterkennung geladen (einige MB).': 'Floor plan or sketch, e.g. from a listing. The pictures stay on your device. The first time, text recognition is downloaded (a few MB).',
+'Sieht nach einem Foto aus. Raumfotos liest nur der lokale Import-Dienst (siehe README).': 'This looks like a photo. Only the local import service can read room photos (see README).',
+'Texterkennung nicht geladen (offline?)': 'Text recognition not loaded (offline?)',
+'Räume prüfen und korrigieren': 'Check and correct rooms',
+'Trotzdem als Grundriss lesen': 'Read as a floor plan anyway',
+'Die Erkennung konnte nicht geladen werden. Bist du online?': 'The recognition could not be loaded. Are you online?',
+'Die Erkennung konnte nicht starten.': 'The recognition could not start.',
+'Der PDF-Leser konnte nicht geladen werden. Bist du online?': 'The PDF reader could not be loaded. Are you online?',
+'Das PDF ließ sich nicht lesen.': 'The PDF could not be read.',
+'Dieses Bildformat kann der Browser nicht lesen. Bitte als JPG oder PNG speichern.': 'The browser cannot read this picture format. Please save it as JPG or PNG.',
 'Haus aus Bildern…': 'House from pictures…',
 'Haus aus Bildern': 'House from pictures',
 'Grundriss, Skizze oder Raumfotos aus einer Anzeige. Die Bilder werden nur auf diesem Rechner gelesen.': 'Floor plan, sketch or room photos from a listing. The pictures are read only on this computer.',
@@ -1677,7 +1687,11 @@ html[data-theme="dark"]{color-scheme:dark;
 .picrow>img,.picrow>svg{width:84px;height:64px;flex:none;border-radius:8px;object-fit:cover;background:var(--fill-2)}
 .picrow .pt{flex:1;min-width:0;font-size:13px}.picrow .pt b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.picrow .pt span{display:block;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
 .picrow .x{width:32px;height:32px;flex:none;border:0;border-radius:8px;background:none;color:var(--muted);font-size:18px;cursor:pointer}.picrow .x:hover{background:var(--fill-2)}
-.picmap polygon{fill:var(--fill);stroke:var(--text)}.picmap line.t{stroke:#ff9f0a}.picmap line.f{stroke:#0a84ff}
+.picmap polygon{fill:var(--fill);stroke:var(--text)}.picmap text{fill:var(--text);font-weight:600}
+.picrow{flex-wrap:wrap}.picrow details{flex:1 1 100%;font-size:13px}.picrow summary{cursor:pointer;padding:6px 2px;color:var(--muted)}
+.picrooms{display:grid;grid-template-columns:22px minmax(0,1fr) 92px;gap:6px;align-items:center;padding:4px 0 2px}.picrooms span{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}.picrooms input{min-width:0;width:100%;box-sizing:border-box}.picrooms input.off{outline:1.5px solid #ff9f0a}
+.picrow .btn.small{flex:1 1 100%;margin-top:2px}
+.picmap line.t{stroke:#ff9f0a}.picmap line.f{stroke:#0a84ff}
 .savedlg .savebtns{display:grid;gap:8px;margin-top:14px}
 .savedlg .savebtns .btn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:12px 14px;height:auto;text-align:left}
 .savedlg .savebtns .btn span{font-size:12px;font-weight:400;opacity:.75}
@@ -1754,7 +1768,7 @@ html.theme-switch *{transition:none!important}
       <button id="m-blueprint" role="menuitem" tabindex="-1">Blaupause exportieren (Bild)…</button>
       <button id="m-shop" role="menuitem" tabindex="-1">Einkaufsliste…</button>
       <button id="m-import" role="menuitem" tabindex="-1">Projekt öffnen (Datei)…</button>
-      <button id="m-pics" role="menuitem" tabindex="-1" hidden>Haus aus Bildern…</button>
+      <button id="m-pics" role="menuitem" tabindex="-1">Haus aus Bildern…</button>
       <button id="m-settings" role="menuitem" tabindex="-1">Einstellungen…</button>
       <button id="m-lang" role="menuitem" tabindex="-1" translate="no"></button>
       <button id="m-guide" role="menuitem" tabindex="-1">Erste Schritte</button>
@@ -9021,12 +9035,13 @@ function openVillageDialog() {
   dlg.querySelector('[data-g="close"]').addEventListener('click', () => dlg.close());
   if (!dlg.open) dlg.showModal();
 }
-/* ---------- Haus aus Bildern (lokaler Dienst, siehe import-api/) ---------- */
-const PIC = { on: false, status: null, list: [], area: '', run: 0 };
+/* ---------- Haus aus Bildern (siehe import-api/) ---------- */
+// Grundrisse liest der Browser selbst (import-api/browser.mjs). Läuft zusätzlich der lokale Dienst, übernimmt er und liest auch Raumfotos.
+const PIC = { on: false, status: null, list: [], area: '', busy: false };
 // Nur auf dem eigenen Rechner nachsehen: Auf der öffentlichen Seite gibt es den Dienst nicht
 async function probePicImport() {
   if (!['localhost', '127.0.0.1'].includes(location.hostname)) return;
-  try { const r = await fetch('/api/status'); if (!r.ok) return; const j = await r.json(); if (j.dienst === 'raumplaner-import') { PIC.on = true; PIC.status = j; $('#m-pics').hidden = false; } } catch { /* kein Import-Dienst */ }
+  try { const r = await fetch('/api/status'); if (!r.ok) return; const j = await r.json(); if (j.dienst === 'raumplaner-import') { PIC.on = true; PIC.status = j; } } catch { /* kein Import-Dienst */ }
 }
 const PIC_KIND = [ // Raumname → Art, Boden, Möbel-Suche; Reihenfolge zählt (Badezimmer vor Zimmer)
   ['wc', /\bwc\b|toilet|gäste-?wc/i, ['fliesen', '#d9d5cd']], ['bad', /\bbad|bath|dusch/i, ['fliesen', '#d9d5cd']], ['kueche', /küche|kuche|kochen|kitchen/i, ['fliesen', '#d9d5cd']],
@@ -9116,23 +9131,33 @@ function buildFromPics(results, furnish) {
 }
 function picSvg(p) { // kleine Vorschau des erkannten Plans
   const all = p.raeume.flatMap(r => r.punkte), x1 = Math.max(...all.map(q => q[0])), y1 = Math.max(...all.map(q => q[1])), k = Math.max(x1, y1) / 60;
-  return `<svg class="picmap" viewBox="${-k * 2} ${-k * 2} ${x1 + k * 4} ${y1 + k * 4}" aria-hidden="true">${p.raeume.map(r => `<polygon points="${r.punkte.map(q => q.join()).join(' ')}" stroke-width="${k * 1.6}"/>`).join('')}${p.oeffnungen.map(o => `<line class="${o.typ === 'fenster' ? 'f' : 't'}" x1="${o.x - o.richtung[0] * o.breite / 2}" y1="${o.y - o.richtung[1] * o.breite / 2}" x2="${o.x + o.richtung[0] * o.breite / 2}" y2="${o.y + o.richtung[1] * o.breite / 2}" stroke-width="${k * 2.4}"/>`).join('')}</svg>`;
+  return `<svg class="picmap" viewBox="${-k * 2} ${-k * 2} ${x1 + k * 4} ${y1 + k * 4}" aria-hidden="true">${p.raeume.map(r => `<polygon points="${r.punkte.map(q => q.join()).join(' ')}" stroke-width="${k * 1.6}"/>`).join('')}${p.raeume.map((r, i) => { const c = interiorPoint(r.punkte); return `<text x="${c[0]}" y="${c[1] + k * 2.6}" font-size="${k * 7.5}" text-anchor="middle">${i + 1}</text>`; }).join('')}${p.oeffnungen.map(o => `<line class="${o.typ === 'fenster' ? 'f' : 't'}" x1="${o.x - o.richtung[0] * o.breite / 2}" y1="${o.y - o.richtung[1] * o.breite / 2}" x2="${o.x + o.richtung[0] * o.breite / 2}" y2="${o.y + o.richtung[1] * o.breite / 2}" stroke-width="${k * 2.4}"/>`).join('')}</svg>`;
 }
-const PIC_WHY = { 'keine-raeume': 'Keine geschlossenen Räume erkannt. Hilfreich: gerade fotografieren, Wände kräftig nachziehen.', ollama: 'Kein Grundriss erkannt. Für Raumfotos muss Ollama laufen.', modell: 'Kein Grundriss erkannt. Für Raumfotos fehlt in Ollama ein Bildmodell.', aussenansicht: 'Außenansicht – daraus lassen sich keine Räume ablesen.', anderes: 'Weder Grundriss noch Raumfoto erkannt.' };
+const PIC_WHY = { foto: 'Sieht nach einem Foto aus. Raumfotos liest nur der lokale Import-Dienst (siehe README).', 'keine-raeume': 'Keine geschlossenen Räume erkannt. Hilfreich: gerade fotografieren, Wände kräftig nachziehen.', ollama: 'Kein Grundriss erkannt. Für Raumfotos muss Ollama laufen.', modell: 'Kein Grundriss erkannt. Für Raumfotos fehlt in Ollama ein Bildmodell.', aussenansicht: 'Außenansicht – daraus lassen sich keine Räume ablesen.', anderes: 'Weder Grundriss noch Raumfoto erkannt.' };
 const PIC_SCALE = { gesamt: 'Maßstab aus der Wohnfläche', tueren: 'Maßstab geschätzt (übliche Türbreite)', geschaetzt: 'Maßstab nur grob geschätzt' };
+// Korrekturen (Name, m²) und die Wohnfläche auf das Gelesene anwenden; der Maßstab richtet sich nach den m²-Angaben
+function picFinal(p) {
+  const r = p.result; if (r?.art !== 'plan') return r;
+  const soll = r.raeume.map((x, i) => p.edit[i]?.m2 !== undefined ? p.edit[i].m2 : x.m2Plan), q = r.raeume.map((x, i) => soll[i] > 0 && x.m2 > 0 ? Math.sqrt(soll[i] / x.m2) : 0).filter(Boolean).sort((a, b) => a - b), ganz = parseFloat(PIC.area.replace(',', '.'));
+  const edited = Object.values(p.edit).some(e => e.m2 !== undefined); let k = 1, scale = r.massstab;
+  if (q.length && (edited || r.massstab === 'm2')) { k = edited ? q[q.length >> 1] : 1; scale = 'm2'; } else if (ganz > 5 && ganz < 2000) { k = Math.sqrt(ganz / r.raeume.reduce((a, x) => a + x.m2, 0)); scale = 'gesamt'; }
+  const raeume = r.raeume.map((x, i) => ({ ...x, name: p.edit[i]?.name || x.name, m2: x.m2 * k * k, m2Plan: soll[i], punkte: x.punkte.map(c => [r3(c[0] * k), r3(c[1] * k)]) }));
+  return { ...r, massstab: scale, raeume, oeffnungen: r.oeffnungen.map(o => ({ ...o, x: r3(o.x * k), y: r3(o.y * k), breite: r3(o.breite * k) })), wandstaerke: clamp(r3(r.wandstaerke * k), 0.1, 0.3) };
+}
+const picOff = x => x.m2Plan > 0 && Math.abs(x.m2 / x.m2Plan - 1) > 0.15;
 function picInfo(e) {
   if (e.state === 'wait') return tr('wartet …'); if (e.state === 'run') return tr('wird gelesen …'); if (e.state === 'error') return tr(e.error);
-  const r = e.result; if (r.art === 'nichts') return tr(PIC_WHY[r.grund] || PIC_WHY.anderes);
+  const r = picFinal(e); if (r.art === 'nichts') return tr(PIC_WHY[r.grund] || PIC_WHY.anderes);
   if (r.art === 'foto') { const n = r.moebel.map(m => (m.anzahl > 1 ? m.anzahl + '× ' : '') + FURN[m.typ]?.name).join(', '); return `${tr('ca. {a} × {b} m (geschätzt)', { a: fmtM(r.breite).replace(/\s*m$/, ''), b: fmtM(r.tiefe).replace(/\s*m$/, '') })}${n ? ' · ' + n : ''}`; }
-  const w = r.oeffnungen.filter(o => o.typ === 'fenster').length, off = r.hinweise.filter(h => h.art === 'flaeche'), joined = r.hinweise.filter(h => h.art === 'zusammen').length;
-  return [tr('{a} Räume, {b} Türen, {c} Fenster', { a: r.raeume.length, b: r.oeffnungen.length - w, c: w }), tr(PIC_SCALE[r.massstab] || 'Maßstab aus den m²-Angaben'), off.length ? tr('Fläche weicht ab: {a}', { a: off.map(h => h.raum).join(', ') }) : '', joined ? tr('offen verbundene Räume zusammengefasst') : ''].filter(Boolean).join(' · ');
+  const w = r.oeffnungen.filter(o => o.typ === 'fenster').length, off = r.raeume.filter(picOff), has = a => r.hinweise.some(h => h.art === a);
+  return [tr('{a} Räume, {b} Türen, {c} Fenster', { a: r.raeume.length, b: r.oeffnungen.length - w, c: w }), has('ohne-text') ? tr('Texterkennung nicht geladen (offline?)') : '', tr(PIC_SCALE[r.massstab] || 'Maßstab aus den m²-Angaben'), off.length ? tr('Fläche weicht ab: {a}', { a: off.map(x => tr(x.name)).join(', ') }) : '', has('zusammen') ? tr('offen verbundene Räume zusammengefasst') : ''].filter(Boolean).join(' · ');
 }
 function openPicDialog() {
   let dlg = $('#pic-dlg');
   if (!dlg) {
     dlg = document.createElement('dialog'); dlg.id = 'pic-dlg'; dlg.className = 'savedlg'; document.body.append(dlg);
     dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
-    dlg.innerHTML = `<h3>${tr('Haus aus Bildern')}</h3><p class="sub">${tr('Grundriss, Skizze oder Raumfotos aus einer Anzeige. Die Bilder werden nur auf diesem Rechner gelesen.')}</p>
+    dlg.innerHTML = `<h3>${tr('Haus aus Bildern')}</h3><p class="sub">${tr(PIC.on ? 'Grundriss, Skizze oder Raumfotos aus einer Anzeige. Die Bilder werden nur auf diesem Rechner gelesen.' : 'Grundriss oder Skizze, z. B. aus einer Anzeige. Die Bilder bleiben auf deinem Gerät. Beim ersten Mal wird die Texterkennung geladen (einige MB).')}</p>
       <button type="button" class="picdrop"><b>${tr('Bilder auswählen')}</b><span>${tr('oder hierher ziehen oder einfügen (Strg/Cmd + V)')}</span></button><input type="file" accept="image/*,.pdf,application/pdf" multiple hidden>
       <div class="piclist" aria-live="polite"></div>
       <div class="field" style="margin-top:12px"><label for="pic-area">${tr('Wohnfläche in m² (falls im Plan keine Flächen stehen)')}</label><input type="text" id="pic-area" inputmode="decimal" placeholder="85"></div>
@@ -9143,35 +9168,48 @@ function openPicDialog() {
     dlg.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); }); dlg.addEventListener('dragleave', () => drop.classList.remove('over'));
     dlg.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); addPics(e.dataTransfer.files); });
     dlg.addEventListener('paste', e => { if (e.clipboardData?.files.length) { e.preventDefault(); addPics(e.clipboardData.files); } });
-    dlg.querySelector('#pic-area').addEventListener('change', e => { PIC.area = e.target.value.trim(); for (const p of PIC.list) if (p.result?.art === 'plan' && p.result.massstab !== 'm2') { p.state = 'wait'; p.result = null; } readPics(); });
+    dlg.querySelector('#pic-area').addEventListener('input', e => { PIC.area = e.target.value.trim(); for (const p of PIC.list) picRefresh(p); });
+    dlg.addEventListener('close', () => { if (!PIC.busy) PIC.mod?.then(m => m.fertig()); });
     dlg.querySelector('[data-g="close"]').addEventListener('click', () => dlg.close());
-    dlg.querySelector('[data-g="go"]').addEventListener('click', () => { const ok = PIC.list.map(p => p.result).filter(r => r && r.art !== 'nichts'); if (!ok.length) return;
+    dlg.querySelector('[data-g="go"]').addEventListener('click', () => { const ok = PIC.list.map(picFinal).filter(r => r && r.art !== 'nichts'); if (!ok.length) return;
       let b; try { b = buildFromPics(ok, dlg.querySelector('#pic-furn').checked); } catch (err) { console.error(err); toast(tr('Daraus ließ sich kein Haus bauen: {a}', { a: err.message }), 'error'); return; }
-      setLayer('house'); checkpoint(); state = b.state; P.sel = null; T3.sel = null; T3.fitted = false; T3.envKey = ''; afterStateReplaced(); setMode('plan'); fitPlan(); dlg.close(); for (const p of PIC.list) URL.revokeObjectURL(p.url); PIC.list = [];
+      setLayer('house'); checkpoint(); state = b.state; P.sel = null; T3.sel = null; T3.fitted = false; T3.envKey = ''; afterStateReplaced(); setMode('plan'); fitPlan(); dlg.close(); for (const p of PIC.list) URL.revokeObjectURL(p.url); PIC.list = []; PIC.area = ''; dlg.querySelector('#pic-area').value = '';
       toast(b.unused ? tr('Haus gebaut. {a} Raumfotos passten zu keinem Raum im Plan. Rückgängig ist möglich.', { a: b.unused }) : tr('Haus gebaut. Bitte Maße prüfen – Rückgängig ist möglich.')); });
   }
   drawPics(); if (!dlg.open) dlg.showModal();
 }
 function addPics(files) {
-  for (const f of [...files]) { if (!/^image\/|pdf$/.test(f.type) && !/\.(heic|pdf|webp)$/i.test(f.name)) { toast(tr('„{a}“ ist kein Bild.', { a: f.name }), 'error'); continue; } if (PIC.list.length >= 20) { toast(tr('Höchstens 20 Bilder auf einmal.'), 'error'); break; } PIC.list.push({ id: uid(), file: f, name: f.name, url: URL.createObjectURL(f), state: 'wait' }); }
+  for (const f of [...files]) { if (!/^image\/|pdf$/.test(f.type) && !/\.(heic|pdf|webp)$/i.test(f.name)) { toast(tr('„{a}“ ist kein Bild.', { a: f.name }), 'error'); continue; } if (PIC.list.length >= 20) { toast(tr('Höchstens 20 Bilder auf einmal.'), 'error'); break; } PIC.list.push({ id: uid(), file: f, name: f.name, url: URL.createObjectURL(f), state: 'wait', edit: {} }); }
   drawPics(); readPics();
 }
-async function readPics() {
-  const run = ++PIC.run; drawPics();
-  for (let p; run === PIC.run && (p = PIC.list.find(x => x.state === 'wait'));) {
-    p.state = 'run'; drawPics();
-    try { const r = await fetch('/api/import' + (PIC.area ? '?wohnflaeche=' + encodeURIComponent(PIC.area) : ''), { method: 'POST', headers: { 'content-type': /^(image\/|application\/pdf)/.test(p.file.type) ? p.file.type : 'application/octet-stream' }, body: p.file }), j = await r.json(); if (!r.ok) throw new Error(j.fehler); p.result = j; p.state = 'done'; }
-    catch (err) { p.state = 'error'; p.error = err instanceof TypeError ? 'Der Import-Dienst antwortet nicht. Läuft er noch?' : err.message; }
-    if (run !== PIC.run) { if (p.state === 'done' && p.result.art === 'plan' && p.result.massstab !== 'm2') p.state = 'wait'; }
-    drawPics();
-  }
-  if (run !== PIC.run) return;
+async function picRead(p) {
+  if (!PIC.on) { try { PIC.mod ||= import('./import-api/browser.mjs'); return await (await PIC.mod).leseBild(p.file, { art: p.art }); } catch (err) { if (err instanceof TypeError) { PIC.mod = null; throw new Error('Die Erkennung konnte nicht geladen werden. Bist du online?'); } throw err; } }
+  let r; try { r = await fetch('/api/import' + (p.art ? '?art=' + p.art : ''), { method: 'POST', headers: { 'content-type': /^(image\/|application\/pdf)/.test(p.file.type) ? p.file.type : 'application/octet-stream' }, body: p.file }); } catch { throw new Error('Der Import-Dienst antwortet nicht. Läuft er noch?'); }
+  const j = await r.json(); if (!r.ok) throw new Error(j.fehler); return j;
+}
+async function readPics() { // ein Bild nach dem anderen; neue Bilder werden während des Lesens mit abgeholt
+  if (PIC.busy) return; PIC.busy = true;
+  try { for (let p; (p = PIC.list.find(x => x.state === 'wait'));) { p.state = 'run'; drawPics(); try { p.result = await picRead(p); p.state = 'done'; } catch (err) { p.state = 'error'; p.error = err.message; } drawPics(); } }
+  finally { PIC.busy = false; if (!$('#pic-dlg')?.open) PIC.mod?.then(m => m.fertig()).catch(() => {}); }
+}
+// Nur Text und Vorschau erneuern: Eingabefelder behalten den Fokus
+function picRefresh(p) {
+  const row = p.row; if (!row || p.result?.art !== 'plan') return; const r = picFinal(p);
+  row.querySelector('.pt span').textContent = picInfo(p); row.querySelector('svg').outerHTML = picSvg(r);
+  row.querySelectorAll('.picrooms input[data-f="m2"]').forEach(el => { const x = r.raeume[+el.dataset.i]; el.placeholder = '≈ ' + dec(x.m2, 1); el.classList.toggle('off', picOff(x)); });
 }
 function drawPics() {
   const dlg = $('#pic-dlg'); if (!dlg) return; const box = dlg.querySelector('.piclist');
   const title = p => p.result?.art === 'plan' ? tr('Grundriss') : p.result?.art === 'foto' ? tr(p.result.raum) : p.name;
-  box.innerHTML = PIC.list.map(p => `<div class="picrow" data-id="${p.id}">${p.result?.art === 'plan' ? picSvg(p.result) : `<img src="${p.url}" alt="">`}<div class="pt"><b>${esc(title(p))}</b><span>${esc(picInfo(p))}</span></div><button class="x" aria-label="${tr('Entfernen')}">×</button></div>`).join('');
-  box.querySelectorAll('.x').forEach(b => b.addEventListener('click', () => { const id = b.closest('.picrow').dataset.id; URL.revokeObjectURL(PIC.list.find(p => p.id === id)?.url); PIC.list = PIC.list.filter(p => p.id !== id); drawPics(); }));
+  for (const el of [...box.children]) if (!PIC.list.some(p => p.row === el)) el.remove();
+  for (const p of PIC.list) {
+    if (p.row && p.drawn === p.state) continue; p.drawn = p.state; const old = p.row, row = p.row = document.createElement('div'); row.className = 'picrow'; const f = p.result && picFinal(p), plan = f?.art === 'plan', unsure = plan && f.raeume.some(x => !x.erkannt || picOff(x));
+    row.innerHTML = `${plan ? picSvg(f) : `<img src="${p.url}" alt="">`}<div class="pt"><b>${esc(title(p))}</b><span>${esc(picInfo(p))}</span></div><button class="x" aria-label="${tr('Entfernen')}">×</button>${plan ? `<details${unsure ? ' open' : ''}><summary>${tr('Räume prüfen und korrigieren')}</summary><div class="picrooms">${f.raeume.map((x, i) => `<span>${i + 1}</span><input type="text" data-f="name" data-i="${i}" maxlength="40" value="${esc(tr(x.name))}" aria-label="${tr('Name')} ${i + 1}"><input type="text" inputmode="decimal" data-f="m2" data-i="${i}" value="${x.m2Plan ? dec(x.m2Plan, 1) : ''}" aria-label="m² ${i + 1}">`).join('')}</div></details>` : f?.art === 'nichts' && f.grund !== 'keine-raeume' ? `<button class="btn small" data-g="force">${tr('Trotzdem als Grundriss lesen')}</button>` : ''}`;
+    row.querySelector('.x').addEventListener('click', () => { URL.revokeObjectURL(p.url); PIC.list = PIC.list.filter(q => q !== p); drawPics(); });
+    row.querySelector('[data-g="force"]')?.addEventListener('click', () => { p.art = 'plan'; p.result = null; p.state = 'wait'; drawPics(); readPics(); });
+    row.querySelectorAll('.picrooms input').forEach(el => el.addEventListener('input', () => { const e = p.edit[el.dataset.i] ||= {}; if (el.dataset.f === 'name') e.name = el.value.trim(); else { const v = parseFloat(el.value.replace(',', '.')); e.m2 = v > 0.3 && v < 1000 ? v : null; } picRefresh(p); }));
+    if (old?.isConnected) old.replaceWith(row); else box.append(row); picRefresh(p);
+  }
   const busy = PIC.list.some(p => p.state === 'wait' || p.state === 'run'), ok = PIC.list.some(p => p.result && p.result.art !== 'nichts');
   dlg.querySelector('[data-g="go"]').disabled = busy || !ok;
 }

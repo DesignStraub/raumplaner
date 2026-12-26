@@ -3,15 +3,19 @@
 // Drei Lesarten (dicke Wände, Wände als Doppellinie, dünne Striche) laufen durch; die am besten zu den Beschriftungen passt, gewinnt.
 
 const RAUMWORT = /wohn|ess|koch|küche|kuche|kitchen|bad\b|bath|wc|toilet|dusch|flur|diele|gang|hall|schlaf|bed|kind|child|büro|buro|office|arbeit|zimmer|room|gast|abstell|hwr|hauswirt|keller|balkon|balcon|terras|loggia|garder|ankleide|studio|galerie|speis|vorrat|storage|technik|heizung|garage|living|dining|dress|windfang|empfang|lager/i;
-const FLAECHE = /(\d{1,3}(?:[.,]\d{1,2})?)\s*(?:qm|m\s?[²2zг³=?*'"°])/i;
+const FLAECHE = /(?<![\p{L}\d.,])(\d{1,3}(?:[.,]\d{1,2})?)\s*(?:qm|m{1,2}\s?[²2zг³=?*'"°]|m[^\s.,;:)\/m-](?![\p{L}\d]))/iu;
 const MASS = /(\d{1,2}[.,]\d{1,2})\s*m?\s*[x×*]\s*(\d{1,2}[.,]\d{1,2})/i;
+// Verlesene Raumnamen richten: „Wo nen“ → „Wohnen“, „Schlatzimmer“ → „Schlafzimmer“
+const WOERTER = ['Wohnen', 'Wohnzimmer', 'Essen', 'Esszimmer', 'Kochen', 'Küche', 'Wohnküche', 'Bad', 'Badezimmer', 'Gäste-WC', 'Dusche', 'Flur', 'Diele', 'Schlafen', 'Schlafzimmer', 'Eltern', 'Kind', 'Kinderzimmer', 'Büro', 'Arbeiten', 'Arbeitszimmer', 'Zimmer', 'Gäste', 'Gästezimmer', 'Abstellraum', 'Hauswirtschaft', 'Hauswirtschaftsraum', 'Keller', 'Balkon', 'Terrasse', 'Loggia', 'Garderobe', 'Ankleide', 'Studio', 'Galerie', 'Speisekammer', 'Vorratsraum', 'Technik', 'Heizung', 'Garage', 'Windfang', 'Lager', 'Kitchen', 'Bedroom', 'Bathroom', 'Living room', 'Dining room', 'Hallway', 'Office', 'Storage'];
+function abstand(a, b) { let v = Array.from({ length: b.length + 1 }, (_, i) => i); for (let i = 1; i <= a.length; i++) { const z = [i]; for (let j = 1; j <= b.length; j++) z[j] = Math.min(z[j - 1] + 1, v[j] + 1, v[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); v = z; } return v[b.length]; }
+const richte = name => name.split(/(\s*[/&+]\s*)/).map(t => { const k = t.toLowerCase(); if (k.length < 4 || /^\s*[/&+]/.test(t)) return t; let best = null; for (const w of WOERTER) { const d = abstand(k, w.toLowerCase()); if (d <= (w.length >= 8 ? 2 : w.length >= 4 ? 1 : 0) && (!best || d < best[0])) best = [d, w]; } return best && best[0] ? best[1] : t; }).join('');
 const zahl = s => parseFloat(s.replace(',', '.'));
 
 export function beschriftungen(texte) {
   const namen = [], flaechen = []; let gesamt = null;
   for (const t of texte) {
     const cx = (t.x0 + t.x1) / 2, cy = (t.y0 + t.y1) / 2, h = t.y1 - t.y0, f = t.t.match(FLAECHE), d = t.t.match(MASS);
-    const wort = t.t.replace(FLAECHE, ' ').replace(MASS, ' ').replace(/ca\.?|[^\p{L}\s/&.+-]/giu, ' ').replace(/\s+/g, ' ').replace(/^[\s./&+-]+|[\s/&+-]+$/g, '').trim();
+    let wort = t.t.replace(FLAECHE, ' ').replace(MASS, ' ').replace(/ca\.?|[^\p{L}\s/&.+-]/giu, ' ').replace(/\s+/g, ' ').replace(/^[\s./&+-]+|[\s/&+-]+$/g, '').trim(); wort = richte(wort);
     if (f && /wohnfl|gesamt|total|grundfl|nutzfl/i.test(t.t)) { gesamt = zahl(f[1]); continue; }
     if (f || d) flaechen.push({ m2: f ? zahl(f[1]) : zahl(d[1]) * zahl(d[2]), cx, cy, h });
     if (wort.length >= 2 && /\p{L}{2}/u.test(wort) && wort.length < 30) namen.push({ name: wort.length > 3 && wort === wort.toUpperCase() ? wort.toLowerCase().replace(/(^|[\s/&-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase()) : wort[0].toUpperCase() + wort.slice(1), sicher: RAUMWORT.test(wort), cx, cy, h });
@@ -35,6 +39,25 @@ function schwarz(g, w, h) {
       if (v < 205 && (v < mean * 0.82 || v < 60)) m[y * w + x] = 1; } }
   return m;
 }
+// Für die Texterkennung im Browser: alles löschen, was zu groß für einen Buchstaben ist (Wände, Türbögen, Möbel)
+export function nurText(g, w, h) {
+  const S = Math.max(w, h), m = schwarz(g, w, h), t = new Uint8Array(w * h), o = new Uint8Array(w * h).fill(255), maxH = S * 0.034, maxB = S * 0.05, stapel = [];
+  for (let i = 0; i < w * h; i++) {
+    if (!m[i] || t[i]) continue; const c = []; let x0 = w, x1 = 0, y0 = h, y1 = 0; stapel.push(i); t[i] = 1;
+    while (stapel.length) { const k = stapel.pop(), x = k % w, y = (k - x) / w; c.push(k); if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const X = x + u, Y = y + v, q = Y * w + X; if (X >= 0 && Y >= 0 && X < w && Y < h && m[q] && !t[q]) { t[q] = 1; stapel.push(q); } } }
+    if (y1 - y0 > maxH || x1 - x0 > maxB || c.length < 3) continue;
+    for (const k of c) for (const q of [k, k - 1, k + 1, k - w, k + w]) if (q >= 0 && q < w * h) o[q] = Math.min(o[q], g[q]); // Rand mitnehmen, damit die Buchstaben weich bleiben
+  }
+  return o;
+}
+// Zeichnung oder Foto? Pläne bestehen überwiegend aus glatter Fläche, auch abfotografiert mit Schatten
+export function flaechenanteil(g, w, h) {
+  let glatt = 0, n = 0; const r = 6;
+  for (let y = r; y < h - r; y += 3) for (let x = r; x < w - r; x += 3) { const i = y * w + x, v = g[i]; n++; if (v > 90 && Math.abs(g[i - r] - v) < 7 && Math.abs(g[i + r] - v) < 7 && Math.abs(g[i - r * w] - v) < 7 && Math.abs(g[i + r * w] - v) < 7) glatt++; }
+  return glatt / n;
+}
+export const istZeichnung = (g, w, h) => flaechenanteil(g, w, h) > 0.62;
 // Schieflage: bei der richtigen Drehung sammeln sich Wandpixel in wenigen Zeilen und Spalten
 function schieflage(m, w, h) {
   const px = []; for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) if (m[y * w + x]) px.push(x - w / 2, y - h / 2);
@@ -154,7 +177,7 @@ function lesart(art, m, w, h, marken) {
   const mitM2 = liste.map(r => [r, r.marken.reduce((s, b) => s + (b.m2 || 0), 0)]).filter(([, m2]) => m2 > 0), q = mitM2.map(([r, m2]) => Math.sqrt(m2 / r.px)).sort((a, b) => a - b);
   const mpp = q.length ? q[q.length >> 1] : null;
   let punkte = art === 'doppel' ? -1.5 : 0; for (const r of liste) { const echte = r.marken.filter(b => b.sicher || b.m2 != null).length; punkte += echte ? 2 - (echte - 1) * 0.8 : -0.35; }
-  if (mpp) for (const [r, m2] of mitM2) punkte += 1.5 * (1 - Math.min(1, 3 * Math.abs(r.px * mpp * mpp / m2 - 1)));
+  if (mpp) for (const [r, m2] of mitM2) { const q = r.px * mpp * mpp / m2; punkte += 1.5 * (1 - Math.min(1, 3 * Math.abs(q - 1))) - (q < 0.6 || q > 1.7 ? 1.5 : 0); } // grober Widerspruch: Raum falsch geschnitten
   return { art, punkte, liste, find, id, nx, ny, X, Y, H, V, T, mpp, roh, m };
 }
 function transponiertLang(m, w, h) { const o = new Uint16Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) o[x * h + y] = m[y * w + x]; return o; }

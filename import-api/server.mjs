@@ -50,7 +50,7 @@ async function importiere(daten, { art, wohnflaeche }) {
 const antwort = (res, status, o) => { res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }); res.end(JSON.stringify(o)); };
 const koerper = req => new Promise((ok, nein) => { const t = []; let n = 0; req.on('data', d => { n += d.length; if (n > MAX) { nein(Object.assign(new Error('Das Bild ist größer als 25 MB.'), { status: 413 })); req.resume(); } else t.push(d); }); req.on('end', () => ok(Buffer.concat(t))); req.on('error', nein); });
 const HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`]), EIGEN = new Set([...HOSTS].map(h => 'http://' + h));
-const TYP = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml' };
+const TYP = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml' };
 
 http.createServer(async (req, res) => {
   try {
@@ -68,7 +68,7 @@ http.createServer(async (req, res) => {
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return antwort(res, 405, { fehler: 'Nicht erlaubt.' });
     const p = url.pathname === '/' ? '/index.html' : url.pathname;
-    if (p !== '/index.html' && !/^\/video\/[\w-]+\.js$/.test(p)) return antwort(res, 404, { fehler: 'Nicht gefunden.' });
+    if (p !== '/index.html' && !/^\/video\/[\w-]+\.js$|^\/import-api\/(plan|plan-worker|browser)\.mjs$/.test(p)) return antwort(res, 404, { fehler: 'Nicht gefunden.' });
     const inhalt = fs.readFileSync(path.join(HIER, '..', p)); res.writeHead(200, { 'content-type': TYP[path.extname(p)], 'cache-control': 'no-store' }); res.end(req.method === 'HEAD' ? '' : inhalt);
   } catch (e) { if (!e.status) console.error(e); if (!res.headersSent) antwort(res, e.status || 500, { fehler: e.message }); }
 }).on('error', e => { console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} ist belegt – läuft der Import schon?` : e.message); process.exit(1); })
