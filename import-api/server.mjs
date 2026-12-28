@@ -27,7 +27,7 @@ async function vorbereiten() { // Bildleser einmal übersetzen und das Texterken
 }
 async function sehen(datei) {
   const n = path.join(os.tmpdir(), 'raumplaner-' + randomUUID()), raw = n + '.raw', jpg = n + '.jpg';
-  try { const { stdout } = await start(SEHEN, [datei, raw, jpg], { maxBuffer: 8e6, timeout: 120000 }); return { ...JSON.parse(stdout), g: new Uint8Array(fs.readFileSync(raw)), jpg: fs.readFileSync(jpg) }; }
+  try { const { stdout } = await start(SEHEN, [datei, raw, jpg], { maxBuffer: 8e6, timeout: 120000 }); const j = JSON.parse(stdout), d = new Uint8Array(fs.readFileSync(raw)), n = j.w * j.h; return { ...j, g: d.subarray(0, n), bunt: d.subarray(n), jpg: fs.readFileSync(jpg) }; }
   catch (e) { throw Object.assign(new Error((e.stderr || '').trim() || 'Das Bild ließ sich nicht lesen.'), { status: 422 }); }
   finally { for (const f of [raw, jpg]) fs.rmSync(f, { force: true }); }
 }
@@ -68,7 +68,7 @@ http.createServer(async (req, res) => {
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return antwort(res, 405, { fehler: 'Nicht erlaubt.' });
     const p = url.pathname === '/' ? '/index.html' : url.pathname;
-    if (p !== '/index.html' && !/^\/video\/[\w-]+\.js$|^\/import-api\/(plan|plan-worker|browser)\.mjs$/.test(p)) return antwort(res, 404, { fehler: 'Nicht gefunden.' });
+    if (p !== '/index.html' && !/^\/video\/[\w-]+\.js$|^\/import-api\/(plan|plan-worker|browser|waende)\.mjs$/.test(p)) return antwort(res, 404, { fehler: 'Nicht gefunden.' });
     const inhalt = fs.readFileSync(path.join(HIER, '..', p)); res.writeHead(200, { 'content-type': TYP[path.extname(p)], 'cache-control': 'no-store' }); res.end(req.method === 'HEAD' ? '' : inhalt);
   } catch (e) { if (!e.status) console.error(e); if (!res.headersSent) antwort(res, e.status || 500, { fehler: e.message }); }
 }).on('error', e => { console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} ist belegt – läuft der Import schon?` : e.message); process.exit(1); })

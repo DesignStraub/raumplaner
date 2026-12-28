@@ -1,4 +1,4 @@
-// Liest ein Bild (JPG, PNG, HEIC, WebP, PDF Seite 1), gibt Graustufen, ein kleines JPEG und den erkannten Text zurück.
+// Liest ein Bild (JPG, PNG, HEIC, WebP, PDF Seite 1), gibt Graustufen und Farbigkeit, ein kleines JPEG und den erkannten Text zurück.
 // Aufruf: sehen <bild> <graustufen.raw> <klein.jpg>   Alles läuft auf diesem Mac (Apple Vision), nichts geht ins Netz.
 import AppKit
 import Vision
@@ -21,14 +21,19 @@ func zeichne(_ maxSeite: CGFloat, vergroessern: Bool) -> CGImage {
   return bild
 }
 
-let gross = zeichne(1200, vergroessern: true), w = gross.width, h = gross.height
-var grau = [UInt8](repeating: 255, count: w * h)
+let gross = zeichne(max(1200, min(2000, max(bw, bh))), vergroessern: true), w = gross.width, h = gross.height
+var grau = [UInt8](repeating: 255, count: w * h), rgba = [UInt8](repeating: 255, count: w * h * 4), bunt = [UInt8](repeating: 0, count: w * h)
+rgba.withUnsafeMutableBytes { p in
+  let c = CGContext(data: p.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+  c.draw(gross, in: CGRect(x: 0, y: 0, width: w, height: h))
+}
+for i in 0..<(w * h) { let r = rgba[i * 4], g = rgba[i * 4 + 1], b = rgba[i * 4 + 2]; bunt[i] = max(r, g, b) - min(r, g, b) }
 grau.withUnsafeMutableBytes { p in
   let c = CGContext(data: p.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)!
   c.draw(gross, in: CGRect(x: 0, y: 0, width: w, height: h))
 }
 do {
-  try Data(grau).write(to: URL(fileURLWithPath: a[2]))
+  try Data(grau + bunt).write(to: URL(fileURLWithPath: a[2]))
   guard let jpg = NSBitmapImageRep(cgImage: zeichne(896, vergroessern: false)).representation(using: .jpeg, properties: [.compressionFactor: 0.85]) else { ende("JPEG fehlgeschlagen") }
   try jpg.write(to: URL(fileURLWithPath: a[3]))
   let r = VNRecognizeTextRequest(); r.recognitionLevel = .accurate; r.recognitionLanguages = ["de-DE", "en-US"]; r.usesLanguageCorrection = false

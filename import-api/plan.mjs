@@ -1,8 +1,11 @@
 // Grundriss-Bild (Graustufen + erkannter Text) → Räume, Türen und Fenster in Metern.
 // Prinzip: gerade Wandstücke messen, zu Linien ordnen, Tür-/Fensterlücken schließen, eingeschlossene Flächen sind Räume.
-// Drei Lesarten (dicke Wände, Wände als Doppellinie, dünne Striche) laufen durch; die am besten zu den Beschriftungen passt, gewinnt.
+// Vier Lesarten laufen durch: gefüllte Wände (waende.mjs, auch schräg) und hier dicke Wände, Doppellinien und dünne Striche;
+// die am besten zu den Beschriftungen passt, gewinnt.
 
-const RAUMWORT = /wohn|ess|koch|küche|kuche|kitchen|bad\b|bath|wc|toilet|dusch|flur|diele|gang|hall|schlaf|bed|kind|child|büro|buro|office|arbeit|zimmer|room|gast|abstell|hwr|hauswirt|keller|balkon|balcon|terras|loggia|garder|ankleide|studio|galerie|speis|vorrat|storage|technik|heizung|garage|living|dining|dress|windfang|empfang|lager/i;
+import { massstabAus, planbereich, satteWaende } from './waende.mjs';
+
+const RAUMWORT = /wohn|ess|koch|küche|kuche|kitchen|bad\b|bath|wc|toilet|dusch|flur|diele|gang|hall|schlaf|bed|kind|child|büro|buro|office|arbeit|zimmer|room|gast|abstell|hwr|hauswirt|keller|balkon|balcon|terras|loggia|garder|ankleide|studio|galerie|speis|vorrat|storage|technik|heizung|garage|treppe|stiege|eltern|gard\b|abst\b|kammer|hobby|sauna|patio|erker|entree|vorraum|living|dining|dress|windfang|empfang|lager/i;
 const FLAECHE = /(?<![\p{L}\d.,])(\d{1,3}(?:[.,]\d{1,2})?)\s*(?:qm|m{1,2}\s?[²2zг³=?*'"°]|m[^\s.,;:)\/m-](?![\p{L}\d]))/iu;
 const MASS = /(\d{1,2}[.,]\d{1,2})\s*m?\s*[x×*]\s*(\d{1,2}[.,]\d{1,2})/i;
 // Verlesene Raumnamen richten: „Wo nen“ → „Wohnen“, „Schlatzimmer“ → „Schlafzimmer“
@@ -17,7 +20,7 @@ export function beschriftungen(texte) {
     const cx = (t.x0 + t.x1) / 2, cy = (t.y0 + t.y1) / 2, h = t.y1 - t.y0, f = t.t.match(FLAECHE), d = t.t.match(MASS);
     let wort = t.t.replace(FLAECHE, ' ').replace(MASS, ' ').replace(/ca\.?|[^\p{L}\s/&.+-]/giu, ' ').replace(/\s+/g, ' ').replace(/^[\s./&+-]+|[\s/&+-]+$/g, '').trim(); wort = richte(wort);
     if (f && /wohnfl|gesamt|total|grundfl|nutzfl/i.test(t.t)) { gesamt = zahl(f[1]); continue; }
-    if (f || d) flaechen.push({ m2: f ? zahl(f[1]) : zahl(d[1]) * zahl(d[2]), cx, cy, h });
+    if ((f || d) && !flaechen.some(q => Math.abs(q.m2 - (f ? zahl(f[1]) : zahl(d[1]) * zahl(d[2]))) < 0.01 && Math.abs(q.cx - cx) < h * 4 && Math.abs(q.cy - cy) < h * 2)) flaechen.push({ m2: f ? zahl(f[1]) : zahl(d[1]) * zahl(d[2]), cx, cy, h });
     if (wort.length >= 2 && /\p{L}{2}/u.test(wort) && wort.length < 30) namen.push({ name: wort.length > 3 && wort === wort.toUpperCase() ? wort.toLowerCase().replace(/(^|[\s/&-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase()) : wort[0].toUpperCase() + wort.slice(1), sicher: RAUMWORT.test(wort), cx, cy, h });
   }
   const out = namen.map(n => ({ ...n, m2: null })), frei = new Set(flaechen);
@@ -57,7 +60,14 @@ export function flaechenanteil(g, w, h) {
   for (let y = r; y < h - r; y += 3) for (let x = r; x < w - r; x += 3) { const i = y * w + x, v = g[i]; n++; if (v > 90 && Math.abs(g[i - r] - v) < 7 && Math.abs(g[i + r] - v) < 7 && Math.abs(g[i - r * w] - v) < 7 && Math.abs(g[i + r * w] - v) < 7) glatt++; }
   return glatt / n;
 }
-export const istZeichnung = (g, w, h) => flaechenanteil(g, w, h) > 0.62;
+// Möblierte Pläne haben Bodenmuster und Schatten, stehen aber auf einfarbigem Grund
+export function randEinfarbig(g, w, h) {
+  const r = Math.max(2, Math.round(Math.max(w, h) * 0.012)), H = new Float64Array(256); let n = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (x >= r && x < w - r && y >= r && y < h - r) continue; H[g[y * w + x]]++; n++; }
+  let b = 0; for (let t = 150; t < 256; t++) { let s = 0; for (let q = -4; q <= 4; q++) s += H[t + q] || 0; if (s > b) b = s; } return b / n;
+}
+export const istZeichnung = (g, w, h) => flaechenanteil(g, w, h) > 0.62 || randEinfarbig(g, w, h) > 0.8;
+export const bereich = ({ g, bunt, w, h }) => { const b = planbereich(g, bunt, w, h, schwarz(g, w, h)); return b && [b.x0 / w, b.y0 / h, b.x1 / w, b.y1 / h]; };
 // Schieflage: bei der richtigen Drehung sammeln sich Wandpixel in wenigen Zeilen und Spalten
 function schieflage(m, w, h) {
   const px = []; for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) if (m[y * w + x]) px.push(x - w / 2, y - h / 2);
@@ -173,9 +183,8 @@ function lesart(art, m, w, h, marken) {
     R = raeume();
   }
   const liste = [...R.values()].filter(r => r.px > gesamtPx * 0.004); if (!liste.length) return null;
-  // Maßstab aus den m²-Angaben (Median ist unempfindlich gegen einzelne Lesefehler)
-  const mitM2 = liste.map(r => [r, r.marken.reduce((s, b) => s + (b.m2 || 0), 0)]).filter(([, m2]) => m2 > 0), q = mitM2.map(([r, m2]) => Math.sqrt(m2 / r.px)).sort((a, b) => a - b);
-  const mpp = q.length ? q[q.length >> 1] : null;
+  // Maßstab aus den m²-Angaben
+  const mitM2 = liste.map(r => [r, r.marken.reduce((s, b) => s + (b.m2 || 0), 0)]).filter(([, m2]) => m2 > 0), mpp = massstabAus(mitM2);
   let punkte = art === 'doppel' ? -1.5 : 0; for (const r of liste) { const echte = r.marken.filter(b => b.sicher || b.m2 != null).length; punkte += echte ? 2 - (echte - 1) * 0.8 : -0.35; }
   if (mpp) for (const [r, m2] of mitM2) { const q = r.px * mpp * mpp / m2; punkte += 1.5 * (1 - Math.min(1, 3 * Math.abs(q - 1))) - (q < 0.6 || q > 1.7 ? 1.5 : 0); } // grober Widerspruch: Raum falsch geschnitten
   return { art, punkte, liste, find, id, nx, ny, X, Y, H, V, T, mpp, roh, m };
@@ -209,14 +218,51 @@ function geschoss(texte) {
   return null;
 }
 
-export function lesePlan({ g, w, h, texte }, { wohnflaeche = null } = {}) {
+// Auf den Plan zuschneiden und auf einheitliche Größe bringen
+function zuschnitt(g, bunt, w, h, texte, seite = 1200) {
+  const f0 = Math.min(1, seite / Math.max(w, h)), k = f0 < 1 ? skaliert(g, w, h, 0, 0, w, h, f0) : { g, w, h }, b = planbereich(k.g, bunt && (f0 < 1 ? skaliert(bunt, w, h, 0, 0, w, h, f0).g : bunt), k.w, k.h, schwarz(k.g, k.w, k.h)) || { x0: 0, y0: 0, x1: k.w, y1: k.h };
+  const x0 = b.x0 / f0, y0 = b.y0 / f0, x1 = Math.min(w, b.x1 / f0), y1 = Math.min(h, b.y1 / f0), f = Math.min(4, seite / Math.max(x1 - x0, y1 - y0));
+  const u = v => (v - x0) * f, v = q => (q - y0) * f; return { ...skaliert(g, w, h, x0, y0, x1, y1, f), bunt: bunt && skaliert(bunt, w, h, x0, y0, x1, y1, f).g, f, x0, y0, texte: texte.map(t => ({ ...t, x0: u(t.x0), x1: u(t.x1), y0: v(t.y0), y1: v(t.y1) })) };
+}
+function skaliert(g, w, h, x0, y0, x1, y1, f) {
+  const W = Math.max(1, Math.round((x1 - x0) * f)), H = Math.max(1, Math.round((y1 - y0) * f)), o = new Uint8Array(W * H), n = Math.max(1, Math.round(1 / f));
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let s = 0; for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) { const X = Math.min(w - 1.001, Math.max(0, x0 + (x + (a + 0.5) / n) / f - 0.5)), Y = Math.min(h - 1.001, Math.max(0, y0 + (y + (b + 0.5) / n) / f - 0.5)), i = X | 0, j = Y | 0, u = X - i, v = Y - j, k = j * w + i; s += (g[k] * (1 - u) + g[k + 1] * u) * (1 - v) + (g[k + w] * (1 - u) + g[k + w + 1] * u) * v; } o[y * W + x] = s / (n * n); }
+  return { g: o, w: W, h: H };
+}
+const UEBLICH = [[/wohn|living/i, 23], [/schlaf|eltern|bedroom/i, 14.5], [/kind|gast|gäste|büro|arbeit|office|zimmer|room/i, 12], [/küche|koch|kitchen/i, 9], [/^wc|gäste-wc|toilet/i, 2], [/bad|bath|dusch/i, 5.5], [/flur|diele|hall/i, 7.5]];
+// Ergebnis der gefüllten Wände in Meter umrechnen
+function ausSatt(z, { wohnflaeche, gesamt, texte, winkel, w, h, alle, marken }) {
+  const S = Math.max(w, h), hinweise = [], ges = z.liste.reduce((s, r) => s + r.px, 0), ganz = wohnflaeche || gesamt; let mpp = z.mpp, quelle = 'm2';
+  if (!mpp && ganz) { mpp = Math.sqrt(ganz / ges); quelle = 'gesamt'; }
+  if (!mpp) { // ohne Angaben: übliche Türbreite, übliche Raumgrößen und Wandstärke abwägen (der mittlere Wert zählt)
+    const mitte = l => l.sort((a, b) => a - b)[l.length >> 1], t = z.oeff.filter(o => !o.aussen && (o.bogen || (o.blatt && !o.linien)) && o.G > S * 0.03).map(o => o.G), s = [];
+    const art = z.liste.flatMap(r => { const n = r.marken.filter(b => b.sicher && b.name); if (n.length !== 1) return []; const u = UEBLICH.find(([re]) => re.test(n[0].name)); return u ? [Math.sqrt(u[1] / r.px)] : []; });
+    if (t.length > 1) s.push(0.88 / mitte(t)); if (art.length > 1) s.push(mitte(art)); s.push(0.32 / z.T); s.sort((a, b) => a - b); mpp = s.length === 2 ? Math.sqrt(s[0] * s[1]) : s[s.length >> 1]; if (s.length === 1) mpp = Math.sqrt(75 / ges); quelle = 'ueblich';
+  }
+  const alleP = z.liste.flatMap(r => r.punkte), x0 = Math.min(...alleP.map(p => p[0])), y0 = Math.min(...alleP.map(p => p[1])), r2 = v => Math.round(v * 100) / 100, M = v => Math.round(v * mpp * 50) / 50; let nr = 0;
+  const nummer = new Map(z.liste.map((r, i) => [r.r, i]));
+  const raeume = z.liste.map(r => { const s = [...r.marken].sort((a, b) => b.sicher - a.sicher), namen = [...new Set(s.filter(b => b.name && b.sicher).map(b => b.name))], name = namen.length ? namen.slice(0, 3).join(' / ') : s.find(b => b.name)?.name || `Raum ${++nr}`, soll = r.marken.reduce((a, b) => a + (b.m2 || 0), 0) || null, ist = r.px * mpp * mpp;
+    if (soll && Math.abs(ist / soll - 1) > 0.12) hinweise.push({ art: 'flaeche', raum: name, soll: r2(soll), ist: Math.round(ist * 10) / 10 }); if (namen.length > 1) hinweise.push({ art: 'zusammen', raum: name });
+    return { name, erkannt: !!namen.length, m2: Math.round(ist * 10) / 10, m2Plan: soll, punkte: r.punkte.map(p => [M(p[0] - x0), M(p[1] - y0)]) }; });
+  const oeffnungen = []; for (const o of z.oeff) { const mx = (o.p[0] + o.q[0]) / 2, my = (o.p[1] + o.q[1]) / 2; let best = null; // auf die nächste passende Raumkante setzen
+    for (const r of z.liste) if (o.r.includes(r.r)) r.punkte.forEach((a, i) => { const b = r.punkte[(i + 1) % r.punkte.length], G = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / G, uy = (b[1] - a[1]) / G; if (Math.abs(ux * (o.q[0] - o.p[0]) + uy * (o.q[1] - o.p[1])) < o.G * 0.9) return; const l = Math.max(0, Math.min(G, (mx - a[0]) * ux + (my - a[1]) * uy)), x = a[0] + ux * l, y = a[1] + uy * l, d = Math.hypot(x - mx, y - my); if (!best || d < best.d - 0.5) best = { d, x, y, r: ux < -0.001 || (Math.abs(ux) <= 0.001 && uy < 0) ? [-ux, -uy] : [ux, uy] }; });
+    const b = o.G * mpp; if (!best || best.d > z.T * 1.6 || b < 0.4) continue; const kammer = o.r.some(r => /bad|wc|dusch|kind|schlaf|eltern|küche|koch|büro|arbeit/i.test(raeume[nummer.get(r)]?.name || '')), typ = o.aussen ? ((o.linien || kammer ? o.bogen && !(kammer && o.linien) : o.blatt) && b < 1.6 ? 'tuer' : 'fenster') : b > 1.2 && !o.blatt ? 'durchgang' : b > 1.6 ? 'durchgang' : 'tuer'; if (typ === 'tuer' && b < 0.5) continue;
+    oeffnungen.push({ typ, x: r2((best.x - x0) * mpp), y: r2((best.y - y0) * mpp), richtung: best.r.map(v => Math.round(v * 1e4) / 1e4), breite: r2(Math.min(b, 4)), aussen: o.aussen, raeume: o.r.map(r => nummer.get(r) ?? null) }); }
+  if (quelle !== 'm2') hinweise.push({ art: 'massstab', quelle });
+  return { raeume, oeffnungen, wandstaerke: r2(Math.min(0.3, Math.max(0.1, z.T * mpp * 0.6))), massstab: quelle, lesart: 'satt', andere: alle.map(a => `${a.art} ${a.punkte.toFixed(1)}`), punkte: Math.round(z.punkte * 10) / 10, marken: marken.length, geschoss: geschoss(texte), winkel, lage: { x: x0, y: y0, mpp, w, h }, hinweise };
+}
+
+export function lesePlan(bild, { wohnflaeche = null } = {}) {
+  const alleTexte = bild.texte, k = zuschnitt(bild.g, bild.bunt, bild.w, bild.h, bild.texte), { w, h } = k; let { g, bunt, texte } = k;
   let m = schwarz(g, w, h); const winkel = schieflage(m, w, h);
-  if (Math.abs(winkel) >= 0.5) { g = drehe(g, w, h, winkel); m = schwarz(g, w, h);
+  if (Math.abs(winkel) >= 0.5) { g = drehe(g, w, h, winkel); bunt &&= drehe(bunt, w, h, winkel); m = schwarz(g, w, h);
     const c = Math.cos(winkel * Math.PI / 180), s = Math.sin(winkel * Math.PI / 180);
     texte = texte.map(t => { const X = (t.x0 + t.x1) / 2 - w / 2, Y = (t.y0 + t.y1) / 2 - h / 2, x = X * c - Y * s + w / 2, y = X * s + Y * c + h / 2, b = (t.x1 - t.x0) / 2, k = (t.y1 - t.y0) / 2; return { ...t, x0: x - b, x1: x + b, y0: y - k, y1: y + k }; }); }
+  const satt = satteWaende(g, bunt, w, h, m, beschriftungen(texte).marken);
   for (const t of texte) for (let y = Math.max(0, Math.floor(t.y0) - 2); y < Math.min(h, t.y1 + 2); y++) for (let x = Math.max(0, Math.floor(t.x0) - 2); x < Math.min(w, t.x1 + 2); x++) m[y * w + x] = 0;
   const { marken, gesamt } = beschriftungen(texte);
   const alle = ['dick', 'doppel', 'strich'].map(a => lesart(a, m, w, h, marken)).filter(Boolean).sort((a, b) => b.punkte - a.punkte), z = alle[0];
+  if (satt && satt.liste.length > 1 && satt.punkte + (satt.T < 10 ? -5 : satt.gesamt > 0.7 * (z?.liste.reduce((s, r) => s + r.px, 0) ?? 0) ? 10 : 3) >= (z?.punkte ?? -99)) { const p = ausSatt(satt, { wohnflaeche, gesamt, texte: alleTexte, winkel, w, h, alle: [satt, ...alle], marken }); p.lage.bild = { x: k.x0, y: k.y0, f: k.f }; return p; }
   if (!z) return { raeume: [], oeffnungen: [], marken: marken.length, hinweise: [] };
   const hinweise = [], S = Math.max(w, h), { find, id, nx, ny, X, Y, H, V, T } = z, drin = new Set(z.liste.map(r => r.r));
   // Türen und Fenster: entlang jeder Raumgrenze den Querschnitt ansehen (leer = Tür, mehrere dünne Linien = Fenster)
@@ -255,5 +301,5 @@ export function lesePlan({ g, w, h, texte }, { wohnflaeche = null } = {}) {
   }
   if (quelle !== 'm2') hinweise.push({ art: 'massstab', quelle });
   const dicke = [...H, ...V].map(l => [l.d * mpp, l.n]).sort((a, b) => a[0] - b[0]), halb = dicke.reduce((s, d) => s + d[1], 0) / 2; let s = 0, wd = 0.15; for (const [d, n] of dicke) { s += n; if (s >= halb) { wd = d; break; } }
-  return { raeume: raeume.map(({ r, ...x }) => x), oeffnungen, wandstaerke: r2(Math.min(0.3, Math.max(0.1, wd))), massstab: quelle, lesart: z.art, andere: alle.map(a => `${a.art} ${a.punkte.toFixed(1)}`), punkte: Math.round(z.punkte * 10) / 10, marken: marken.length, geschoss: geschoss(texte), winkel, hinweise };
+  return { raeume: raeume.map(({ r, ...x }) => x), oeffnungen, wandstaerke: r2(Math.min(0.3, Math.max(0.1, wd))), massstab: quelle, lesart: z.art, andere: alle.map(a => `${a.art} ${a.punkte.toFixed(1)}`), punkte: Math.round(z.punkte * 10) / 10, marken: marken.length, geschoss: geschoss(alleTexte), winkel, lage: { x: x0, y: y0, mpp, w, h, bild: { x: k.x0, y: k.y0, f: k.f } }, hinweise };
 }

@@ -1,4 +1,4 @@
 // Rechnet im Hintergrund, damit die Seite beim Lesen eines Plans bedienbar bleibt
-import { lesePlan, nurText, istZeichnung } from './plan.mjs';
-const kann = { lesePlan, nurText, istZeichnung };
+import { lesePlan, nurText, istZeichnung, bereich } from './plan.mjs';
+const kann = { lesePlan, nurText, istZeichnung, bereich };
 onmessage = ({ data: { id, was, args } }) => { try { postMessage({ id, ok: kann[was](...args) }); } catch (e) { postMessage({ id, fehler: e.message }); } };

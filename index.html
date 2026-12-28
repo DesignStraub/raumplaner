@@ -965,6 +965,7 @@ var I18N = { de: {}, en: {
 'Der PDF-Leser konnte nicht geladen werden. Bist du online?': 'The PDF reader could not be loaded. Are you online?',
 'Das PDF ließ sich nicht lesen.': 'The PDF could not be read.',
 'Dieses Bildformat kann der Browser nicht lesen. Bitte als JPG oder PNG speichern.': 'The browser cannot read this picture format. Please save it as JPG or PNG.',
+'Maßstab geschätzt, am besten Wohnfläche eintragen': 'Scale estimated, best to enter the living area',
 'Haus aus Bildern…': 'House from pictures…',
 'Haus aus Bildern': 'House from pictures',
 'Grundriss, Skizze oder Raumfotos aus einer Anzeige. Die Bilder werden nur auf diesem Rechner gelesen.': 'Floor plan, sketch or room photos from a listing. The pictures are read only on this computer.',
@@ -9134,7 +9135,7 @@ function picSvg(p) { // kleine Vorschau des erkannten Plans
   return `<svg class="picmap" viewBox="${-k * 2} ${-k * 2} ${x1 + k * 4} ${y1 + k * 4}" aria-hidden="true">${p.raeume.map(r => `<polygon points="${r.punkte.map(q => q.join()).join(' ')}" stroke-width="${k * 1.6}"/>`).join('')}${p.raeume.map((r, i) => { const c = interiorPoint(r.punkte); return `<text x="${c[0]}" y="${c[1] + k * 2.6}" font-size="${k * 7.5}" text-anchor="middle">${i + 1}</text>`; }).join('')}${p.oeffnungen.map(o => `<line class="${o.typ === 'fenster' ? 'f' : 't'}" x1="${o.x - o.richtung[0] * o.breite / 2}" y1="${o.y - o.richtung[1] * o.breite / 2}" x2="${o.x + o.richtung[0] * o.breite / 2}" y2="${o.y + o.richtung[1] * o.breite / 2}" stroke-width="${k * 2.4}"/>`).join('')}</svg>`;
 }
 const PIC_WHY = { foto: 'Sieht nach einem Foto aus. Raumfotos liest nur der lokale Import-Dienst (siehe README).', 'keine-raeume': 'Keine geschlossenen Räume erkannt. Hilfreich: gerade fotografieren, Wände kräftig nachziehen.', ollama: 'Kein Grundriss erkannt. Für Raumfotos muss Ollama laufen.', modell: 'Kein Grundriss erkannt. Für Raumfotos fehlt in Ollama ein Bildmodell.', aussenansicht: 'Außenansicht – daraus lassen sich keine Räume ablesen.', anderes: 'Weder Grundriss noch Raumfoto erkannt.' };
-const PIC_SCALE = { gesamt: 'Maßstab aus der Wohnfläche', tueren: 'Maßstab geschätzt (übliche Türbreite)', geschaetzt: 'Maßstab nur grob geschätzt' };
+const PIC_SCALE = { ueblich: 'Maßstab geschätzt, am besten Wohnfläche eintragen', gesamt: 'Maßstab aus der Wohnfläche', tueren: 'Maßstab geschätzt (übliche Türbreite)', geschaetzt: 'Maßstab nur grob geschätzt' };
 // Korrekturen (Name, m²) und die Wohnfläche auf das Gelesene anwenden; der Maßstab richtet sich nach den m²-Angaben
 function picFinal(p) {
   const r = p.result; if (r?.art !== 'plan') return r;
