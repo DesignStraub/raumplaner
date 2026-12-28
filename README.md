@@ -38,8 +38,8 @@ Dann http://localhost:8765 öffnen. Es wird nur `index.html` benötigt; [three.j
 
 Menü „…“ → „Haus aus Bildern…“ macht aus einem Grundriss oder einer Skizze (JPG, PNG, WebP, PDF) ein Projekt, direkt im Browser und ohne Installation. Das Bild bleibt auf dem Gerät. Mehrere Grundrisse werden zu mehreren Stockwerken. Raumnamen und m² lassen sich vor dem Bauen korrigieren; der Maßstab richtet sich nach den m², sonst nach der eingegebenen Wohnfläche oder üblichen Maßen (Türen, Räume, Wandstärke).
 
-- **So funktioniert es**: Wände, Türen und Fenster werden aus dem Bild gemessen (`import-api/plan.mjs`, im Hintergrund über `plan-worker.mjs`). Bei gefüllten Wänden (`import-api/waende.mjs`) zählen nur dicke Flächen im Wandton, Möbel, Maßlinien und Muster fallen weg; schräge Wände bleiben schräg. Texte liest [Tesseract](https://github.com/naptha/tesseract.js), PDFs öffnet [PDF.js](https://github.com/mozilla/pdf.js); beide werden erst bei Bedarf vom CDN geladen (`import-api/browser.mjs`).
-- **Grenzen**: Runde Wände werden eckig, Pläne aus Strichen oder Doppellinien nur rechtwinklig gelesen. Dachgeschosse mit großer Ziegelschraffur gelingen oft nur teilweise. Offen verbundene Räume können als ein Raum ankommen.
+- **So funktioniert es**: Wände, Türen und Fenster werden aus dem Bild gemessen (`import-api/plan.mjs`, im Hintergrund über `plan-worker.mjs`). Bei gefüllten Wänden (`import-api/waende.mjs`) zählen nur dicke Flächen im Wandton, Möbel, Maßlinien und Muster fallen weg; schräge Wände bleiben schräg. Räume ohne gelesenen Namen werden einzeln vergrößert nachgelesen. Texte liest [Tesseract](https://github.com/naptha/tesseract.js), PDFs öffnet [PDF.js](https://github.com/mozilla/pdf.js); beide werden erst bei Bedarf vom CDN geladen (`import-api/browser.mjs`).
+- **Grenzen**: Runde Wände werden eckig, Pläne aus Strichen oder Doppellinien nur rechtwinklig gelesen. Ziegelschraffur an Dachgeschossen wird als Dachfläche erkannt und zählt nicht zum Raum; sehr kleine Pläne mit winziger Schrift bleiben ungenau. Offen verbundene Räume können als ein Raum ankommen.
 
 ### Zusätzlich: lokaler Dienst für Raumfotos
 

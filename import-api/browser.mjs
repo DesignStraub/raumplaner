@@ -36,6 +36,7 @@ async function zeilen(w, g, b, h) {
   const { data } = await w.recognize(c, {}, { blocks: true, text: false });
   return (data.blocks || []).flatMap(k => k.paragraphs.flatMap(p => p.lines)).map(l => ({ t: l.text.trim(), s: l.confidence, ...l.bbox })).filter(l => l.s >= 45 && /[\p{L}\d]/u.test(l.t));
 }
+const gleich = (a, b) => { const x = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), y = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0); return x > 0 && y > 0 && x * y > 0.35 * Math.min((a.x1 - a.x0) * (a.y1 - a.y0), (b.x1 - b.x0) * (b.y1 - b.y0)); }; // dieselbe Textstelle?
 async function lies(bild, max, teil, schnell) { // einmal nur die Buchstaben, einmal das ganze Bild; je Stelle gewinnt die sicherere Lesung
   const w = await texter(), k = await grau(bild, max, teil), sauber = await rechne('nurText', k.g, k.w, k.h), out = await zeilen(w, sauber, k.w, k.h);
   if (!schnell) for (const z of await zeilen(w, k.g, k.w, k.h)) { if (z.s < 75) continue; const i = out.findIndex(o => o.x0 < z.x1 && o.x1 > z.x0 && o.y0 < z.y1 && o.y1 > z.y0); if (i < 0) out.push(z); else if (z.s > out[i].s && z.t.length >= out[i].t.length) out[i] = z; }
@@ -47,14 +48,19 @@ export async function leseBild(datei, { art = null } = {}) {
     let k = await grau(bild, 1200); const teil = await rechne('bereich', k) || [0, 0, 1, 1], fein = Math.max(bild.w, bild.h);
     if (art !== 'plan' && !await rechne('istZeichnung', k.g, k.w, k.h)) return { art: 'nichts', grund: 'foto' };
     if (fein > 1300) k = await grau(bild, Math.min(2000, fein));
-    const handy = matchMedia('(pointer: coarse)').matches; let texte = [], ohneText = false;
+    const handy = matchMedia('(pointer: coarse)').matches; let texte = [], ohneText = false, setze;
     try { // der Plan selbst in hoher Auflösung, der Rest (Titel, Geschoss, Wohnfläche) grob
-      const setze = (r, [x0, y0, x1, y1]) => { const f = k.w * (x1 - x0) / r.w; return r.texte.map(t => ({ t: t.t, x0: x0 * k.w + t.x0 * f, x1: x0 * k.w + t.x1 * f, y0: y0 * k.h + t.y0 * f, y1: y0 * k.h + t.y1 * f })); };
+      setze = (r, [x0, y0, x1, y1]) => { const f = k.w * (x1 - x0) / r.w; return r.texte.map(t => ({ t: t.t, x0: x0 * k.w + t.x0 * f, x1: x0 * k.w + t.x1 * f, y0: y0 * k.h + t.y0 * f, y1: y0 * k.h + t.y1 * f })); };
       texte = setze(await lies(bild, Math.round(Math.min(handy ? 1800 : 2400, Math.max(1400, 3 * Math.max(bild.w * (teil[2] - teil[0]), bild.h * (teil[3] - teil[1]))))), teil), teil);
       if ((teil[2] - teil[0]) * (teil[3] - teil[1]) < 0.9) { const ganz = [0, 0, 1, 1]; texte.push(...setze(await lies(bild, 1500, ganz, true), ganz).filter(t => { const x = (t.x0 + t.x1) / 2 / k.w, y = (t.y0 + t.y1) / 2 / k.h; return x < teil[0] || x > teil[2] || y < teil[1] || y > teil[3]; })); }
     }
     catch (e) { console.warn('Texterkennung:', e); ohneText = true; }
-    const plan = await rechne('lesePlan', { ...k, texte }, {});
+    let plan = await rechne('lesePlan', { ...k, texte }, {});
+    if (!ohneText && plan.raeume.length) try { // Räume ohne Namen einzeln vergrößert nachlesen
+      const neu = [], ab = performance.now(); for (const t of await rechne('namenlos', plan, k.w, k.h)) { if (performance.now() - ab > (handy ? 4000 : 5000)) break;
+        for (const z of setze(await lies(bild, Math.round(Math.min(1300, Math.max(500, 4 * Math.max(bild.w * (t[2] - t[0]), bild.h * (t[3] - t[1]))))), t), t)) if (z.x0 > (t[0] + 0.004) * k.w && z.x1 < (t[2] - 0.004) * k.w && await rechne('raumtext', z.t) && !texte.concat(neu).some(o => gleich(o, z) && o.t.length >= z.t.length)) neu.push(z); }
+      if (neu.length) { const alt = texte.filter(o => !neu.some(z => gleich(o, z))), p = await rechne('lesePlan', { ...k, texte: [...alt, ...neu] }, {}); if (p.raeume.length && p.punkte >= plan.punkte) plan = p; }
+    } catch (e) { console.warn('Nachlesen:', e); }
     if (!plan.raeume.length) return { art: 'nichts', grund: 'keine-raeume' };
     if (ohneText) plan.hinweise.push({ art: 'ohne-text' });
     return { art: 'plan', ...plan };

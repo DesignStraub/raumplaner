@@ -11,13 +11,13 @@ const MASS = /(\d{1,2}[.,]\d{1,2})\s*m?\s*[x×*]\s*(\d{1,2}[.,]\d{1,2})/i;
 // Verlesene Raumnamen richten: „Wo nen“ → „Wohnen“, „Schlatzimmer“ → „Schlafzimmer“
 const WOERTER = ['Wohnen', 'Wohnzimmer', 'Essen', 'Esszimmer', 'Kochen', 'Küche', 'Wohnküche', 'Bad', 'Badezimmer', 'Gäste-WC', 'Dusche', 'Flur', 'Diele', 'Schlafen', 'Schlafzimmer', 'Eltern', 'Kind', 'Kinderzimmer', 'Büro', 'Arbeiten', 'Arbeitszimmer', 'Zimmer', 'Gäste', 'Gästezimmer', 'Abstellraum', 'Hauswirtschaft', 'Hauswirtschaftsraum', 'Keller', 'Balkon', 'Terrasse', 'Loggia', 'Garderobe', 'Ankleide', 'Studio', 'Galerie', 'Speisekammer', 'Vorratsraum', 'Technik', 'Heizung', 'Garage', 'Windfang', 'Lager', 'Kitchen', 'Bedroom', 'Bathroom', 'Living room', 'Dining room', 'Hallway', 'Office', 'Storage'];
 function abstand(a, b) { let v = Array.from({ length: b.length + 1 }, (_, i) => i); for (let i = 1; i <= a.length; i++) { const z = [i]; for (let j = 1; j <= b.length; j++) z[j] = Math.min(z[j - 1] + 1, v[j] + 1, v[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); v = z; } return v[b.length]; }
-const richte = name => name.split(/(\s*[/&+]\s*)/).map(t => { const k = t.toLowerCase(); if (k.length < 4 || /^\s*[/&+]/.test(t)) return t; let best = null; for (const w of WOERTER) { const d = abstand(k, w.toLowerCase()); if (d <= (w.length >= 8 ? 2 : w.length >= 4 ? 1 : 0) && (!best || d < best[0])) best = [d, w]; } return best && best[0] ? best[1] : t; }).join('');
+const richte = name => name.split(/(\s*[/&+]\s*)/).map(t => { const k = t.toLowerCase(); if (/^[ft]?lur$/.test(k)) return 'Flur'; if (k.length < 4 || /^\s*[/&+]/.test(t)) return t; let best = null; for (const w of WOERTER) { const d = abstand(k, w.toLowerCase()); if (d <= (w.length >= 8 ? 2 : w.length >= 4 ? 1 : 0) && (!best || d < best[0])) best = [d, w]; } return best && best[0] ? best[1] : t; }).join('');
 const zahl = s => parseFloat(s.replace(',', '.'));
 
 export function beschriftungen(texte) {
   const namen = [], flaechen = []; let gesamt = null;
   for (const t of texte) {
-    const cx = (t.x0 + t.x1) / 2, cy = (t.y0 + t.y1) / 2, h = t.y1 - t.y0, f = t.t.match(FLAECHE), d = t.t.match(MASS);
+    const cx = (t.x0 + t.x1) / 2, cy = (t.y0 + t.y1) / 2, h = t.y1 - t.y0, f = t.t.match(FLAECHE) || t.t.match(/^\D{0,3}(\d{1,3}[.,]\d{1,2})\s*m\W*$/), d = t.t.match(MASS);
     let wort = t.t.replace(FLAECHE, ' ').replace(MASS, ' ').replace(/ca\.?|[^\p{L}\s/&.+-]/giu, ' ').replace(/\s+/g, ' ').replace(/^[\s./&+-]+|[\s/&+-]+$/g, '').trim(); wort = richte(wort);
     if (f && /wohnfl|gesamt|total|grundfl|nutzfl/i.test(t.t)) { gesamt = zahl(f[1]); continue; }
     if ((f || d) && !flaechen.some(q => Math.abs(q.m2 - (f ? zahl(f[1]) : zahl(d[1]) * zahl(d[2]))) < 0.01 && Math.abs(q.cx - cx) < h * 4 && Math.abs(q.cy - cy) < h * 2)) flaechen.push({ m2: f ? zahl(f[1]) : zahl(d[1]) * zahl(d[2]), cx, cy, h });
@@ -67,6 +67,13 @@ export function randEinfarbig(g, w, h) {
   let b = 0; for (let t = 150; t < 256; t++) { let s = 0; for (let q = -4; q <= 4; q++) s += H[t + q] || 0; if (s > b) b = s; } return b / n;
 }
 export const istZeichnung = (g, w, h) => flaechenanteil(g, w, h) > 0.62 || randEinfarbig(g, w, h) > 0.8;
+// Welche Räume blieben ohne Namen? Ausschnitte (Anteile des Bildes 0–1), um dort vergrößert nachzulesen
+export function namenlos(plan, w, h) {
+  const l = plan.lage; if (!l || Math.abs(plan.winkel || 0) > 0.3) return []; const b = l.bild || { x: 0, y: 0, f: 1 }, um = (v, a, o) => (l[a] + v / l.mpp) / b.f + o;
+  return plan.raeume.filter(r => /^Raum( \d+)?$/.test(r.name)).map(r => { const X = r.punkte.map(p => um(p[0], 'x', b.x) / w), Y = r.punkte.map(p => um(p[1], 'y', b.y) / h); return [Math.max(0, Math.min(...X)), Math.max(0, Math.min(...Y)), Math.min(1, Math.max(...X)), Math.min(1, Math.max(...Y))]; })
+    .filter(([a, c, d, e]) => (d - a) * w > 20 && (e - c) * h > 20).sort((a, b) => (b[2] - b[0]) * (b[3] - b[1]) - (a[2] - a[0]) * (a[3] - a[1])).slice(0, 7);
+}
+export const raumtext = t => RAUMWORT.test(t) || /\d+[.,]\d+\s*m/i.test(t);
 export const bereich = ({ g, bunt, w, h }) => { const b = planbereich(g, bunt, w, h, schwarz(g, w, h)); return b && [b.x0 / w, b.y0 / h, b.x1 / w, b.y1 / h]; };
 // Schieflage: bei der richtigen Drehung sammeln sich Wandpixel in wenigen Zeilen und Spalten
 function schieflage(m, w, h) {

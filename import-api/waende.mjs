@@ -27,21 +27,46 @@ export function teile(m, w, h) { // zusammenhängende Flächen (4er-Nachbarschaf
 }
 
 // Wandmaske: häufigster Ton in länglichen, dicken Flächen
-export function wandmaske(g, bunt, w, h, dunkel) {
-  const S = Math.max(w, h), grob = offen(dunkel, w, h, Math.max(3, Math.round(S / 300))), [a, b] = dickeProPixel(grob, w, h), ton = new Float64Array(256), farb = new Float64Array(256), hist = new Float64Array(400);
+// Außenraum: vom Bildrand aus erreichbar, ohne durch Lücken bis 2·r (Türen, Fenster) ins Haus zu laufen
+function draussen(a, b, w, h, r) {
+  const f = 4, R = Math.ceil(r / f), P = R * 2 + 2, W = Math.ceil(w / f) + P * 2, H = Math.ceil(h / f) + P * 2, voll = new Uint8Array(W * H); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (a[y * w + x] || b[y * w + x]) voll[((y >> 2) + P) * W + (x >> 2) + P] = 1;
+  const eng = offenRand(voll, W, H, R).map(v => 1 - v), [t] = teile(eng, W, H), kern = eng.map((v, i) => t[i] === t[0] ? 1 : 0), nah = offenRand(kern, W, H, R + 1), o = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (!a[i] && !b[i] && nah[((y >> 2) + P) * W + (x >> 2) + P]) o[i] = 1; } return o;
+}
+// Schraffur (Ziegel, Dachschrägen): mindestens vier gleichmäßige parallele Striche, waagrecht oder senkrecht, die am Rand des Plans liegen
+export function schraffur(g, w, h) {
+  const S = Math.max(w, h), weit = S * 0.03, roh = new Uint8Array(w * h);
+  for (const quer of [0, 1]) { const N = quer ? h : w, M = quer ? w : h, at = quer ? (u, v) => u * w + v : (u, v) => v * w + u, zeile = new Uint8Array(w * h);
+    for (let v = 0; v < M; v++) { // dunkelste Stellen zwischen zwei helleren, je Zeile
+      const min = []; let ab = true, lo = 255, hi = 0, pos = 0; for (let u = 0; u < N; u++) { const x = g[at(u, v)]; if (ab) { if (x < lo) { lo = x; pos = u; } if (x > lo + 14) { min.push(pos); ab = false; hi = x; } } else { if (x > hi) hi = x; if (x < hi - 14) { ab = true; lo = x; pos = u; } } }
+      for (let i = 0; i < min.length - 3;) { let j = i + 1, s = min[j] - min[i]; if (s > weit || s < 3) { i++; continue; } while (j + 1 < min.length) { const d = min[j + 1] - min[j], m = s / (j - i); if (d > weit || d < 3 || d > m * 2.1 || d < m * 0.45) break; s += d; j++; }
+        if (j - i >= 3) for (let u = min[i]; u <= min[j]; u++) zeile[at(u, v)] = 1; i = j; } }
+    // Die Striche laufen durch: die Helligkeit ändert sich nur in einer Richtung (auch schräg, an Gauben)
+    const xx = new Float32Array(w * h), yy = new Float32Array(w * h), xy = new Float32Array(w * h); for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x, a = g[i + 1] - g[i - 1], b = g[i + w] - g[i - w]; xx[i] = a * a; yy[i] = b * b; xy[i] = a * b; }
+    const A = integral(xx, w, h), B = integral(yy, w, h), C = integral(xy, w, h), Z = integral(zeile, w, h), r = Math.max(4, Math.round(S * 0.008));
+    for (let y = r; y < h - r; y++) for (let x = r; x < w - r; x++) { const f = [x - r, y - r, x + r + 1, y + r + 1], n = (2 * r + 1) ** 2; if (summe(Z, w, ...f) < 0.7 * n) continue; const a = summe(A, w, ...f), b = summe(B, w, ...f); if (a + b > 70 * n && Math.hypot(a - b, 2 * summe(C, w, ...f)) > (a + b) * 0.6) roh[y * w + x] = 1; } }
+  const q = Math.max(3, Math.round(S * 0.011)), zu = offen(verdichtet(roh, w, h, q), w, h, Math.max(5, Math.round(S * 0.009)));
+  return zu;
+}
+export function wandmaske(g, bunt, w, h, dunkel, dach = null) {
+  const S = Math.max(w, h); let kante = null;
+  if (dach) { // Schraffur und Dachkante dürfen Wandton und Wandstärke nicht bestimmen
+    const r = Math.max(4, Math.round(S * 0.014)), a = offenRand(draussen(dunkel, dach, w, h, S * 0.075), w, h, r), b = offenRand(dach, w, h, r); kante = a.map((v, i) => v && b[i] ? 1 : 0); dunkel = dunkel.map((v, i) => v && !dach[i] && !kante[i] ? 1 : 0); }
+  const grob = offen(dunkel, w, h, Math.max(3, Math.round(S / 300))), [a, b] = dickeProPixel(grob, w, h), ton = new Float64Array(256), farb = new Float64Array(256), hist = new Float64Array(400);
   let n = 0; for (let i = 0; i < w * h; i++) if (grob[i]) { const k = Math.min(a[i], b[i]), l = Math.max(a[i], b[i]); if (l > S * 0.04 && k < S * 0.05 && l > k * 2.5) { ton[g[i]] += 1; n++; } }
-  if (n < S * 4) return null;
+  if (n < S * (dach ? 1 : 4)) return null;
   let best = 0, t0 = 0; for (let t = 0; t < 256; t++) { let s = 0; for (let q = -12; q <= 12; q++) s += ton[t + q] || 0; s *= 1 - t / 700; if (s > best) { best = s; t0 = t; } } // im Zweifel der dunklere Ton
   // Farbigkeit der Wand: farbige Möbel gleicher Helligkeit gehören nicht dazu
   let f0 = 0; if (bunt) { for (let i = 0; i < w * h; i++) if (grob[i] && Math.abs(g[i] - t0) <= 12) farb[bunt[i]]++; let b = 0; for (let t = 0; t < 256; t++) { let s = 0; for (let q = -5; q <= 5; q++) s += farb[t + q] || 0; if (s > b) { b = s; f0 = t; } } }
-  const passt = i => !bunt || Math.abs(bunt[i] - f0) <= 20, m = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) if ((Math.abs(g[i] - t0) <= 24 || (t0 < 60 && g[i] < t0)) && passt(i)) m[i] = 1;
+  const passt = i => !bunt || Math.abs(bunt[i] - f0) <= 20, m = new Uint8Array(w * h), unter = dach && new Uint8Array(w * h); for (let i = 0; i < w * h; i++) if ((Math.abs(g[i] - t0) <= 24 || (t0 < 60 && g[i] < t0)) && passt(i)) { if (dach?.[i]) unter[i] = 1; else m[i] = 1; }
   const v = offen(m, w, h, Math.max(3, Math.round(S / 300))), [c, d] = dickeProPixel(v, w, h); let z = 0;
-  for (let i = 0; i < w * h; i++) if (v[i]) { const k = Math.min(c[i], d[i]), l = Math.max(c[i], d[i]); if (l > S * 0.04 && k < S * 0.05 && l > k * 2.5) { hist[Math.min(399, k)]++; z++; } }
-  if (z < S * 4) return null;
+  for (let i = 0; i < w * h; i++) if (v[i] && !kante?.[i]) { const k = Math.min(c[i], d[i]), l = Math.max(c[i], d[i]); if (l > S * 0.04 && k < S * 0.05 && l > k * 2.5) { hist[Math.min(399, k)]++; z++; } }
+  if (z < S * (dach ? 1 : 4)) return null;
   let T = 4, s = 0; for (let i = 399; i > 0; i--) { s += hist[i]; if (s > z * 0.35) { T = i; break; } }
+  if (dach) { const a = offen(m.map((v, i) => v | unter[i]), w, h, Math.max(6, Math.round(T * 0.7))); for (let i = 0; i < w * h; i++) if (a[i] && unter[i]) m[i] = 1; } // dicke Wand unter der Schraffur bleibt Wand
   const fest = ohneMoebel(offen(m, w, h, Math.max(3, Math.round(T * 0.26))), w, h, T);
   // Dünnere Innenwände wirken durch die Bildauflösung heller: lange schmale Streifen, die an einer Wand beginnen, gehören dazu
-  const k0 = Math.max(4, Math.round(T * 0.14)), l0 = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) if (g[i] > t0 - 24 && g[i] <= t0 + (255 - t0) * 0.48 && passt(i)) l0[i] = 1;
+  const k0 = Math.max(4, Math.round(T * 0.14)), l0 = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) if (g[i] > t0 - 24 && g[i] <= t0 + (255 - t0) * 0.48 && passt(i) && !dach?.[i]) l0[i] = 1;
   const lo = offen(l0, w, h, k0), nahe = offenRand(fest, w, h, Math.max(3, Math.round(T * 0.3))); for (let i = 0; i < w * h; i++) if (fest[i]) lo[i] = 0;
   { const [a, b] = dickeProPixel(lo, w, h), st = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) if (lo[i] && Math.min(a[i], b[i]) <= T * 0.6 && Math.max(a[i], b[i]) >= S * 0.05) st[i] = 1; // waagrechte und senkrechte Streifen auch dann, wenn Möbel daran stehen
     const [t, c] = teile(st, w, h), schon = new Uint8Array(c.length); for (let runde = 0; runde < 3; runde++) { const an = new Float64Array(c.length), nah = runde ? offenRand(fest, w, h, 3) : nahe; for (let i = 0; i < w * h; i++) if (t[i] >= 0 && nah[i]) an[t[i]]++; let neu = false;
@@ -49,14 +74,27 @@ export function wandmaske(g, bunt, w, h, dunkel) {
   const [t, c2] = teile(lo, w, h), an = new Float64Array(c2.length); for (let i = 0; i < w * h; i++) if (t[i] >= 0 && nahe[i]) an[t[i]]++;
   const gut = c2.map((q, i) => { const l = Math.hypot(q.x1 - q.x0, q.y1 - q.y0); return an[i] > 0 && l > S * 0.06 && q.n / l < T * 0.6 && q.n / l > k0 * 0.8 && an[i] < q.n * 0.35; });
   for (let i = 0; i < w * h; i++) if (t[i] >= 0 && gut[t[i]]) fest[i] = 1;
-  // Dachschrägen sind oft schraffiert statt gefüllt: dichte Linienbündel am Rand des Plans gelten als Wand
-  const q = Math.max(3, Math.round(S * 0.0085)), D = verdichtet(dunkel, w, h, q), dach = offen(D, w, h, Math.max(5, Math.round(T * 0.7))); for (let i = 0; i < w * h; i++) if (fest[i]) dach[i] = 0;
-  const frei = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) frei[i] = dach[i] || fest[i] || D[i] ? 0 : 1; for (let x = 0; x < w; x++) frei[x] = frei[(h - 1) * w + x] = 1; for (let y = 0; y < h; y++) frei[y * w] = frei[y * w + w - 1] = 1;
-  const [ft] = teile(frei, w, h), aussen = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) if (ft[i] === 0) aussen[i] = 1;
-  const rand = offenRand(aussen, w, h, 4), [dt, dc] = teile(dach, w, h), ra = new Float64Array(dc.length), wa = new Float64Array(dc.length), tief = new Float64Array(dc.length); for (let i = 0; i < w * h; i++) if (dt[i] >= 0) { if (rand[i]) ra[dt[i]]++; if (nahe[i]) wa[dt[i]]++; if (dunkel[i]) tief[dt[i]]++; }
-  const ja = dc.map((c, i) => { const l = Math.max(c.x1 - c.x0, c.y1 - c.y0), b = c.n / l; return l > S * 0.1 && wa[i] > 0 && ra[i] > l * 0.8 && b < S * 0.14 && tief[i] < c.n * 0.8; }); for (let i = 0; i < w * h; i++) if (dt[i] >= 0 && ja[dt[i]]) dach[i] = 2;
-  if (!ja.some(Boolean)) return { m: fest, T, ton: t0 };
-  return { m: fest, mitDach: fest.map((v, i) => v || dach[i] === 2 ? 1 : 0), T, ton: t0 };
+  if (!dach) {
+    // Ohne erkannte Dachfläche: dichte Linienbündel am Rand des Plans (Fensterfronten, Brüstungen) als zweite Lesart
+    const q = Math.max(3, Math.round(S * 0.0085)), D = verdichtet(dunkel, w, h, q), bund = offen(D, w, h, Math.max(5, Math.round(T * 0.7))); for (let i = 0; i < w * h; i++) if (fest[i]) bund[i] = 0;
+    const frei = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) frei[i] = bund[i] || fest[i] || D[i] ? 0 : 1; for (let x = 0; x < w; x++) frei[x] = frei[(h - 1) * w + x] = 1; for (let y = 0; y < h; y++) frei[y * w] = frei[y * w + w - 1] = 1;
+    const [ft] = teile(frei, w, h), aussen = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) if (ft[i] === 0) aussen[i] = 1;
+    const rand = offenRand(aussen, w, h, 4), [dt, dc] = teile(bund, w, h), ra = new Float64Array(dc.length), wa = new Float64Array(dc.length), tief = new Float64Array(dc.length); for (let i = 0; i < w * h; i++) if (dt[i] >= 0) { if (rand[i]) ra[dt[i]]++; if (nahe[i]) wa[dt[i]]++; if (dunkel[i]) tief[dt[i]]++; }
+    const ja = dc.map((c, i) => { const l = Math.max(c.x1 - c.x0, c.y1 - c.y0), b = c.n / l; return l > S * 0.1 && wa[i] > 0 && ra[i] > l * 0.8 && b < S * 0.14 && tief[i] < c.n * 0.8; }); for (let i = 0; i < w * h; i++) if (dt[i] >= 0 && ja[dt[i]]) bund[i] = 2;
+    if (!ja.some(Boolean)) return { m: fest, T, ton: t0 };
+    return { m: fest, mitBund: fest.map((v, i) => v || bund[i] === 2 ? 1 : 0), T, ton: t0 };
+  }
+  // Schraffur zählt nur, wenn sie von außen an den Plan grenzt (nicht Treppen oder Heizkörper)
+  const aussen = draussen(fest, dach, w, h, S * 0.075), rand = offenRand(aussen, w, h, Math.max(4, Math.round(S * 0.018)));
+  // Die durchgehende Wand trennt: was dahinter im Zimmer noch blass schraffiert ist, bleibt Zimmer
+  const sperre = verdichtet(fest, w, h, Math.max(4, Math.round(T * 0.9))), offenes = offen(dach.map((v, i) => v && !sperre[i] ? 1 : 0), w, h, Math.max(4, Math.round(S * 0.008)));
+  const [dt, dc] = teile(offenes, w, h), ra = new Float64Array(dc.length); for (let i = 0; i < w * h; i++) if (dt[i] >= 0 && rand[i]) ra[dt[i]]++;
+  const ja = dc.map((c, i) => { const l = Math.max(c.x1 - c.x0, c.y1 - c.y0); return l > S * 0.035 && ra[i] > l * 0.7; }), wieviel = dc.reduce((s, c, i) => s + (ja[i] ? c.n : 0), 0); if (wieviel < w * h * 0.015) return null; // ein paar Balkonfliesen sind kein Dach
+  const kern = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) if (dt[i] >= 0 && ja[dt[i]]) kern[i] = 1;
+  const glatt = verdichtet(kern, w, h, Math.round(S * 0.03)), schraeg = new Uint8Array(w * h); // Einkerbungen (Dachfenster, Möbel) begradigen
+  for (let i = 0; i < w * h; i++) if (!fest[i] && (glatt[i] || (sperre[i] && dach[i]))) schraeg[i] = 1; for (let i = 0; i < w * h; i++) if (schraeg[i]) fest[i] = 1;
+  { const r = Math.max(3, Math.round(T * 0.2)), zu = verdichtet(fest, w, h, r), nah = offenRand(schraeg, w, h, r * 2); for (let i = 0; i < w * h; i++) if (zu[i] && nah[i] && !fest[i]) schraeg[i] = fest[i] = 1; } // Ritzen zwischen Wand und Schraffur
+  return { m: fest, dach: schraeg, T, ton: t0 };
 }
 const verdichtet = (m, w, h, r) => { const a = offenRand(m, w, h, r), n = a.map(v => 1 - v), b = offenRand(n, w, h, r); return b.map(v => 1 - v); };
 const offenRand = (m, w, h, r) => { const I = integral(m, w, h), o = new Uint8Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (summe(I, w, Math.max(0, x - r), Math.max(0, y - r), Math.min(w, x + r + 1), Math.min(h, y + r + 1)) > 0) o[y * w + x] = 1; return o; };
@@ -72,10 +110,11 @@ function ohneMoebel(m, w, h, T) {
 
 // Wo im Bild ist der Plan? (Logos, Titel und leerer Rand kosten sonst Auflösung)
 export function planbereich(g, bunt, w, h, dunkel) {
-  const W = wandmaske(g, bunt, w, h, dunkel); if (!W) return null;
-  const S = Math.max(w, h), f = 4, a = Math.ceil(w / f), b = Math.ceil(h / f), r = Math.round(S * 0.03 / f), k = new Uint8Array(a * b); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (W.m[y * w + x]) k[(y >> 2) * a + (x >> 2)] = 1;
+  let D = schraffur(g, w, h), n = 0; for (const v of D) n += v; if (n < w * h * 0.02) D = null; // kleine Muster (Fliesen, Treppen) gehören nicht zum Umriss
+  const W = (D && wandmaske(g, bunt, w, h, dunkel, D)) || wandmaske(g, bunt, w, h, dunkel); if (!W) return null;
+  const S = Math.max(w, h), f = 4, a = Math.ceil(w / f), b = Math.ceil(h / f), r = Math.round(S * 0.03 / f), k = new Uint8Array(a * b); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x, j = (y >> 2) * a + (x >> 2); if (D?.[i]) k[j] ||= 2; else if (W.m[i]) k[j] = 1; }
   const I = integral(k, a, b), d = new Uint8Array(a * b); for (let y = 0; y < b; y++) for (let x = 0; x < a; x++) if (summe(I, a, Math.max(0, x - r), Math.max(0, y - r), Math.min(a, x + r + 1), Math.min(b, y + r + 1)) > 0) d[y * a + x] = 1;
-  const [t, c] = teile(d, a, b), voll = new Float64Array(c.length); for (let i = 0; i < a * b; i++) if (k[i]) voll[t[i]]++;
+  const [t, c] = teile(d, a, b), voll = new Float64Array(c.length); for (let i = 0; i < a * b; i++) if (k[i] === 1) voll[t[i]]++;
   const g0 = c.map((q, i) => ({ x0: q.x0 + r, y0: q.y0 + r, x1: q.x1 - r + 1, y1: q.y1 - r + 1, v: voll[i] })).map(q => ({ ...q, A: Math.max(1, q.x1 - q.x0) * Math.max(1, q.y1 - q.y0) })).filter(q => q.v / q.A < 0.55);
   const gr = Math.max(0, ...g0.map(q => q.A)), ok = g0.filter(q => q.A > gr * 0.3); if (!ok.length || gr < a * b * 0.01) return null;
   const x0 = Math.min(...ok.map(q => q.x0)) * f, y0 = Math.min(...ok.map(q => q.y0)) * f, x1 = Math.max(...ok.map(q => q.x1)) * f, y1 = Math.max(...ok.map(q => q.y1)) * f, rand = Math.max(x1 - x0, y1 - y0) * 0.05;
@@ -93,10 +132,10 @@ function winkel(m, w, h) { // Richtungen der Wandkanten (0–90°), immer mit 0
 }
 
 export function satteWaende(g, bunt, w, h, dunkel, marken) {
-  const W = wandmaske(g, bunt, w, h, dunkel); if (!W) return null;
-  return [W.m, W.mitDach].filter(Boolean).map(m => raeumeAus(m, W.T, g, w, h, marken)).filter(Boolean).sort((a, b) => b.punkte - a.punkte)[0] || null;
+  const D = schraffur(g, w, h), A = wandmaske(g, bunt, w, h, dunkel), B = D.includes(1) && wandmaske(g, bunt, w, h, dunkel, D);
+  return [A, B || (A?.mitBund && { ...A, m: A.mitBund })].filter(Boolean).map(W => { const r = raeumeAus(W.m, W.T, g, w, h, marken, W.dach); if (r && W.dach) { let n = 0; for (const v of W.dach) n += v; if (n > w * h * 0.06) r.punkte += 4; } return r; }).filter(Boolean).sort((a, b) => b.punkte - a.punkte)[0] || null;
 }
-function raeumeAus(m, T, g, w, h, marken) {
+function raeumeAus(m, T, g, w, h, marken, dach) {
   const S = Math.max(w, h);
   const I = integral(g, w, h), fein = new Uint8Array(w * h), R = Math.round(S / 45); // auch blasse Linien (Fenster, Türbögen)
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const x0 = Math.max(0, x - R), y0 = Math.max(0, y - R), x1 = Math.min(w, x + R + 1), y1 = Math.min(h, y + R + 1), v = g[y * w + x]; if (v < summe(I, w, x0, y0, x1, y1) / ((x1 - x0) * (y1 - y0)) * 0.94 || v < 120) fein[y * w + x] = 1; }
@@ -109,6 +148,7 @@ function raeumeAus(m, T, g, w, h, marken) {
       for (let f = 0.84; f <= 1.13; f += 0.02) { let n = 0, d = 0; for (let k = 14; k <= 76; k += 2) { n++; const u = r + s * k * Math.PI / 180, x = c[0] + Math.cos(u) * G * f, y = c[1] + Math.sin(u) * G * f; if (!da(m, x, y) && da(fein, x, y)) d++; } if (d / n > (streng ? 0.84 : 0.72)) return true; } if (streng) continue;
       for (let k = 25; k <= 96; k += 1.5) for (const v of [-T * 0.3, 0, T * 0.3]) { let n = 0, d = 0; const u = r + s * k * Math.PI / 180; for (let l = T * 0.9; l < G * 0.64; l += 1.5) { n++; const x = c[0] + Math.cos(r) * v + Math.cos(u) * l, y = c[1] + Math.sin(r) * v + Math.sin(u) * l; if (!da(m, x, y) && da(fein, x, y)) d++; } if (n > 6 && d / n > 0.86) return true; } }
     return false; };
+  const amDach = p => { if (!dach) return false; const r = Math.max(3, Math.round(T * 0.25)); let a = 0, b = 0; for (let v = -r; v <= r; v++) for (let u = -r; u <= r; u++) { if (da(dach, p[0] + u, p[1] + v)) a++; else if (da(m, p[0] + u, p[1] + v)) b++; } return a > b * 2; };
   const mb = Math.max(4, T * 0.3), D = Math.ceil(Math.hypot(w, h)) + 2;
   for (const w0 of winkel(m, w, h)) for (const gr of [w0, w0 + 90]) {
     const c = Math.cos(gr * Math.PI / 180), s = Math.sin(gr * Math.PI / 180), gerade = gr % 90 === 0, N = gr === 0 ? w : gr === 90 ? h : D, M = gr === 0 ? h : gr === 90 ? w : D;
@@ -125,18 +165,19 @@ function raeumeAus(m, T, g, w, h, marken) {
     for (const zeilen of gruppen) { if (zeilen.length < mb * 0.8) continue; zeilen.sort((a, b) => (a[2] - a[1]) - (b[2] - b[1])); const med = zeilen[zeilen.length >> 1], G = med[2] - med[1]; const gut = zeilen.filter(z => Math.abs(z[1] - med[1]) < T * 0.6 && Math.abs(z[2] - med[2]) < T * 0.6); if (gut.length < mb * 0.8) continue;
       const v0 = Math.min(...gut.map(z => z[0])), v1 = Math.max(...gut.map(z => z[0])) + 1, dick = v1 - v0; if (dick > T * 2.2 || G < T * 0.25) continue; const vm = (v0 + v1 - 1) / 2, beide = gut.filter(z => z[3] === 3).length > gut.length * 0.5;
       let voll = 0, n = 0; for (let u = med[1] + 2; u < med[2] - 2; u++) { n++; for (let v = v0; v < v1; v++) { const [x, y] = zu(u, v); if (da(fein, x, y)) { voll++; break; } } }
-      const p = zu(med[1], vm), q = zu(med[2] - 1, vm), blatt = G < blattMax && G > T * 0.6 && tuer(p, q), linien = n > 0 && voll / n > 0.85;
+      const p = zu(med[1], vm), q = zu(med[2] - 1, vm), blatt = G < blattMax && G > T * 0.6 && tuer(p, q, dach && !beide), linien = n > 0 && voll / n > 0.85;
+      if (amDach(p) || amDach(q)) { if (gerade && beide && G <= tuerMax) bruecken.push({ p, q, G, dick, beide, blatt: false, linien: false, schwach: false, fuell: true }); else if (gerade && G < S * 0.36) reserve.push({ p, q, G, dick, beide, blatt: false, linien, schwach: false, fuell: true }); continue; } // Lücken in der Dachfläche schließen, aber keine Tür daraus machen
       const aussen = [-1, 1].some(r => [0.25, 0.5, 0.75].every(a => { for (let v = vm + r * (dick / 2 + 2); v >= 0 && v < M; v += r * 2) { const [x, y] = zu(med[1] + G * a, v); if (x < 0 || y < 0 || x >= w || y >= h) return true; if (da(m, x, y)) return false; } return true; })); // eine Seite liegt frei: Fenster in der Außenwand
       if (G > tuerMax && !blatt && !(beide && (linien || aussen)) && !(aussen && linien)) { if (G < S * 0.36) reserve.push({ p, q, G, dick, beide, blatt, linien, schwach: false }); continue; }
       bruecken.push({ p, q, G, dick, beide, blatt, linien, schwach: !blatt && !beide && !(linien && G > T) && G > T * 0.8 }); } }
   // Türen an schrägen Ecken: von jeder freien Wandecke aus nach einer Lücke mit Türblatt oder Türbogen suchen
   { const r = Math.max(3, Math.round(T * 0.45)), J = integral(m, w, h), voll = (2 * r + 1) ** 2, ecken = [];
-    for (let y = r; y < h - r; y++) for (let x = r; x < w - r; x++) { const i = y * w + x; if (!m[i] || (m[i - 1] && m[i + 1] && m[i - w] && m[i + w])) continue; const a = summe(J, w, x - r, y - r, x + r + 1, y + r + 1) / voll; if (a < 0.4) ecken.push([a, x, y]); }
+    for (let y = r; y < h - r; y++) for (let x = r; x < w - r; x++) { const i = y * w + x; if (!m[i] || (m[i - 1] && m[i + 1] && m[i - w] && m[i + w])) continue; const a = summe(J, w, x - r, y - r, x + r + 1, y + r + 1) / voll; if (a < 0.4 && !dach?.[i]) ecken.push([a, x, y]); }
     const E = []; for (const e of ecken.sort((a, b) => a[0] - b[0])) if (E.every(o => Math.hypot(o[1] - e[1], o[2] - e[2]) > r * 1.3) && !bruecken.some(b => [b.p, b.q].some(p => Math.hypot(p[0] - e[1], p[1] - e[2]) < T * 1.1))) E.push(e);
-    for (const [, x, y] of E.slice(0, 160)) { let best = null; for (let k = 0; k < 360; k += 7.5) { const c = Math.cos(k * Math.PI / 180), s = Math.sin(k * Math.PI / 180); let l = 2; if (da(m, x + c * 3, y + s * 3)) continue; while (l < blattMax && !da(m, x + c * l, y + s * l)) l++; if (l >= blattMax || l < S * 0.035 || (best && l >= best.G)) continue; const p = [x, y], q = [x + c * l, y + s * l]; if (tuer(p, q, true)) best = { p, q, G: l }; }
+    for (const [, x, y] of E.slice(0, 160)) { let best = null; for (let k = 0; k < 360; k += 7.5) { const c = Math.cos(k * Math.PI / 180), s = Math.sin(k * Math.PI / 180); let l = 2; if (da(m, x + c * 3, y + s * 3)) continue; while (l < blattMax && !da(m, x + c * l, y + s * l)) l++; if (l >= blattMax || l < S * 0.035 || (best && l >= best.G)) continue; const p = [x, y], q = [x + c * l, y + s * l]; if (!amDach(q) && tuer(p, q, true)) best = { p, q, G: l }; }
       if (best) bruecken.push({ ...best, dick: 5, beide: false, blatt: true, linien: false, schwach: false }); } }
   // Doppelte (gleiche Lücke unter zwei Winkeln): die kürzere behalten
-  bruecken.sort((a, b) => a.G - b.G); const br = []; for (const b of bruecken) { const x = (b.p[0] + b.q[0]) / 2, y = (b.p[1] + b.q[1]) / 2; if (!br.some(o => Math.hypot(x - (o.p[0] + o.q[0]) / 2, y - (o.p[1] + o.q[1]) / 2) < Math.max(T * 0.6, o.G * 0.3))) br.push(b); }
+  bruecken.sort((a, b) => a.G - b.G); const br = []; for (const b of bruecken) { const x = (b.p[0] + b.q[0]) / 2, y = (b.p[1] + b.q[1]) / 2; if (!br.some(o => { const u = x - (o.p[0] + o.q[0]) / 2, v = y - (o.p[1] + o.q[1]) / 2; return Math.hypot(u, v) < Math.max(T * 0.6, o.G * 0.3) && (!dach || Math.abs(u * (o.q[1] - o.p[1]) - v * (o.q[0] - o.p[0])) / (o.G || 1) < T * 0.9); })) br.push(b); }
   // Kleine Einzelstücke zählen nur als Wand, wenn auf mindestens zwei Seiten eine Lücke anschließt (Pfeiler zwischen Fenstern)
   { const [t, c] = teile(m, w, h), klein = c.map(q => Math.max(q.x1 - q.x0, q.y1 - q.y0) < S * 0.11), an = p => { for (let r = 0; r < 6; r++) for (let v = -r; v <= r; v++) for (let u = -r; u <= r; u++) { const x = Math.round(p[0]) + u, y = Math.round(p[1]) + v; if (x >= 0 && y >= 0 && x < w && y < h && t[y * w + x] >= 0) return t[y * w + x]; } return -1; };
     for (const b of br) b.t = [an(b.p), an(b.q)]; for (let neu = true; neu;) { neu = false; const zahl = new Map(); for (const b of br) for (const k of b.t) zahl.set(k, (zahl.get(k) || 0) + 1); for (let i = br.length - 1; i >= 0; i--) if (br[i].t.some(k => k >= 0 && klein[k] && zahl.get(k) < 2)) { br.splice(i, 1); neu = true; } } }
@@ -151,25 +192,35 @@ function raeumeAus(m, T, g, w, h, marken) {
   // Reste vor einer Tür (das Türblatt wurde für zwei Lücken gehalten): zum beschrifteten Nachbarn
   if (marken.length > 2) for (let runde = 0; runde < 8; runde++) { const ges = z.c.reduce((s, c, i) => s + (i ? c.n : 0), 0), an = aktiv.map(b => seite(z, b)), rest = z.c.findIndex((c, i) => i > 0 && !c.marken.length && c.n < ges * 0.045 && an.filter(([p, q]) => p !== q && (p === i || q === i)).length > 1); if (rest < 0) break;
     const k = aktiv.map((b, i) => [b, an[i]]).filter(([b, [p, q]]) => !b.beide && (p === rest || q === rest) && p > 0 && q > 0 && z.c[p === rest ? q : p].marken.length).sort((a, b) => b[0].G - a[0].G)[0]; if (!k) break; aktiv = aktiv.filter(b => b !== k[0]); z = raeume(aktiv); }
+  const m2 = c => { const l = c.marken.filter(b => b.m2 > 0); return l.length === 1 ? l[0].m2 : 0; }, schief = (a, b) => { const x = m2(a), y = m2(b); return x && y ? Math.abs(Math.log(a.n / b.n / (x / y))) : 0; };
   // Zwei Beschriftungen in einem Raum: an der kürzesten freien Lücke trennen, die beide Seiten sauber teilt (z. B. offene Küche)
   { const drin = c => c.marken.filter(b => b.sicher && !/balkon|balcon|terras|loggia|garten|patio/i.test(b.name || '')).length; let versuche = 0; // ein beschrifteter Raum steht offen: die eine Lücke suchen, die ihn schließt
     for (const b of [...reserve].sort((a, b) => a.G - b.G)) { if (!(drin(z.c[0]) || marken.length <= 2) || versuche > 24) break; const s = seite(z, b); if (s[0] !== 0 || s[1] !== 0) continue; versuche++; const n = raeume([...aktiv, b]); if (seite(n, b).some(k => k > 0 && (drin(n.c[k]) || (marken.length <= 2 && n.c[k].n > w * h * 0.03)))) { aktiv = [...aktiv, b]; z = n; br.push(b); } } }
-  { const echte = c => c.marken.filter(b => b.sicher).length, plan = reserve.filter(b => b.G < S * 0.27 && !aktiv.includes(b)).concat(br.filter(b => !aktiv.includes(b))).sort((a, b) => a.G - b.G); let versuche = 0;
-    for (const b of plan) { if (!z.c.some((c, i) => i > 0 && echte(c) > 1) || versuche > 24) break; const s = seite(z, b), k = s[0]; if (k <= 0 || s[1] !== k || echte(z.c[k]) < 2) continue; versuche++;
-      const n = raeume([...aktiv, b]), [p, q] = seite(n, b); if (p > 0 && q > 0 && p !== q && echte(n.c[p]) && echte(n.c[q]) && Math.min(n.c[p].n, n.c[q].n) > z.c[k].n * 0.06) { aktiv = [...aktiv, b]; z = n; if (!br.includes(b)) br.push(b); } } }
+  { const echte = c => c.marken.filter((b, i, l) => b.sicher || (b.m2 != null && l.every((o, j) => j === i || Math.hypot(o.cx - b.cx, o.cy - b.cy) > S * 0.1))).length, plan = reserve.filter(b => b.G < S * 0.27 && !aktiv.includes(b)).concat(br.filter(b => !aktiv.includes(b))).sort((a, b) => a.G - b.G); let versuche = 0;
+    for (let neu = true; neu;) { neu = false; let best = null; // stehen m² dabei, gewinnt die Lücke, deren Teile am besten dazu passen
+      for (const b of plan) { if (!z.c.some((c, i) => i > 0 && echte(c) > 1) || versuche > 50) break; if (aktiv.includes(b)) continue; const s = seite(z, b), k = s[0]; if (k <= 0 || s[1] !== k || echte(z.c[k]) < 2) continue; versuche++;
+        const n = raeume([...aktiv, b]), [p, q] = seite(n, b); if (!(p > 0 && q > 0 && p !== q && echte(n.c[p]) && echte(n.c[q]) && Math.min(n.c[p].n, n.c[q].n) > z.c[k].n * 0.06)) continue;
+        const f = schief(n.c[p], n.c[q]); if (f < 0.35 && (!best || f < best.f)) best = { f, b, n }; if (best && best.f === 0) break; }
+      if (best) { aktiv = [...aktiv, best.b]; z = best.n; if (!br.includes(best.b)) br.push(best.b); neu = true; } } }
+  // Ein Raum ist laut m² zu klein geraten und nebenan liegt ein namenloses Stück: gehört zusammen (Trennung quer durchs Zimmer)
+  for (let runde = 0; runde < 8; runde++) { const l = z.c.map((c, i) => i > 0 && m2(c) ? [{ px: c.n }, m2(c)] : null).filter(Boolean), mp = l.length > 1 ? massstabAus(l) : null; if (!mp) break; const fehl = (n, a) => Math.abs(Math.log(n * mp * mp / a)); let best = null, bw = 0.08;
+    for (const b of aktiv) { const [p, q] = seite(z, b); if (p <= 0 || q <= 0 || p === q) continue; for (const [r, u] of [[p, q], [q, p]]) { const a = m2(z.c[r]); if (!a || z.c[u].marken.length || z.c[r].n * mp * mp > a * 0.9) continue; const g = fehl(z.c[r].n, a) - fehl(z.c[r].n + z.c[u].n, a); if (g > bw) { bw = g; best = [r, u]; } } }
+    if (!best) break; aktiv = aktiv.filter(b => { const s = seite(z, b); return !(s.includes(best[0]) && s.includes(best[1])); }); z = raeume(aktiv); }
   const drinnen = z.c.map((c, i) => i).filter(i => i > 0), gesamt = drinnen.reduce((s, i) => s + z.c[i].n, 0); if (!gesamt || gesamt < w * h * 0.04) return null;
   const gilt = z.c.map((c, i) => i === 0 || (c.n > gesamt * (c.marken.some(b => b.sicher) ? 0.004 : 0.012) && Math.min(c.x1 - c.x0, c.y1 - c.y0) > T * 0.9));
   // Räume wachsen gleichmäßig bis zur Wandmitte
   const t = z.t; for (let i = 0; i < w * h; i++) if (t[i] >= 0 && !gilt[t[i]]) t[i] = -1;
+  if (dach) { // die Dachfläche selbst liegt außerhalb: nur ein wandstarker Streifen am Raum bleibt Wand
+    const innen = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) if (t[i] > 0) innen[i] = 1; const nah = offenRand(innen, w, h, Math.max(3, Math.round(T * 0.9))); for (let i = 0; i < w * h; i++) if (dach[i] && !nah[i] && t[i] < 0) t[i] = 0; }
   const px = z.c.map(c => c.n), abst = new Float32Array(w * h).fill(1e9), eimer = [[]]; for (let i = 0; i < w * h; i++) if (t[i] >= 0) { abst[i] = 0; const x = i % w; if ((x > 0 && t[i - 1] < 0) || (x < w - 1 && t[i + 1] < 0) || (i >= w && t[i - w] < 0) || (i < w * h - w && t[i + w] < 0)) eimer[0].push(i); }
   for (let e = 0; e < eimer.length; e++) for (const i of eimer[e] || []) { if (Math.round(abst[i] * 3) !== e) continue; const x = i % w, y = (i - x) / w; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const X = x + u, Y = y + v; if ((!u && !v) || X < 0 || Y < 0 || X >= w || Y >= h) continue; const k = Y * w + X, d = abst[i] + (u && v ? 4 / 3 : 1); if (d < abst[k] - 1e-4) { abst[k] = d; t[k] = t[i]; (eimer[Math.round(d * 3)] ||= []).push(k); } } }
   const poly = vielecke(t, w, h, T, S); if (!poly.size) return null;
   const liste = [...poly].map(([r, punkte]) => ({ r, punkte, px: px[r], marken: z.c[r].marken }));
   // Wie viel der Grenzen ist wirklich Wand? (Unsinn aussortieren)
-  const oeff = []; for (const b of aktiv) { const [p, q] = seite(z, b); if (p < 0 || q < 0 || p === q || !(poly.has(p) || poly.has(q)) || b.G < T * 0.5) continue; oeff.push({ ...b, r: [p, q], aussen: p === 0 || q === 0, bogen: tuer(b.p, b.q, true) }); }
+  const oeff = []; for (const b of aktiv) { const [p, q] = seite(z, b); if (b.fuell || p < 0 || q < 0 || p === q || !(poly.has(p) || poly.has(q)) || b.G < T * 0.5) continue; oeff.push({ ...b, r: [p, q], aussen: p === 0 || q === 0, bogen: tuer(b.p, b.q, true) }); }
   const mitM2 = liste.map(r => [r, r.marken.reduce((s, b) => s + (b.m2 || 0), 0)]).filter(([, a]) => a > 0), mpp = massstabAus(mitM2);
   let punkte = 0; for (const r of liste) { const e = r.marken.filter(b => b.sicher || b.m2 != null).length; punkte += e ? 2 - (e - 1) * 0.8 : marken.length > 2 ? -0.35 : -0.05; }
-  { let x0 = w, x1 = 0, y0 = h, y1 = 0, n = 0; const zeile = new Int32Array(h * 2); for (let y = 0; y < h; y++) { zeile[y * 2] = w; for (let x = 0; x < w; x++) if (m[y * w + x]) { if (x < zeile[y * 2]) zeile[y * 2] = x; zeile[y * 2 + 1] = x; } n += Math.max(0, zeile[y * 2 + 1] - zeile[y * 2]); } punkte += 5 * Math.min(1, gesamt / Math.max(1, n)); } // Anteil der umschlossenen Fläche: offene Räume kosten
+  { let x0 = w, x1 = 0, y0 = h, y1 = 0, n = 0; const zeile = new Int32Array(h * 2); for (let y = 0; y < h; y++) { zeile[y * 2] = w; for (let x = 0; x < w; x++) if (m[y * w + x] && !dach?.[y * w + x]) { if (x < zeile[y * 2]) zeile[y * 2] = x; zeile[y * 2 + 1] = x; } n += Math.max(0, zeile[y * 2 + 1] - zeile[y * 2]); } punkte += 5 * Math.min(1, gesamt / Math.max(1, n)); } // Anteil der umschlossenen Fläche: offene Räume kosten
   if (mpp) for (const [r, a] of mitM2) { const k = r.px * mpp * mpp / a; punkte += 1.5 * (1 - Math.min(1, 3 * Math.abs(k - 1))) - (k < 0.6 || k > 1.7 ? 1.5 : 0); }
   return { art: 'satt', gesamt, punkte, liste, oeff, T, mpp, t };
 }
