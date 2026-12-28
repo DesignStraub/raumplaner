@@ -974,6 +974,21 @@ var I18N = { de: {}, en: {
 'Wohnfläche in m² (falls im Plan keine Flächen stehen)': 'Living area in m² (if the plan shows no areas)',
 'Räume gleich einrichten': 'Furnish the rooms too',
 'Haus bauen': 'Build house',
+'Räume teilen oder verbinden': 'Split or join rooms',
+'Verbinden': 'Join',
+'Teilen': 'Split',
+'Tippe zwei Räume an, die zusammengehören.': 'Tap two rooms that belong together.',
+'„{a}“ gewählt. Tippe jetzt einen der blauen Nachbarräume an.': '“{a}” selected. Now tap one of the blue neighbouring rooms.',
+'Ziehe eine Linie quer durch den Raum oder tippe Anfang und Ende an.': 'Drag a line across the room, or tap its start and end.',
+'Tippe jetzt das Ende der Linie an.': 'Now tap the end of the line.',
+'„{a}“ und „{b}“ sind verbunden.': '“{a}” and “{b}” are joined.',
+'„{a}“ ist geteilt. Namen und m² änderst du nach „Fertig“ in der Liste.': '“{a}” is split. You can change names and m² in the list after “Done”.',
+'„{a}“ ist geteilt und hat eine Tür in der neuen Wand. Namen und m² änderst du nach „Fertig“ in der Liste.': '“{a}” is split, with a door in the new wall. You can change names and m² in the list after “Done”.',
+'Diese beiden umschließen einen anderen Raum und lassen sich so nicht verbinden.': 'These two enclose another room and cannot be joined like this.',
+'Diese Räume lassen sich nicht verbinden.': 'These rooms cannot be joined.',
+'Die Linie muss durch einen Raum gehen.': 'The line has to go through a room.',
+'Ein Teil wäre zu klein. Zieh die Linie weiter in den Raum.': 'One part would be too small. Draw the line further into the room.',
+'Rückgängig gemacht.': 'Undone.',
 'wartet …': 'waiting …',
 'wird gelesen …': 'reading …',
 'Keine geschlossenen Räume erkannt. Hilfreich: gerade fotografieren, Wände kräftig nachziehen.': 'No closed rooms found. It helps to photograph straight on and draw the walls boldly.',
@@ -1692,6 +1707,17 @@ html[data-theme="dark"]{color-scheme:dark;
 .picrow{flex-wrap:wrap}.picrow details{flex:1 1 100%;font-size:13px}.picrow summary{cursor:pointer;padding:6px 2px;color:var(--muted)}
 .picrooms{display:grid;grid-template-columns:22px minmax(0,1fr) 92px;gap:6px;align-items:center;padding:4px 0 2px}.picrooms span{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}.picrooms input{min-width:0;width:100%;box-sizing:border-box}.picrooms input.off{outline:1.5px solid #ff9f0a}
 .picrow .btn.small{flex:1 1 100%;margin-top:2px}
+.picrow svg.picmap{cursor:pointer}
+#pic-edit{max-width:none;width:min(980px,calc(100% - 20px));max-height:calc(100dvh - 20px);padding:18px;overflow:auto}
+#pic-edit .seg{margin:10px 0}#pic-edit .seg button{padding:9px 6px;font-size:14px}
+#pic-edit .stage{display:block;width:100%;height:min(62dvh,640px);border-radius:12px;background:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
+#pic-edit .stage image{opacity:.55}
+#pic-edit .stage polygon{fill:#0a84ff;fill-opacity:.1;stroke:#1c1c1e;stroke-linejoin:round;vector-effect:non-scaling-stroke;stroke-width:2.5px;outline:none}
+#pic-edit .stage.join polygon{cursor:pointer}#pic-edit .stage.cut{cursor:crosshair}
+#pic-edit .stage.join polygon:hover,#pic-edit .stage polygon.near{fill-opacity:.26}#pic-edit .stage polygon.sel{fill-opacity:.55}#pic-edit .stage polygon:focus-visible{stroke:#0a84ff;stroke-width:4px}
+#pic-edit .stage text{fill:#1c1c1e;stroke:#fff;paint-order:stroke;text-anchor:middle;font-weight:600;pointer-events:none}
+#pic-edit .stage line{vector-effect:non-scaling-stroke;stroke-width:4px;pointer-events:none}#pic-edit .stage line.t{stroke:#ff9f0a}#pic-edit .stage line.f{stroke:#0a84ff}#pic-edit .stage line.hand{stroke:#8e8e93;stroke-width:1.5px;stroke-dasharray:5 5}#pic-edit .stage line.cutline{stroke:#ff3b30;stroke-dasharray:9 5}#pic-edit .stage circle{fill:#ff3b30;pointer-events:none}
+#pic-edit .hint{min-height:2.8em;margin:10px 0 0;font-size:13px;color:var(--muted)}
 .picmap line.t{stroke:#ff9f0a}.picmap line.f{stroke:#0a84ff}
 .savedlg .savebtns{display:grid;gap:8px;margin-top:14px}
 .savedlg .savebtns .btn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:12px 14px;height:auto;text-align:left}
@@ -9139,10 +9165,10 @@ const PIC_SCALE = { ueblich: 'Maßstab geschätzt, am besten Wohnfläche eintrag
 // Korrekturen (Name, m²) und die Wohnfläche auf das Gelesene anwenden; der Maßstab richtet sich nach den m²-Angaben
 function picFinal(p) {
   const r = p.result; if (r?.art !== 'plan') return r;
-  const soll = r.raeume.map((x, i) => p.edit[i]?.m2 !== undefined ? p.edit[i].m2 : x.m2Plan), q = r.raeume.map((x, i) => soll[i] > 0 && x.m2 > 0 ? Math.sqrt(soll[i] / x.m2) : 0).filter(Boolean).sort((a, b) => a - b), ganz = parseFloat(PIC.area.replace(',', '.'));
-  const edited = Object.values(p.edit).some(e => e.m2 !== undefined); let k = 1, scale = r.massstab;
+  const soll = r.raeume.map((x, i) => p.edit[x.id]?.m2 !== undefined ? p.edit[x.id].m2 : x.m2Plan), q = r.raeume.map((x, i) => soll[i] > 0 && x.m2 > 0 ? Math.sqrt(soll[i] / x.m2) : 0).filter(Boolean).sort((a, b) => a - b), ganz = parseFloat(PIC.area.replace(',', '.'));
+  const edited = r.raeume.some(x => p.edit[x.id]?.m2 !== undefined); let k = 1, scale = r.massstab;
   if (q.length && (edited || r.massstab === 'm2')) { k = edited ? q[q.length >> 1] : 1; scale = 'm2'; } else if (ganz > 5 && ganz < 2000) { k = Math.sqrt(ganz / r.raeume.reduce((a, x) => a + x.m2, 0)); scale = 'gesamt'; }
-  const raeume = r.raeume.map((x, i) => ({ ...x, name: p.edit[i]?.name || x.name, m2: x.m2 * k * k, m2Plan: soll[i], punkte: x.punkte.map(c => [r3(c[0] * k), r3(c[1] * k)]) }));
+  const raeume = r.raeume.map((x, i) => ({ ...x, name: p.edit[x.id]?.name || x.name, m2: x.m2 * k * k, m2Plan: soll[i], punkte: x.punkte.map(c => [r3(c[0] * k), r3(c[1] * k)]) }));
   return { ...r, massstab: scale, raeume, oeffnungen: r.oeffnungen.map(o => ({ ...o, x: r3(o.x * k), y: r3(o.y * k), breite: r3(o.breite * k) })), wandstaerke: clamp(r3(r.wandstaerke * k), 0.1, 0.3) };
 }
 const picOff = x => x.m2Plan > 0 && Math.abs(x.m2 / x.m2Plan - 1) > 0.15;
@@ -9151,7 +9177,118 @@ function picInfo(e) {
   const r = picFinal(e); if (r.art === 'nichts') return tr(PIC_WHY[r.grund] || PIC_WHY.anderes);
   if (r.art === 'foto') { const n = r.moebel.map(m => (m.anzahl > 1 ? m.anzahl + '× ' : '') + FURN[m.typ]?.name).join(', '); return `${tr('ca. {a} × {b} m (geschätzt)', { a: fmtM(r.breite).replace(/\s*m$/, ''), b: fmtM(r.tiefe).replace(/\s*m$/, '') })}${n ? ' · ' + n : ''}`; }
   const w = r.oeffnungen.filter(o => o.typ === 'fenster').length, off = r.raeume.filter(picOff), has = a => r.hinweise.some(h => h.art === a);
-  return [tr('{a} Räume, {b} Türen, {c} Fenster', { a: r.raeume.length, b: r.oeffnungen.length - w, c: w }), has('ohne-text') ? tr('Texterkennung nicht geladen (offline?)') : '', tr(PIC_SCALE[r.massstab] || 'Maßstab aus den m²-Angaben'), off.length ? tr('Fläche weicht ab: {a}', { a: off.map(x => tr(x.name)).join(', ') }) : '', has('zusammen') ? tr('offen verbundene Räume zusammengefasst') : ''].filter(Boolean).join(' · ');
+  return [tr('{a} Räume, {b} Türen, {c} Fenster', { a: r.raeume.length, b: r.oeffnungen.length - w, c: w }), has('ohne-text') ? tr('Texterkennung nicht geladen (offline?)') : '', tr(PIC_SCALE[r.massstab] || 'Maßstab aus den m²-Angaben'), off.length ? tr('Fläche weicht ab: {a}', { a: off.map(x => picName(x.name)).join(', ') }) : '', has('zusammen') ? tr('offen verbundene Räume zusammengefasst') : ''].filter(Boolean).join(' · ');
+}
+/* Räume in der Vorschau teilen und verbinden */
+const picGen = n => /^Raum \d+$/.test(n), picName = n => tr(n.replace(/^Raum (\d+)$/, (_, i) => `${tr('Raum')} ${i}`)), picFree = p => { URL.revokeObjectURL(p.url); if (p.view) URL.revokeObjectURL(p.view); };
+const picSoll = (p, x) => p.edit[x.id]?.m2 !== undefined ? p.edit[x.id].m2 : x.m2Plan;
+const picPos = pts => polyArea(pts) < 0 ? [...pts].reverse() : pts;
+const picFoot = (c, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy || 1e-9, t = clamp(((c[0] - a[0]) * dx + (c[1] - a[1]) * dy) / L, 0, 1), q = [a[0] + dx * t, a[1] + dy * t]; return { t, q, d: Math.hypot(q[0] - c[0], q[1] - c[1]) }; };
+const picEdgeDist = (c, pts) => Math.min(...pts.map((a, i) => picFoot(c, a, pts[(i + 1) % pts.length]).d));
+// Punkte, die auf einer Kante liegen, als Ecken aufnehmen
+function picInsert(ring, extra, tol) {
+  return ring.flatMap((a, i) => { const b = ring[(i + 1) % ring.length], on = [];
+    for (const c of extra) { if (ring.some(q => q[0] === c[0] && q[1] === c[1]) || on.some(o => o.c[0] === c[0] && o.c[1] === c[1])) continue; const f = picFoot(c, a, b); if (f.d < tol && f.t > 0 && f.t < 1) on.push({ t: f.t, c }); }
+    return [a, ...on.sort((x, y) => x.t - y.t).map(o => o.c)]; });
+}
+const picClean = pts => { let p = pts; for (let neu = true; neu && p.length > 3;) { neu = false; p = p.filter((q, i) => { if (neu) return true; const a = p.at(i - 1), b = p[(i + 1) % p.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (Math.hypot(q[0] - a[0], q[1] - a[1]) < 0.005 || L < 0.005 || Math.abs((b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0])) / L < 0.01) { neu = true; return false; } return true; }); } return p; };
+// Zwei Räume mit gemeinsamer Wand → ein Umriss; sonst der Grund, warum es nicht geht
+function picJoin(A, B) {
+  const tol = 0.05, a0 = picPos(A), b0 = picPos(B).map(c => a0.find(q => Math.hypot(q[0] - c[0], q[1] - c[1]) < tol) || c), a = picInsert(a0, b0, tol), b = picInsert(b0, a, tol), out = new Map(), key = (p, q) => p.join() + '|' + q.join(); let len = 0;
+  for (const r of [a, b]) r.forEach((p, i) => { const q = r[(i + 1) % r.length]; if (p[0] === q[0] && p[1] === q[1]) return; if (out.has(key(q, p))) { out.delete(key(q, p)); len += Math.hypot(q[0] - p[0], q[1] - p[1]); } else out.set(key(p, q), [p, q]); });
+  if (len < 0.3) return 'fern';
+  const rings = [], ang = v => Math.atan2(v[1], v[0]);
+  while (out.size) { const [k0, e0] = out.entries().next().value, ring = [e0[0]]; out.delete(k0); let [p, q] = e0;
+    while (q[0] !== e0[0][0] || q[1] !== e0[0][1]) { ring.push(q); const back = ang([p[0] - q[0], p[1] - q[1]]); let best = null, bw = 9; // an Berührpunkten am eigenen Rand bleiben
+      for (const [k, e] of out) if (e[0][0] === q[0] && e[0][1] === q[1]) { const w = (back - ang([e[1][0] - q[0], e[1][1] - q[1]]) + 4 * Math.PI) % (2 * Math.PI); if (w < bw) { bw = w; best = [k, e]; } }
+      if (!best) return 'geht-nicht'; out.delete(best[0]); [p, q] = best[1]; }
+    rings.push(ring); }
+  const s = rings.map(r => [polyArea(r), r]).sort((x, y) => y[0] - x[0]); if (s.slice(1).some(x => x[0] < -0.25)) return 'loch';
+  const pts = picClean(s[0][1]), sum = polyArea(a0) + polyArea(picPos(B)); return pts.length > 2 && Math.abs(polyArea(pts) / sum - 1) < 0.06 ? { pts, len } : 'geht-nicht';
+}
+// Stück der Geraden s–e, das im Raum liegt (bei mehreren das am weitesten überstrichene)
+function picChord(pts, s, e) {
+  const L = Math.hypot(e[0] - s[0], e[1] - s[1]); if (L < 0.05) return null; const u = [(e[0] - s[0]) / L, (e[1] - s[1]) / L], n = [-u[1], u[0]], at = t => [s[0] + u[0] * t, s[1] + u[1] * t], ts = [];
+  pts.forEach((a, i) => { const b = pts[(i + 1) % pts.length], da = (a[0] - s[0]) * n[0] + (a[1] - s[1]) * n[1], db = (b[0] - s[0]) * n[0] + (b[1] - s[1]) * n[1]; if (Math.abs(da - db) < 1e-9 || da * db > 0) return; const k = da / (da - db); ts.push((a[0] + (b[0] - a[0]) * k - s[0]) * u[0] + (a[1] + (b[1] - a[1]) * k - s[1]) * u[1]); });
+  ts.sort((a, b) => a - b); let best = null;
+  for (let i = 0; i + 1 < ts.length; i++) { const [t0, t1] = [ts[i], ts[i + 1]]; if (t1 - t0 < 0.05) continue; const m = at((t0 + t1) / 2); if (![1, -1].every(k => pointInPoly([m[0] + n[0] * 0.01 * k, m[1] + n[1] * 0.01 * k], pts))) continue; const over = Math.min(L, t1) - Math.max(0, t0); if (!best || over > best.over) best = { over, p: at(t0), q: at(t1) }; }
+  return best;
+}
+// Handlinie → Schnitt durch den Raum, den sie am meisten überstreicht; fast gerade Linien werden gerade und rasten an Ecken ein
+function picCut(p, s, e, tol) {
+  let best = null; p.result.raeume.forEach((x, i) => { const c = picChord(x.punkte, s, e); if (c && c.over > (best?.over ?? 0.15)) best = { ...c, i }; }); if (!best) return null;
+  const pts = p.result.raeume[best.i].punkte, dx = Math.abs(e[0] - s[0]), dy = Math.abs(e[1] - s[1]), k = dx < dy * 0.21 ? 0 : dy < dx * 0.21 ? 1 : -1, near = (v, l, d) => l.reduce((b, q) => d(q, v) < Math.min(tol, b ? d(b, v) : 1e9) ? q : b, null); let c;
+  if (k >= 0) { let v = (best.p[k] + best.q[k]) / 2; v = near(v, pts.map(q => q[k]), (a, b) => Math.abs(a - b)) ?? v; const g = q => { const o = [...q]; o[k] = v; return o; }; c = picChord(pts, g(s), g(e)); }
+  else { const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]); c = picChord(pts, near(best.p, pts, d) || best.p, near(best.q, pts, d) || best.q); }
+  c = c && c.over > 0 ? c : best; return { i: best.i, p: c.p.map(r3), q: c.q.map(r3) };
+}
+function picParts(pts, p, q) { // Umriss an zwei Randpunkten auftrennen
+  const r = picInsert(pts, [p, q], 0.01), at = c => r.reduce((b, v, i) => Math.hypot(v[0] - c[0], v[1] - c[1]) < Math.hypot(r[b][0] - c[0], r[b][1] - c[1]) ? i : b, 0), i = at(p), j = at(q), from = (a, b) => { const o = []; for (let k = a; ; k = (k + 1) % r.length) { o.push(r[k]); if (k === b) return o; } };
+  return i === j ? null : [picClean(from(i, j)), picClean(from(j, i))];
+}
+// Beschriftungen eines Raums; ein von Hand eingetragener Name zählt mit
+function picMarks(p, x) {
+  const n = p.edit[x.id]?.name, m = x.marken || []; if (n && m.length === 1) return [{ ...m[0], name: n }]; if (m.length) return m;
+  const c = interiorPoint(x.punkte); return n || !picGen(x.name) ? [{ name: n || x.name, m2: x.m2Plan || null, x: c[0], y: c[1] }] : [];
+}
+const picBetter = (soll, neu, alt) => Math.abs(Math.log(neu / soll)) < Math.abs(Math.log(alt / soll)); // passt die m²-Angabe besser zur neuen Fläche?
+function picChange(p, raeume, oeffnungen) { p.undo.push(p.result); p.result = { ...p.result, raeume, oeffnungen, hinweise: p.result.hinweise.filter(h => h.art !== 'zusammen' || raeume.some(x => x.name.includes(' / '))) }; }
+function picMergeRooms(p, i, j) { // → null oder Grund
+  const r = p.result, F = picFinal(p).raeume; if (r.raeume[i].m2 < r.raeume[j].m2) [i, j] = [j, i]; const a = r.raeume[i], b = r.raeume[j], u = picJoin(a.punkte, b.punkte); if (typeof u === 'string') return u;
+  const k2 = F[i].m2 / a.m2 || 1, m2 = a.m2 + b.m2 + u.len * r.wandstaerke, names = [...new Set([a, b].flatMap(x => (p.edit[x.id]?.name || x.name).split(' / ')))].filter(n => !picGen(n)), id = p.next++;
+  let s = [picSoll(p, a), picSoll(p, b)]; const one = s[0] > 0 ? 0 : 1; s = s[0] > 0 && s[1] > 0 ? s[0] + s[1] : s[one] > 0 && picBetter(s[one], m2 * k2, (one ? b : a).m2 * k2) ? s[one] : null;
+  if (s && [a, b].some(x => p.edit[x.id]?.m2 !== undefined)) p.edit[id] = { m2: Math.round(s * 10) / 10 };
+  const neu = { id, name: names.slice(0, 3).join(' / ') || a.name, erkannt: names.length > 0, m2, m2Plan: s, marken: [...picMarks(p, a), ...picMarks(p, b)], punkte: u.pts }, vorn = Math.min(i, j), weg = Math.max(i, j), ix = v => v === weg ? vorn : v > weg ? v - 1 : v;
+  picChange(p, r.raeume.map((x, q) => q === vorn ? neu : x).filter((_, q) => q !== weg), r.oeffnungen.filter(o => !(o.raeume.includes(i) && o.raeume.includes(j))).map(o => ({ ...o, raeume: o.raeume.map(ix) }))); return null;
+}
+function picSplitRoom(p, cut) { // → { door } oder Grund
+  const r = p.result, i = cut.i, x = r.raeume[i], T = picParts(x.punkte, cut.p, cut.q), k2 = picFinal(p).raeume[i].m2 / x.m2 || 1; if (!T) return 'klein';
+  const A = T.map(t => Math.abs(polyArea(t))), ges = A[0] + A[1], len = Math.hypot(cut.q[0] - cut.p[0], cut.q[1] - cut.p[1]); if (Math.min(...A) * k2 < 0.6) return 'klein';
+  const m2 = A.map(v => Math.max(0.1, (x.m2 - len * r.wandstaerke) * v / ges)), marks = picMarks(p, x), mine = [[], []]; for (const m of marks) mine[pointInPoly([m.x, m.y], T[0]) ? 0 : pointInPoly([m.x, m.y], T[1]) ? 1 : +(picEdgeDist([m.x, m.y], T[1]) < picEdgeDist([m.x, m.y], T[0]))].push(m);
+  let nr = Math.max(0, ...r.raeume.map(q => +(q.name.match(/^Raum (\d+)$/)?.[1] || 0))); const big = A[1] > A[0] ? 1 : 0, keep = p.edit[x.id]?.m2;
+  const neu = T.map((punkte, t) => { const names = [...new Set(mine[t].map(m => m.name).filter(Boolean))], id = p.next++; let s = mine[t].reduce((v, m) => v + (m.m2 || 0), 0) || null; if (s && !mine[1 - t].some(m => m.m2) && picBetter(s, x.m2 * k2, m2[t] * k2)) s = null; if (keep !== undefined) p.edit[id] = { m2: keep && Math.round(keep * A[t] / ges * 10) / 10 };
+    return { id, name: names.slice(0, 3).join(' / ') || (picGen(x.name) && t === big ? x.name : `Raum ${++nr}`), erkannt: names.length > 0, m2: m2[t], m2Plan: s, marken: mine[t], punkte }; });
+  // Türen und Fenster dem richtigen Teil zuordnen und von der neuen Ecke wegrücken
+  const n = r.raeume.length, side = o => { const d = T.map(t => [-0.3, 0, 0.3].reduce((s, f) => s + picEdgeDist([o.x + o.richtung[0] * o.breite * f, o.y + o.richtung[1] * o.breite * f], t), 0)); return d[1] < d[0] ? n : i; };
+  const oeff = r.oeffnungen.map(o => { if (!o.raeume.includes(i)) return o; const s = side(o), q = { ...o, raeume: o.raeume.map(v => v === i ? s : v) }, pts = T[s === n ? 1 : 0];
+    for (const c of [cut.p, cut.q]) { const t = (o.x - c[0]) * o.richtung[0] + (o.y - c[1]) * o.richtung[1], quer = Math.abs((o.x - c[0]) * o.richtung[1] - (o.y - c[1]) * o.richtung[0]), min = o.breite / 2 + r.wandstaerke / 2 + 0.03; if (quer > 0.06 || Math.abs(t) >= min) continue; const v = (t < 0 ? -min : min) - t, z = [o.x + o.richtung[0] * v, o.y + o.richtung[1] * v], end = [z[0] + o.richtung[0] * o.breite / 2 * Math.sign(v), z[1] + o.richtung[1] * o.breite / 2 * Math.sign(v)]; if (picEdgeDist(z, pts) < 0.03 && picEdgeDist(end, pts) < 0.03) { q.x = r3(z[0]); q.y = r3(z[1]); } }
+    return q; });
+  const zu = v => !oeff.some(o => o.typ !== 'fenster' && o.raeume.includes(v)), w = len * Math.sqrt(k2), door = w > 0.95 && (zu(i) || zu(n)); // sonst wäre ein Teil nicht erreichbar
+  if (door) { const u = [(cut.q[0] - cut.p[0]) / len, (cut.q[1] - cut.p[1]) / len], g = u[0] < -1e-3 || (Math.abs(u[0]) <= 1e-3 && u[1] < 0) ? -1 : 1; oeff.push({ typ: 'tuer', x: r3((cut.p[0] + cut.q[0]) / 2), y: r3((cut.p[1] + cut.q[1]) / 2), richtung: u.map(v => Math.round(v * g * 1e4) / 1e4), breite: r3(Math.min(0.9, w - 0.3) / Math.sqrt(k2)), aussen: false, raeume: [i, n] }); }
+  picChange(p, [...r.raeume.map((v, q) => q === i ? neu[0] : v), neu[1]], oeff); return { door };
+}
+const PIC_NO = { loch: 'Diese beiden umschließen einen anderen Raum und lassen sich so nicht verbinden.', 'geht-nicht': 'Diese Räume lassen sich nicht verbinden.', klein: 'Ein Teil wäre zu klein. Zieh die Linie weiter in den Raum.' };
+function openPicEdit(p) {
+  $('#pic-edit')?.remove(); const dlg = document.createElement('dialog'); dlg.id = 'pic-edit'; dlg.className = 'savedlg'; document.body.append(dlg);
+  dlg.innerHTML = `<h3>${tr('Räume teilen oder verbinden')}</h3><div class="seg"><button type="button" data-v="join">${tr('Verbinden')}</button><button type="button" data-v="cut">${tr('Teilen')}</button></div><svg class="stage"></svg><p class="hint" aria-live="polite"></p>
+    <div class="btnrow" style="justify-content:space-between;margin-top:8px"><button type="button" class="btn small" data-g="undo">${tr('Rückgängig')}</button><button type="button" class="btn small primary" data-g="ok">${tr('Fertig')}</button></div>`;
+  const svg = dlg.querySelector('svg'), hint = dlg.querySelector('.hint'), say = (t, o) => { hint.textContent = tr(t, o); }; let mode = 'join', sel = -1, from = null, to = null, down = null, px = 0.01, box = null;
+  const nm = i => picName(p.edit[p.result.raeume[i].id]?.name || p.result.raeume[i].name), near = i => new Set(p.result.raeume.map((x, j) => j).filter(j => j !== i && typeof picJoin(p.result.raeume[i].punkte, p.result.raeume[j].punkte) !== 'string'));
+  const lead = () => mode === 'join' ? sel >= 0 ? say('„{a}“ gewählt. Tippe jetzt einen der blauen Nachbarräume an.', { a: nm(sel) }) : say('Tippe zwei Räume an, die zusammengehören.') : say(from ? 'Tippe jetzt das Ende der Linie an.' : 'Ziehe eine Linie quer durch den Raum oder tippe Anfang und Ende an.');
+  const line = () => { svg.querySelector('.live')?.remove(); if (mode !== 'cut' || !from) return; const c = to && picCut(p, from, to, px * 14), g = document.createElementNS('http://www.w3.org/2000/svg', 'g'), l = (k, a, b) => `<line class="${k}" x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}"/>`; g.setAttribute('class', 'live'); g.innerHTML = (to ? l('hand', from, to) : '') + (c ? l('cutline', c.p, c.q) : '') + `<circle cx="${from[0]}" cy="${from[1]}" r="${px * 6}"/>`; svg.append(g); };
+  const draw = () => { const r = p.result, F = picFinal(p).raeume, all = r.raeume.flatMap(x => x.punkte), R = svg.getBoundingClientRect(); if (!box) { const x = all.map(q => q[0]), y = all.map(q => q[1]), m = Math.max(Math.max(...x) - Math.min(...x), Math.max(...y) - Math.min(...y)) * 0.05; box = [Math.min(...x) - m, Math.min(...y) - m, Math.max(...x) - Math.min(...x) + 2 * m, Math.max(...y) - Math.min(...y) + 2 * m]; }
+    px = Math.max(box[2] / (R.width || 600), box[3] / (R.height || 400)); const L = r.lage, B = L?.bild, src = p.view || (/pdf$/i.test(p.file.type) || /\.pdf$/i.test(p.name) ? null : p.url), N = mode === 'join' && sel >= 0 ? near(sel) : new Set();
+    svg.setAttribute('viewBox', box.join(' ')); svg.setAttribute('class', 'stage ' + mode);
+    svg.innerHTML = (B?.w && src ? `<g transform="scale(${L.mpp}) translate(${-L.x} ${-L.y})${Math.abs(r.winkel || 0) >= 0.5 ? ` rotate(${r.winkel} ${L.w / 2} ${L.h / 2})` : ''}"><image href="${src}" x="${-B.x * B.f}" y="${-B.y * B.f}" width="${B.w * B.f}" height="${B.h * B.f}" preserveAspectRatio="none"/></g>` : '')
+      + r.raeume.map((x, i) => `<polygon data-i="${i}" class="${i === sel ? 'sel' : N.has(i) ? 'near' : ''}" points="${x.punkte.map(q => q.join()).join(' ')}"${mode === 'join' ? ` tabindex="0" role="button" aria-pressed="${i === sel}"` : ''} aria-label="${esc(nm(i))}"/>`).join('')
+      + r.oeffnungen.map(o => `<line class="${o.typ === 'fenster' ? 'f' : 't'}" x1="${o.x - o.richtung[0] * o.breite / 2}" y1="${o.y - o.richtung[1] * o.breite / 2}" x2="${o.x + o.richtung[0] * o.breite / 2}" y2="${o.y + o.richtung[1] * o.breite / 2}"/>`).join('')
+      + r.raeume.map((x, i) => { const c = interiorPoint(x.punkte), w = Math.max(...x.punkte.map(q => q[0])) - Math.min(...x.punkte.map(q => q[0])), t = nm(i), g = clamp(w / px * 0.92 / Math.max(4, t.length * 0.56), 8.5, 13); return `<text transform="translate(${c[0]} ${c[1]}) scale(${px})" font-size="${g}" stroke-width="3">${esc(t)}<tspan x="0" dy="1.2em" font-weight="400">${dec(F[i].m2, 1)} m²</tspan></text>`; }).join('');
+    svg.querySelector('image')?.addEventListener('error', e => e.target.remove()); dlg.querySelector('[data-g="undo"]').disabled = !p.undo.length; dlg.querySelectorAll('.seg button').forEach(b => { b.classList.toggle('active', b.dataset.v === mode); b.setAttribute('aria-pressed', b.dataset.v === mode); }); line(); };
+  const pick = i => { if (sel === i) sel = -1; else if (sel >= 0) { const a = nm(sel), b = nm(i), no = picMergeRooms(p, sel, i); if (no === 'fern') sel = i; else { sel = -1; draw(); return no ? say(PIC_NO[no]) : say('„{a}“ und „{b}“ sind verbunden.', { a, b }); } } else sel = i; draw(); lead(); };
+  const cut = (a, b) => { from = to = null; const c = picCut(p, a, b, px * 14); if (!c) { draw(); return say('Die Linie muss durch einen Raum gehen.'); } const t = nm(c.i), res = picSplitRoom(p, c); draw(); if (typeof res === 'string') return say(PIC_NO[res]); say(res.door ? '„{a}“ ist geteilt und hat eine Tür in der neuen Wand. Namen und m² änderst du nach „Fertig“ in der Liste.' : '„{a}“ ist geteilt. Namen und m² änderst du nach „Fertig“ in der Liste.', { a: t }); };
+  const undo = () => { if (!p.undo.length) return; p.result = p.undo.pop(); sel = -1; from = to = null; draw(); say('Rückgängig gemacht.'); };
+  const at = e => { const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse()); return [q.x, q.y]; }, far = e => Math.hypot(e.clientX - down.x, e.clientY - down.y) > 10;
+  svg.addEventListener('pointerdown', e => { if (e.button || down) return; down = { id: e.pointerId, x: e.clientX, y: e.clientY, i: +(e.target.closest?.('polygon')?.dataset.i ?? -1), first: !from, drag: false }; if (mode === 'cut') { try { svg.setPointerCapture(e.pointerId); } catch { /* schon losgelassen */ } if (!from) from = at(e); else to = at(e); line(); } });
+  svg.addEventListener('pointermove', e => { if (mode !== 'cut' || !from || (down && down.id !== e.pointerId)) return; if (down?.first && !down.drag) { if (!far(e)) return; down.drag = true; } to = at(e); line(); });
+  svg.addEventListener('pointerup', e => { if (!down || down.id !== e.pointerId) return; const d = down, moved = far(e); down = null; if (mode === 'join') { if (!moved && d.i >= 0) pick(d.i); return; } if (d.first && !d.drag) { line(); return lead(); } cut(from, at(e)); });
+  svg.addEventListener('pointercancel', () => { down = null; from = to = null; line(); lead(); });
+  svg.addEventListener('keydown', e => { const i = e.target.closest?.('polygon')?.dataset.i; if (i === undefined || mode !== 'join' || !['Enter', ' '].includes(e.key)) return; e.preventDefault(); pick(+i); svg.querySelectorAll('polygon')[Math.min(+i, p.result.raeume.length - 1)]?.focus(); });
+  dlg.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); e.stopPropagation(); undo(); } });
+  dlg.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => { mode = b.dataset.v; sel = -1; from = to = null; draw(); lead(); }));
+  dlg.querySelector('[data-g="undo"]').addEventListener('click', undo); dlg.querySelector('[data-g="ok"]').addEventListener('click', () => dlg.close());
+  const ro = new ResizeObserver(() => { if (!down) draw(); }); ro.observe(svg);
+  dlg.addEventListener('close', () => { ro.disconnect(); dlg.remove(); if (PIC.list.includes(p)) { p.drawn = null; drawPics(); } });
+  dlg.showModal(); draw(); lead();
 }
 function openPicDialog() {
   let dlg = $('#pic-dlg');
@@ -9174,7 +9311,7 @@ function openPicDialog() {
     dlg.querySelector('[data-g="close"]').addEventListener('click', () => dlg.close());
     dlg.querySelector('[data-g="go"]').addEventListener('click', () => { const ok = PIC.list.map(picFinal).filter(r => r && r.art !== 'nichts'); if (!ok.length) return;
       let b; try { b = buildFromPics(ok, dlg.querySelector('#pic-furn').checked); } catch (err) { console.error(err); toast(tr('Daraus ließ sich kein Haus bauen: {a}', { a: err.message }), 'error'); return; }
-      setLayer('house'); checkpoint(); state = b.state; P.sel = null; T3.sel = null; T3.fitted = false; T3.envKey = ''; afterStateReplaced(); setMode('plan'); fitPlan(); dlg.close(); for (const p of PIC.list) URL.revokeObjectURL(p.url); PIC.list = []; PIC.area = ''; dlg.querySelector('#pic-area').value = '';
+      setLayer('house'); checkpoint(); state = b.state; P.sel = null; T3.sel = null; T3.fitted = false; T3.envKey = ''; afterStateReplaced(); setMode('plan'); fitPlan(); dlg.close(); PIC.list.forEach(picFree); PIC.list = []; PIC.area = ''; dlg.querySelector('#pic-area').value = '';
       toast(b.unused ? tr('Haus gebaut. {a} Raumfotos passten zu keinem Raum im Plan. Rückgängig ist möglich.', { a: b.unused }) : tr('Haus gebaut. Bitte Maße prüfen – Rückgängig ist möglich.')); });
   }
   drawPics(); if (!dlg.open) dlg.showModal();
@@ -9190,7 +9327,7 @@ async function picRead(p) {
 }
 async function readPics() { // ein Bild nach dem anderen; neue Bilder werden während des Lesens mit abgeholt
   if (PIC.busy) return; PIC.busy = true;
-  try { for (let p; (p = PIC.list.find(x => x.state === 'wait'));) { p.state = 'run'; drawPics(); try { p.result = await picRead(p); p.state = 'done'; } catch (err) { p.state = 'error'; p.error = err.message; } drawPics(); } }
+  try { for (let p; (p = PIC.list.find(x => x.state === 'wait'));) { p.state = 'run'; drawPics(); try { p.result = await picRead(p); p.edit = {}; p.undo = []; p.next = p.result.raeume?.length || 0; p.result.raeume?.forEach((x, i) => { x.id = i; }); if (p.result.ansicht) p.view = URL.createObjectURL(p.result.ansicht); p.state = 'done'; } catch (err) { p.state = 'error'; p.error = err.message; } drawPics(); } }
   finally { PIC.busy = false; if (!$('#pic-dlg')?.open) PIC.mod?.then(m => m.fertig()).catch(() => {}); }
 }
 // Nur Text und Vorschau erneuern: Eingabefelder behalten den Fokus
@@ -9204,11 +9341,12 @@ function drawPics() {
   const title = p => p.result?.art === 'plan' ? tr('Grundriss') : p.result?.art === 'foto' ? tr(p.result.raum) : p.name;
   for (const el of [...box.children]) if (!PIC.list.some(p => p.row === el)) el.remove();
   for (const p of PIC.list) {
-    if (p.row && p.drawn === p.state) continue; p.drawn = p.state; const old = p.row, row = p.row = document.createElement('div'); row.className = 'picrow'; const f = p.result && picFinal(p), plan = f?.art === 'plan', unsure = plan && f.raeume.some(x => !x.erkannt || picOff(x));
-    row.innerHTML = `${plan ? picSvg(f) : `<img src="${p.url}" alt="">`}<div class="pt"><b>${esc(title(p))}</b><span>${esc(picInfo(p))}</span></div><button class="x" aria-label="${tr('Entfernen')}">×</button>${plan ? `<details${unsure ? ' open' : ''}><summary>${tr('Räume prüfen und korrigieren')}</summary><div class="picrooms">${f.raeume.map((x, i) => `<span>${i + 1}</span><input type="text" data-f="name" data-i="${i}" maxlength="40" value="${esc(tr(x.name))}" aria-label="${tr('Name')} ${i + 1}"><input type="text" inputmode="decimal" data-f="m2" data-i="${i}" value="${x.m2Plan ? dec(x.m2Plan, 1) : ''}" aria-label="m² ${i + 1}">`).join('')}</div></details>` : f?.art === 'nichts' && f.grund !== 'keine-raeume' ? `<button class="btn small" data-g="force">${tr('Trotzdem als Grundriss lesen')}</button>` : ''}`;
-    row.querySelector('.x').addEventListener('click', () => { URL.revokeObjectURL(p.url); PIC.list = PIC.list.filter(q => q !== p); drawPics(); });
+    if (p.row && p.drawn === p.state) continue; p.drawn = p.state; const old = p.row, row = p.row = document.createElement('div'); row.className = 'picrow'; const f = p.result && picFinal(p), plan = f?.art === 'plan', unsure = plan && (p.undo.length > 0 || f.raeume.some(x => !x.erkannt || picOff(x)));
+    row.innerHTML = `${plan ? picSvg(f) : `<img src="${p.url}" alt="">`}<div class="pt"><b>${esc(title(p))}</b><span>${esc(picInfo(p))}</span></div><button class="x" aria-label="${tr('Entfernen')}">×</button>${plan ? `<button type="button" class="btn small" data-g="form">${tr('Räume teilen oder verbinden')}</button><details${unsure ? ' open' : ''}><summary>${tr('Räume prüfen und korrigieren')}</summary><div class="picrooms">${f.raeume.map((x, i) => `<span>${i + 1}</span><input type="text" data-f="name" data-i="${i}" maxlength="40" value="${esc(picName(x.name))}" aria-label="${tr('Name')} ${i + 1}"><input type="text" inputmode="decimal" data-f="m2" data-i="${i}" value="${x.m2Plan ? dec(x.m2Plan, 1) : ''}" aria-label="m² ${i + 1}">`).join('')}</div></details>` : f?.art === 'nichts' && f.grund !== 'keine-raeume' ? `<button class="btn small" data-g="force">${tr('Trotzdem als Grundriss lesen')}</button>` : ''}`;
+    row.querySelector('.x').addEventListener('click', () => { picFree(p); PIC.list = PIC.list.filter(q => q !== p); drawPics(); });
+    if (plan) row.addEventListener('click', e => { if (e.target.closest('svg.picmap,[data-g="form"]')) openPicEdit(p); });
     row.querySelector('[data-g="force"]')?.addEventListener('click', () => { p.art = 'plan'; p.result = null; p.state = 'wait'; drawPics(); readPics(); });
-    row.querySelectorAll('.picrooms input').forEach(el => el.addEventListener('input', () => { const e = p.edit[el.dataset.i] ||= {}; if (el.dataset.f === 'name') e.name = el.value.trim(); else { const v = parseFloat(el.value.replace(',', '.')); e.m2 = v > 0.3 && v < 1000 ? v : null; } picRefresh(p); }));
+    row.querySelectorAll('.picrooms input').forEach(el => el.addEventListener('input', () => { const e = p.edit[p.result.raeume[el.dataset.i].id] ||= {}; if (el.dataset.f === 'name') e.name = el.value.trim(); else { const v = parseFloat(el.value.replace(',', '.')); e.m2 = v > 0.3 && v < 1000 ? v : null; } picRefresh(p); }));
     if (old?.isConnected) old.replaceWith(row); else box.append(row); picRefresh(p);
   }
   const busy = PIC.list.some(p => p.state === 'wait' || p.state === 'run'), ok = PIC.list.some(p => p.result && p.result.art !== 'nichts');
@@ -9717,7 +9855,7 @@ setupSettings(); setupBlueprint(); setupShopList();
   sp.addEventListener('pointerdown', skip); window.addEventListener('keydown', function k() { window.removeEventListener('keydown', k); if (body.classList.contains('booting')) skip(); });
   $('main').addEventListener('animationend', e => { if (e.animationName === 'appIn') finish(); });
 })();
-if (new URLSearchParams(location.search).has('debug')) window.__rp = { PIC, addPics, openPicDialog, buildFromPics, FURN, FURN_CATS, furnFamily, furnThumb, furnBody, THREE, T3, P, W2S, balconyRoofIssue, balconyTurnHelps, itemRoofClash, roofClashItems, balconyDoorSpot, addBalconyDoor, get state() { return state; }, set state(v) { state = normalizeState(v); afterStateReplaced(); }, build3D, roofFrame, walkSurfaces, ceilingAt, updateWalk, stopWalk, startWalk, setMode, setWhole, setActiveFloor, flyTo, fitCamera, fitPlan, renderHouse, renderFloorUI, afterStateReplaced, computeWalls, roomsFromTemplate, FURN, uid, requestPlanDraw, renderPlanPanels, setLayer, setFov, applyTimeOfDay, GFX, gfxMeter, setGfxMode, applyGfx, shedCarry, shedPlace, defaultOpening, openFavs, connectShedCellar, shedLink, relinkShedCellar, topCellar, normGarden, blueprintCanvas, setSel: s => setSel(s), groundFloor, F: () => F() };
+if (new URLSearchParams(location.search).has('debug')) window.__rp = { PIC, addPics, openPicDialog, buildFromPics, picJoin, picCut, picParts, picMergeRooms, picSplitRoom, picFinal, polyArea, FURN, FURN_CATS, furnFamily, furnThumb, furnBody, THREE, T3, P, W2S, balconyRoofIssue, balconyTurnHelps, itemRoofClash, roofClashItems, balconyDoorSpot, addBalconyDoor, get state() { return state; }, set state(v) { state = normalizeState(v); afterStateReplaced(); }, build3D, roofFrame, walkSurfaces, ceilingAt, updateWalk, stopWalk, startWalk, setMode, setWhole, setActiveFloor, flyTo, fitCamera, fitPlan, renderHouse, renderFloorUI, afterStateReplaced, computeWalls, roomsFromTemplate, FURN, uid, requestPlanDraw, renderPlanPanels, setLayer, setFov, applyTimeOfDay, GFX, gfxMeter, setGfxMode, applyGfx, shedCarry, shedPlace, defaultOpening, openFavs, connectShedCellar, shedLink, relinkShedCellar, topCellar, normGarden, blueprintCanvas, setSel: s => setSel(s), groundFloor, F: () => F() };
 requestAnimationFrame(resizePlan);
 requestAnimationFrame(loop);
 </script>

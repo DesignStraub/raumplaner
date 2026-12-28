@@ -16,10 +16,14 @@ async function oeffne(datei) { // → { w, h, male(ctx, w, h) }
     let pdf; try { pdf = await import(PDF + 'pdf.min.mjs'); } catch { throw new Error('Der PDF-Leser konnte nicht geladen werden. Bist du online?'); }
     pdf.GlobalWorkerOptions.workerSrc = PDF + 'pdf.worker.min.mjs';
     let seite; try { seite = await (await pdf.getDocument({ data: await datei.arrayBuffer() }).promise).getPage(1); } catch { throw new Error('Das PDF ließ sich nicht lesen.'); }
-    const v = seite.getViewport({ scale: 1 }); return { w: v.width, h: v.height, male: (c, w, h, x = 0, y = 0) => seite.render({ canvasContext: c, canvas: c.canvas, viewport: seite.getViewport({ scale: w / v.width, offsetX: x, offsetY: y }) }).promise };
+    const v = seite.getViewport({ scale: 1 }); return { pdf: true, w: v.width, h: v.height, male: (c, w, h, x = 0, y = 0) => seite.render({ canvasContext: c, canvas: c.canvas, viewport: seite.getViewport({ scale: w / v.width, offsetX: x, offsetY: y }) }).promise };
   }
   let b; try { b = await createImageBitmap(datei, { imageOrientation: 'from-image' }); } catch { throw new Error('Dieses Bildformat kann der Browser nicht lesen. Bitte als JPG oder PNG speichern.'); }
   return { w: b.width, h: b.height, male: (c, w, h, x = 0, y = 0) => c.drawImage(b, x, y, w, h), zu: () => b.close() };
+}
+async function ansicht(bild) { // PDFs kann die Seite nicht direkt anzeigen: Bild zum Unterlegen
+  const f = 1400 / Math.max(bild.w, bild.h), c = document.createElement('canvas'); c.width = Math.round(bild.w * f); c.height = Math.round(bild.h * f); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+  await bild.male(x, c.width, c.height); return new Promise(ok => c.toBlob(ok, 'image/png'));
 }
 async function grau(bild, seite, [x0, y0, x1, y1] = [0, 0, 1, 1]) { // auf Wunsch nur ein Ausschnitt (Anteile 0–1)
   const f = seite / Math.max(bild.w * (x1 - x0), bild.h * (y1 - y0)), W = Math.max(1, Math.round(bild.w * f)), H = Math.max(1, Math.round(bild.h * f)), w = Math.max(1, Math.round(W * (x1 - x0))), h = Math.max(1, Math.round(H * (y1 - y0))), c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -63,7 +67,7 @@ export async function leseBild(datei, { art = null } = {}) {
     } catch (e) { console.warn('Nachlesen:', e); }
     if (!plan.raeume.length) return { art: 'nichts', grund: 'keine-raeume' };
     if (ohneText) plan.hinweise.push({ art: 'ohne-text' });
-    return { art: 'plan', ...plan };
+    return { art: 'plan', ...plan, ...(bild.pdf ? { ansicht: await ansicht(bild).catch(() => null) } : {}) };
   } finally { bild.zu?.(); }
 }
 export async function fertig() { // Speicher freigeben, wenn der Dialog zugeht

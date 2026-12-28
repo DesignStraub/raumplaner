@@ -236,6 +236,8 @@ function skaliert(g, w, h, x0, y0, x1, y1, f) {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let s = 0; for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) { const X = Math.min(w - 1.001, Math.max(0, x0 + (x + (a + 0.5) / n) / f - 0.5)), Y = Math.min(h - 1.001, Math.max(0, y0 + (y + (b + 0.5) / n) / f - 0.5)), i = X | 0, j = Y | 0, u = X - i, v = Y - j, k = j * w + i; s += (g[k] * (1 - u) + g[k + 1] * u) * (1 - v) + (g[k + w] * (1 - u) + g[k + w + 1] * u) * v; } o[y * W + x] = s / (n * n); }
   return { g: o, w: W, h: H };
 }
+// Beschriftungen je Raum mit Ort in Metern: Teilt man den Raum später, behält jeder Teil seinen Namen
+const orte = (r, mpp, x0, y0) => r.marken.filter(b => (b.name && b.sicher) || b.m2).map(b => ({ name: b.sicher ? b.name || '' : '', m2: b.m2 || null, x: Math.round((b.cx - x0) * mpp * 100) / 100, y: Math.round((b.cy - y0) * mpp * 100) / 100 }));
 const UEBLICH = [[/wohn|living/i, 23], [/schlaf|eltern|bedroom/i, 14.5], [/kind|gast|gäste|büro|arbeit|office|zimmer|room/i, 12], [/küche|koch|kitchen/i, 9], [/^wc|gäste-wc|toilet/i, 2], [/bad|bath|dusch/i, 5.5], [/flur|diele|hall/i, 7.5]];
 // Ergebnis der gefüllten Wände in Meter umrechnen
 function ausSatt(z, { wohnflaeche, gesamt, texte, winkel, w, h, alle, marken }) {
@@ -250,7 +252,7 @@ function ausSatt(z, { wohnflaeche, gesamt, texte, winkel, w, h, alle, marken }) 
   const nummer = new Map(z.liste.map((r, i) => [r.r, i]));
   const raeume = z.liste.map(r => { const s = [...r.marken].sort((a, b) => b.sicher - a.sicher), namen = [...new Set(s.filter(b => b.name && b.sicher).map(b => b.name))], name = namen.length ? namen.slice(0, 3).join(' / ') : s.find(b => b.name)?.name || `Raum ${++nr}`, soll = r.marken.reduce((a, b) => a + (b.m2 || 0), 0) || null, ist = r.px * mpp * mpp;
     if (soll && Math.abs(ist / soll - 1) > 0.12) hinweise.push({ art: 'flaeche', raum: name, soll: r2(soll), ist: Math.round(ist * 10) / 10 }); if (namen.length > 1) hinweise.push({ art: 'zusammen', raum: name });
-    return { name, erkannt: !!namen.length, m2: Math.round(ist * 10) / 10, m2Plan: soll, punkte: r.punkte.map(p => [M(p[0] - x0), M(p[1] - y0)]) }; });
+    return { name, erkannt: !!namen.length, m2: Math.round(ist * 10) / 10, m2Plan: soll, marken: orte(r, mpp, x0, y0), punkte: r.punkte.map(p => [M(p[0] - x0), M(p[1] - y0)]) }; });
   const oeffnungen = []; for (const o of z.oeff) { const mx = (o.p[0] + o.q[0]) / 2, my = (o.p[1] + o.q[1]) / 2; let best = null; // auf die nächste passende Raumkante setzen
     for (const r of z.liste) if (o.r.includes(r.r)) r.punkte.forEach((a, i) => { const b = r.punkte[(i + 1) % r.punkte.length], G = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / G, uy = (b[1] - a[1]) / G; if (Math.abs(ux * (o.q[0] - o.p[0]) + uy * (o.q[1] - o.p[1])) < o.G * 0.9) return; const l = Math.max(0, Math.min(G, (mx - a[0]) * ux + (my - a[1]) * uy)), x = a[0] + ux * l, y = a[1] + uy * l, d = Math.hypot(x - mx, y - my); if (!best || d < best.d - 0.5) best = { d, x, y, r: ux < -0.001 || (Math.abs(ux) <= 0.001 && uy < 0) ? [-ux, -uy] : [ux, uy] }; });
     const b = o.G * mpp; if (!best || best.d > z.T * 1.6 || b < 0.4) continue; const kammer = o.r.some(r => /bad|wc|dusch|kind|schlaf|eltern|küche|koch|büro|arbeit/i.test(raeume[nummer.get(r)]?.name || '')), typ = o.aussen ? ((o.linien || kammer ? o.bogen && !(kammer && o.linien) : o.blatt) && b < 1.6 ? 'tuer' : 'fenster') : b > 1.2 && !o.blatt ? 'durchgang' : b > 1.6 ? 'durchgang' : 'tuer'; if (typ === 'tuer' && b < 0.5) continue;
@@ -269,7 +271,7 @@ export function lesePlan(bild, { wohnflaeche = null } = {}) {
   for (const t of texte) for (let y = Math.max(0, Math.floor(t.y0) - 2); y < Math.min(h, t.y1 + 2); y++) for (let x = Math.max(0, Math.floor(t.x0) - 2); x < Math.min(w, t.x1 + 2); x++) m[y * w + x] = 0;
   const { marken, gesamt } = beschriftungen(texte);
   const alle = ['dick', 'doppel', 'strich'].map(a => lesart(a, m, w, h, marken)).filter(Boolean).sort((a, b) => b.punkte - a.punkte), z = alle[0];
-  if (satt && satt.liste.length > 1 && satt.punkte + (satt.T < 10 ? -5 : satt.gesamt > 0.7 * (z?.liste.reduce((s, r) => s + r.px, 0) ?? 0) ? 10 : 3) >= (z?.punkte ?? -99)) { const p = ausSatt(satt, { wohnflaeche, gesamt, texte: alleTexte, winkel, w, h, alle: [satt, ...alle], marken }); p.lage.bild = { x: k.x0, y: k.y0, f: k.f }; return p; }
+  if (satt && satt.liste.length > 1 && satt.punkte + (satt.T < 10 ? -5 : satt.gesamt > 0.7 * (z?.liste.reduce((s, r) => s + r.px, 0) ?? 0) ? 10 : 3) >= (z?.punkte ?? -99)) { const p = ausSatt(satt, { wohnflaeche, gesamt, texte: alleTexte, winkel, w, h, alle: [satt, ...alle], marken }); p.lage.bild = { x: k.x0, y: k.y0, f: k.f, w: bild.w, h: bild.h }; return p; }
   if (!z) return { raeume: [], oeffnungen: [], marken: marken.length, hinweise: [] };
   const hinweise = [], S = Math.max(w, h), { find, id, nx, ny, X, Y, H, V, T } = z, drin = new Set(z.liste.map(r => r.r));
   // Türen und Fenster: entlang jeder Raumgrenze den Querschnitt ansehen (leer = Tür, mehrere dünne Linien = Fenster)
@@ -298,7 +300,7 @@ export function lesePlan(bild, { wohnflaeche = null } = {}) {
     const soll = r.marken.reduce((a, b) => a + (b.m2 || 0), 0) || null, ist = r.px * mpp * mpp;
     if (soll && Math.abs(ist / soll - 1) > 0.12) hinweise.push({ art: 'flaeche', raum: name, soll: r2(soll), ist: Math.round(ist * 10) / 10 });
     if (namen.length > 1) hinweise.push({ art: 'zusammen', raum: name });
-    return { r: r.r, name, erkannt: !!namen.length, m2: Math.round(ist * 10) / 10, m2Plan: soll, punkte: ecken.find(e => e[0] === r)[1].map(([i, j]) => [mx(i), my(j)]) }; }).filter(r => r.punkte.length >= 4);
+    return { r: r.r, name, erkannt: !!namen.length, m2: Math.round(ist * 10) / 10, m2Plan: soll, marken: orte(r, mpp, x0, y0), punkte: ecken.find(e => e[0] === r)[1].map(([i, j]) => [mx(i), my(j)]) }; }).filter(r => r.punkte.length >= 4);
   const nummer = new Map(raeume.map((r, i) => [r.r, i])), oeffnungen = [];
   for (const f of funde) {
     const b = (f.b - f.a + 1) * mpp, aussen = !drin.has(f.k.r[0]) || !drin.has(f.k.r[1]), mitte = (f.a + f.b) / 2; if (b < (f.art === 'f' ? 0.4 : 0.55)) continue;
@@ -308,5 +310,5 @@ export function lesePlan(bild, { wohnflaeche = null } = {}) {
   }
   if (quelle !== 'm2') hinweise.push({ art: 'massstab', quelle });
   const dicke = [...H, ...V].map(l => [l.d * mpp, l.n]).sort((a, b) => a[0] - b[0]), halb = dicke.reduce((s, d) => s + d[1], 0) / 2; let s = 0, wd = 0.15; for (const [d, n] of dicke) { s += n; if (s >= halb) { wd = d; break; } }
-  return { raeume: raeume.map(({ r, ...x }) => x), oeffnungen, wandstaerke: r2(Math.min(0.3, Math.max(0.1, wd))), massstab: quelle, lesart: z.art, andere: alle.map(a => `${a.art} ${a.punkte.toFixed(1)}`), punkte: Math.round(z.punkte * 10) / 10, marken: marken.length, geschoss: geschoss(alleTexte), winkel, lage: { x: x0, y: y0, mpp, w, h, bild: { x: k.x0, y: k.y0, f: k.f } }, hinweise };
+  return { raeume: raeume.map(({ r, ...x }) => x), oeffnungen, wandstaerke: r2(Math.min(0.3, Math.max(0.1, wd))), massstab: quelle, lesart: z.art, andere: alle.map(a => `${a.art} ${a.punkte.toFixed(1)}`), punkte: Math.round(z.punkte * 10) / 10, marken: marken.length, geschoss: geschoss(alleTexte), winkel, lage: { x: x0, y: y0, mpp, w, h, bild: { x: k.x0, y: k.y0, f: k.f, w: bild.w, h: bild.h } }, hinweise };
 }
