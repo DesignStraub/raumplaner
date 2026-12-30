@@ -5973,7 +5973,11 @@ function buildWindow(og, w, o, x0, x1, bottom, top, viewH, box) {
     box(SILL_OUT_MAT, cx, bottom - 0.004, sOut * (fd / 2 + dO / 2), W + 0.04, 0.024, dO);
     box(SILL_IN_MAT, cx, bottom - 0.005, -sOut * (fd / 2 + dI / 2), W + 0.1, 0.026, dI);
   }
-  if (style !== 'fest') { const n = style === 'drei' ? 3 : style === 'zwei' || (style === 'oberlicht' && W > 1.0) ? 2 : 1, sh = Math.min(sashTop - bottom, h); for (let i = 0; i < n; i++) { const sx = x0 + W * (i + (n === 1 ? 0.8 : i % 2 ? 0.15 : 0.85)) / n; if (bottom + sh / 2 < viewH) box(HANDLE_MAT, sx, bottom + sh / 2, zI * 0 - sOut * (fd / 2 + 0.02), 0.025, 0.13, 0.03); } }
+  if (style !== 'fest') { // Griffe sitzen auf dem Flügelrahmen, bei Sprossenfenstern auf dem Blendrahmen
+    const sh = Math.min(sashTop - bottom, h), spr = style === 'sprossen', gz = -sOut * ((spr ? fd / 2 : fd * 0.35) + 0.015);
+    const gx = style === 'drei' ? [cols[0] - 0.05, cols[0] + 0.05, cols[1] + 0.05] : cols.length ? [cx - 0.05, cx + 0.05] : [x1 - (spr ? fw / 2 : fw + 0.02)];
+    if (bottom + sh / 2 < viewH) for (const sx of gx) box(HANDLE_MAT, sx, bottom + sh / 2, gz, 0.025, 0.13, 0.03);
+  }
   // Sonnenschutz
   const amt = o.shadeAmt ?? 0, kind = o.shade; if (!kind || kind === 'none') return;
   const col = o.shadeCol || SHADE_COLS[kind];

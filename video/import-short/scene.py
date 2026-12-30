@@ -109,6 +109,20 @@ def fensterlicht(power=5.5, color=(1, .74, .47)):
 
 # ---------- Haus aus der App ----------
 H = {}
+def griffe(eg):
+    """Fenstergriffe auf den Flügelrahmen setzen (ältere GLB-Exporte hatten sie in der Scheibe)"""
+    n = 0
+    for q in eg.children_recursive:
+        if not q.name.startswith('opening_'): continue
+        ms = [k for k in q.children if k.type == 'MESH']; bb = {k: [k.matrix_basis @ Vector(c) for c in k.bound_box] for k in ms}
+        lo = {k: Vector(map(min, zip(*b))) for k, b in bb.items()}; hi = {k: Vector(map(max, zip(*b))) for k, b in bb.items()}
+        g = [k for k in ms if all(abs(a - b) < .002 for a, b in zip(sorted(hi[k] - lo[k]), (.025, .03, .13)))]
+        gl = [k for k in ms if abs(min(hi[k] - lo[k]) - .012) < .001 and (hi[k] - lo[k]).z > .3]
+        if not g or not gl: continue
+        x = lambda k: (lo[k].x + hi[k].x) / 2; y = lambda k: (lo[k].y + hi[k].y) / 2; m = x(gl[0])
+        for k in g:
+            ziel = hi[gl[0]].x - .02 if len(g) == 1 else m + (.05 if x(k) > m else -.05); d = y(k) - y(gl[0]); k.location += Vector((ziel - x(k), -.02 * (1 if d > 0 else -1), 0)); n += 1
+    print('GRIFFE', n)
 def haus():
     bpy.ops.import_scene.gltf(filepath=f'{IN}/dach.glb'); objs = [o for o in bpy.context.selected_objects]
     for o in objs:
@@ -126,6 +140,7 @@ def haus():
     for q in eg.children_recursive:
         if q.name.startswith('opening_'):
             for i, k in enumerate(q.children): k.location += Vector((1, 1, 1)) * .0009 * (i % 7)
+    bpy.context.view_layer.update(); griffe(eg)
     for i, w in enumerate(H['walls']): w.scale.z = 1 + .0007 * i; w.location.z += .0002 * i
     dach = obj('Dach', None); dach.parent = top
     for o in list(top.children):
