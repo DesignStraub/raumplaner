@@ -31,7 +31,7 @@ def bild(k):
     x = 1 - (1 - x) * (1 - np.asarray(gl).astype(np.float32) / 255 * np.array([1, .86, .66], np.float32) * (.5 if s == 'F' else .22))
     # Farbe: Tiefen leicht kühl, Lichter warm, etwas mehr Kontrast
     l = x.mean(-1, keepdims=True); x = x + (1 - l) ** 3 * np.array([-.008, 0, .014], np.float32) + l ** 2 * np.array([.012, .002, -.014], np.float32); x = np.clip(x, 0, 1); x = x + (x * x * (3 - 2 * x) - x) * .22; l = x.mean(-1, keepdims=True); x = l + (x - l) * 1.07
-    c = [(n, a, b) for n, (a, b, _) in enumerate(CAPS) if a <= t < b]; x = x * vig * (top if s != 'G' else 1)
+    c = [(n, a, b) for n, (a, b, _) in enumerate(CAPS) if a <= t < b]; x = x * (1.07 if s in ('A', 'BC', 'D') else 1) * vig * (top if s != 'G' else 1)
     im = Image.fromarray((np.clip(x, 0, 1) * 255).astype(np.uint8))
     for n, a, b in c: e = s01((t - a) / .2) * s01((b - t) / .12); im = legen(im, CB[n], 330, e, 22 * (1 - s01((t - a) / .28)))
     if s == 'G': im = legen(im, SUB, 1130, s01((u - .95) / .4), 20 * (1 - s01((u - .95) / .5))); im = legen(im, URL, 1290, .9 * s01((u - 1.4) / .4))

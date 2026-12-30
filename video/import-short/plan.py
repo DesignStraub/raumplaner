@@ -21,10 +21,10 @@ for w in [(0,0,11,0),(11,0,11,9),(11,9,0,9),(0,9,0,0)]: wall(*w, t=.36)
 for w in [(6,0,6,5),(0,5,11,5),(4.2,5,4.2,9),(4.2,6.6,11,6.6),(7,6.6,7,9)]: wall(*w, t=.14)
 door(6,3.6,.95,True,1); door(4.75,5,.95,False,-1); door(4.2,5.35,.9,True,-1); door(5.2,6.6,.85,False,1); door(8.2,6.6,.9,False,1); door(11,5.3,1.0,True,-1,t=.42)
 win(1.2,0,3.4); win(7.4,0,2.2); win(0,1.3,2.4,True); win(11,1.4,2.0,True); win(0,6.0,1.8,True); win(1.2,9,1.8); win(5.2,9,.8); win(8,9,1.9)
-label(3.1,2.35,'Living','29,1'); label(8.7,2.7,'Kitchen','24,1'); label(8.6,5.85,'Hall','10,1'); label(2.1,6.45,'Bedroom','15,8'); label(5.6,7.95,'Bath','6,3'); label(9.1,7.95,'Child','9,1')
+label(3.1,2.35,'Living','29.1'); label(8.7,2.7,'Kitchen','24.1'); label(8.6,5.85,'Hall','10.1'); label(2.1,6.45,'Bedroom','15.8'); label(5.6,7.95,'Bath','6.3'); label(9.1,7.95,'Child','9.1')
 box(.35,3.6,2.4,.9); box(.35,4.2,2.4,.3); box(7,.2,3.6,.62,2); circ(8.7,3.9,.55)
 box(.95,7.3,1.8,1.5); box(1.05,8.35,.75,.38); box(1.9,8.35,.75,.38); box(4.45,8.2,.5,.6,20); box(9.7,7.0,1.0,1.7)
-for a, b, l in [(0,6,'6,00'),(6,11,'5,00')]:
+for a, b, l in [(0,6,'6.00'),(6,11,'5.00')]:
     thin(a,-.75,b,-.75); thin(a,-.87,a,-.4); thin(b,-.87,b,-.4); o.append(f'<text x="{X((a+b)/2)}" y="{Y(-.84)}" font-size="22" text-anchor="middle" fill="#666">{l}</text>')
 o.append(f'<text x="{X(0)}" y="{Y(-1.75)}" font-size="46" font-weight="600" fill="#16181c">Ground floor</text>')
 o.append(f'<text x="{X(11)}" y="{Y(10.1)}" font-size="22" text-anchor="end" fill="#777">Scale 1:50</text></svg>')
