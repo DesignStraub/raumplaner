@@ -44,3 +44,20 @@ python3 audio/score.py audio
 ```
 
 `./prev.sh 15` erzeugt in Sekunden einen Kontaktbogen (`frames/sheet1.jpg`). Das Vorschaubild entsteht mit `node render.mjs short --thumb --preview 30` und läuft danach ebenfalls durch `finish.py --still 1`.
+
+## Import-Short (Englisch, Blender)
+
+Ein Grundriss auf dem Schreibtisch wird mit „House from pictures…“ zum Haus. Gerendert in Blender (Cycles, 24 B/s, 1080 × 1920), das Haus stammt aus der App. Alles in `import-short/`, Ausgabe in `out/import/`:
+
+```bash
+node import-short/capture.mjs                                                        # App-Aufnahmen und Haus als GLB
+uv run --with pillow --with numpy python import-short/screen.py                      # Bildschirm des Handys
+for s in A BC D E1 E2 F G; do /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P import-short/scene.py -- --shot $s; done
+uv run --with numpy --with scipy python import-short/audio.py                        # Musik und Geräusche
+uv run --with pillow --with numpy python import-short/edit.py                        # Schnitt, Farbe, Untertitel, Ton
+```
+
+- Zeiten stehen in `shots.py`, der Sprechertext in `IMPORT-SHORT-EN.md`. Mit Sprachaufnahme: `edit.py --vo audio/vo/vo-import-en.mp3`.
+- Schnelle Vorschau: `--pct 25 --samples 8 --out …`, Einzelbild: `--still 40`. Der volle Render dauert auf einem M2 Pro gut eine Stunde. Bilder werden nur mit `--neu` überschrieben.
+- `youtube.toml` ist die fertige Vorlage für `yt.py` (Titel, Beschreibung, Tags).
+- Die Schriften in `blender/fonts/` entstehen mit dem Befehl oben.

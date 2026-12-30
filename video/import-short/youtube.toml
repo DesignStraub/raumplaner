@@ -1,0 +1,32 @@
+# Vorlage für yt.py (YouTube-Hybrid). Nach dem Hochladen als „Privat“ die Video-ID eintragen.
+video_id = "VIDEO_ID"
+
+title = "I turned a floor plan picture into a 3D home 🏡 (free) #shorts"
+
+description = """
+A picture of a floor plan goes in, a furnished 3D home comes out. Raumplaner reads the walls, doors, windows and room names right in your browser.
+
+▶ Try it free: https://designstraub.github.io/raumplaner/
+
+How it works
+1. Open the menu and choose “House from pictures…”
+2. Drop in a floor plan or sketch (JPG, PNG, WebP or PDF)
+3. Check the rooms. Tap to join or split them
+4. Press “Build house” and switch to 3D
+
+Your picture stays on your device. No sign-up.
+Plans vary, so please check the measurements before you build anything real.
+
+Final 3D scenes rendered in Blender from the house built in the app.
+A project by One Humanity Lab.
+
+#floorplan #homedesign #3d #housedesign #blender3d
+"""
+
+tags = ["floor plan to 3d", "floor plan", "3d home design", "house design", "home design app", "free home design software", "floor plan creator", "interior design", "dream house", "house plans", "blender", "architecture", "raumplaner"]
+category_id = "26"
+
+# thumbnail = "raumplaner-short-import-en.jpg"
+# publish_at = 2027-01-05T17:00:00
+
+made_for_kids = false
