@@ -1,5 +1,5 @@
-# Vorlage für yt.py (YouTube-Hybrid). Nach dem Hochladen als „Privat“ die Video-ID eintragen.
-video_id = "VIDEO_ID"
+# Vorlage für yt.py (YouTube-Hybrid), hochgeladen am 31.12.2026
+video_id = "s0Gt_8rLud8"
 
 title = "I turned a floor plan picture into a 3D home 🏡 (free) #shorts"
 
@@ -27,6 +27,6 @@ tags = ["floor plan to 3d", "floor plan", "3d home design", "house design", "hom
 category_id = "26"
 
 # thumbnail = "raumplaner-short-import-en.jpg"
-# publish_at = 2027-01-05T17:00:00
+publish_at = 2026-12-31T17:00:00
 
 made_for_kids = false
